@@ -1,2 +1,3 @@
-# quicky-shell
-have you ever wanted a quicky in your shell?
+hashtag_quickieshell
+
+This is a ai slop shell 🤯
