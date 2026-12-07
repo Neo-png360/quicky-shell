@@ -20,6 +20,7 @@ Scope {
     property real volume: 1.0
     property bool muted: false
     property string deviceName: placeholderName
+    property var devices: []                   // [{ id, name, active }], populated while menu is open
     property bool failed: false                // last query failed (e.g. no default source)
 
     property real _pending: -1                 // latest slider value not yet sent
@@ -27,10 +28,13 @@ Scope {
     onBackendChanged: {
         failed = false;
         deviceName = placeholderName;
+        devices = [];
         if (pollState)
             refreshState();
-        if (pollName)
+        if (pollName) {
             refreshName();
+            refreshDevices();
+        }
     }
     onPlaceholderNameChanged: if (!active || deviceName === "") deviceName = placeholderName
 
@@ -56,6 +60,19 @@ Scope {
         setMuted(!muted);
     }
 
+    function setDefault(id) {
+        const targetId = String(id ?? "");
+        if (!active || targetId === "")
+            return;
+        const picked = ch.devices.find(d => d.id === targetId);
+        if (picked) {
+            ch.deviceName = picked.name;
+            ch.devices = ch.devices.map(d => ({ id: d.id, name: d.name, active: d.id === targetId }));
+        }
+        Quickshell.execDetached(Cmd.setDefault(backend, kind, targetId));
+        settle.restart();
+    }
+
     function refreshState() {
         if (active && !stateProc.running)
             stateProc.running = true;
@@ -66,9 +83,20 @@ Scope {
             nameProc.running = true;
     }
 
+    function refreshDevices() {
+        if (active && !listProc.running)
+            listProc.running = true;
+    }
+
+    function clearDevices() {
+        ch.devices = [];
+    }
+
     function refresh() {
         refreshState();
         refreshName();
+        if (pollName)
+            refreshDevices();
     }
 
     function _applyState(text) {
@@ -101,6 +129,21 @@ Scope {
         }
     }
 
+    Process {
+        id: listProc
+        command: Cmd.listDevices(ch.backend, ch.kind)
+        environment: ({ LC_ALL: "C" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const list = Cmd.parseDevices(ch.backend, ch.kind, this.text);
+                ch.devices = list;
+                const def = list.find(d => d.active);
+                if (def && def.name !== "")
+                    ch.deviceName = def.name;
+            }
+        }
+    }
+
     Timer {
         id: throttle
         interval: 80
@@ -117,11 +160,17 @@ Scope {
     Timer {
         id: settle
         interval: 400
-        onTriggered: ch.refreshState()
+        onTriggered: {
+            ch.refreshState();
+            if (ch.pollName) {
+                ch.refreshName();
+                ch.refreshDevices();
+            }
+        }
     }
 
     Timer {
-        interval: 2000
+        interval: 2500
         repeat: true
         running: ch.active && ch.pollState
         onTriggered: ch.refreshState()
@@ -131,6 +180,9 @@ Scope {
         interval: 15000
         repeat: true
         running: ch.active && ch.pollName
-        onTriggered: ch.refreshName()
+        onTriggered: {
+            ch.refreshName();
+            ch.refreshDevices();
+        }
     }
 }

@@ -31,19 +31,25 @@ Singleton {
     property string _actionText: ""
     property bool _broken: false               // nmcli could not be started: keep current state
     property bool _warned: false
+    property int _menuOpenCount: 0
+    property string _lastListText: ""
     readonly property bool _polling: live && !_broken
+    readonly property bool _detailActive: _menuOpenCount > 0
 
     onLiveChanged: {
         root._broken = root._warned = false;
-        if (!root.live)
-            root._networks = [];
+        root._lastListText = "";
+        if (!root.live) root._networks = [];
+    }
+
+    function setMenuOpen(open) {
+        const prev = root._menuOpenCount;
+        root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
+        if (prev === 0 && root._menuOpenCount > 0) root.refresh();
     }
 
     function setWifiEnabled(b) {
-        // If another nmcli action is still running the command is refused: keep the old state
-        // instead of showing a radio state that was never applied.
-        if (root._polling && !root._run(["nmcli", "radio", "wifi", b ? "on" : "off"]))
-            return;
+        if (root._polling && !root._run(["nmcli", "radio", "wifi", b ? "on" : "off"])) return;
         root._wifiEnabled = !!b;
     }
     function toggleWifi() { root.setWifiEnabled(!root._wifiEnabled); }
@@ -58,23 +64,20 @@ Singleton {
     function connect(ssid) {
         const name = String(ssid ?? "");
         if (name === "" || !root._wifiEnabled) return;
-        if (root._polling)
-            root._run(["nmcli", "device", "wifi", "connect", name]);
-        else
-            root._networks = root._sorted(root._networks.map(n => Object.assign({}, n, { active: n.ssid === name })));
+        if (root._polling) root._run(["nmcli", "device", "wifi", "connect", name]);
+        else root._networks = root._sorted(root._networks.map(n => Object.assign({}, n, { active: n.ssid === name })));
     }
 
     function disconnect() {
         const name = root.ssid;
         if (name === "") return;
-        if (root._polling)
-            root._run(["nmcli", "connection", "down", "id", name]);
-        else
-            root._networks = root._networks.map(n => Object.assign({}, n, { active: false }));
+        if (root._polling) root._run(["nmcli", "connection", "down", "id", name]);
+        else root._networks = root._networks.map(n => Object.assign({}, n, { active: false }));
     }
 
     function _startList() {
         if (!root._wifiEnabled || listProc.running) return;
+        if (!root._detailActive && root.wiredConnected) return;
         listProc.outText = null; listProc.code = -1; listProc.running = true;
     }
 
@@ -116,8 +119,10 @@ Singleton {
         if (listProc.outText === null || listProc.code < 0) return;
         const ok = listProc.code === 0, text = listProc.outText;
         listProc.outText = null; listProc.code = -1;
-        if (!ok) root._warnOnce("`nmcli device wifi list` failed");
-        else if (!root._busy) root._networks = root._parseList(text);
+        if (!ok) { root._warnOnce("`nmcli device wifi list` failed"); return; }
+        if (root._busy || text === root._lastListText) return;
+        root._lastListText = text;
+        root._networks = root._parseList(text);
     }
 
     // nmcli -t: fields separated by ':'; literal ':' and '\' are escaped as '\:' and '\\'.
@@ -145,7 +150,6 @@ Singleton {
         return list.slice().sort((a, b) => (b.active - a.active) || (b.strength - a.strength));
     }
 
-    // Wi-Fi radio state ("enabled" / "disabled").
     Process {
         id: radioProc
         property bool began: false
@@ -156,7 +160,6 @@ Singleton {
         onRunningChanged: root._checkStart(radioProc)
     }
 
-    // Cached scan results (scan() triggers a real rescan first).
     Process {
         id: listProc
         property bool began: false
@@ -170,15 +173,13 @@ Singleton {
         onRunningChanged: root._checkStart(listProc)
     }
 
-    // One-shot actions started by _run() (radio, rescan, connect, down).
     Process {
         id: actionProc
         property bool began: false
         environment: ({ LC_ALL: "C" })
         onStarted: actionProc.began = true
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0)
-                console.warn("[NetworkService]", root._actionText, "exited with code", exitCode);
+            if (exitCode !== 0) console.warn("[NetworkService]", root._actionText, "exited with code", exitCode);
         }
         onRunningChanged: {
             root._checkStart(actionProc);
@@ -188,10 +189,7 @@ Singleton {
         }
     }
 
-    // Scan period: simulated in dummy mode; in live mode lets rescan results settle before listing.
-    Timer { id: scanTimer; interval: 2500; onTriggered: { root._scanning = false; root.refresh(); } }
-
-    Timer { interval: 10000; repeat: true; triggeredOnStart: true; running: root._polling; onTriggered: root.refresh() }
-
-    WiredStatus { id: wired; active: root.live }
+    Timer { id: scanTimer; interval: 2500; onTriggered: { root._scanning = false; root._lastListText = ""; root.refresh(); } }
+    Timer { interval: root._detailActive ? 10000 : 20000; repeat: true; triggeredOnStart: true; running: root._polling; onTriggered: root.refresh() }
+    WiredStatus { id: wired; active: root.live; detailActive: root._detailActive }
 }

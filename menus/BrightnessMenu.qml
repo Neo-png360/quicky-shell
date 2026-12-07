@@ -9,6 +9,7 @@ DropdownPopup {
 
     panelWidth: Math.round(300 * Theme.fontScale)
 
+    Component.onCompleted: if (root.isOpen) BrightnessService.refresh()
     onIsOpenChanged: {
         if (isOpen)
             BrightnessService.refresh();

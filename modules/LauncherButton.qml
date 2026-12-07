@@ -21,11 +21,17 @@ IslandContainer {
         }
     }
 
-    LauncherMenu {
+    LazyMenu {
         id: menu
         menuName: "launcher"
         screenName: root.screenName
-        anchorItem: btn
-        barWindow: root.barWindow
+        popup: Component {
+            LauncherMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: btn
+                barWindow: root.barWindow
+            }
+        }
     }
 }

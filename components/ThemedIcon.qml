@@ -18,14 +18,15 @@ Item {
 
     Image {
         id: img
+        readonly property real _dpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : 1)
         anchors.fill: parent
         source: root.name === "" ? ""
               : Theme.iconUrlFor(root.pack !== "" ? root.pack : Theme.iconPack, root.name)
-        sourceSize.width: Math.ceil(root.size * 2)
-        sourceSize.height: Math.ceil(root.size * 2)
+        sourceSize.width: Math.max(1, Math.ceil(root.size * _dpr))
+        sourceSize.height: Math.max(1, Math.ceil(root.size * _dpr))
         fillMode: Image.PreserveAspectFit
         smooth: true
-        mipmap: true
+        mipmap: false
         asynchronous: false
 
         // Release the offscreen FBO while hidden or inside a closed popup window.

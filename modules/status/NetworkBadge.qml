@@ -24,11 +24,17 @@ PillBadge {
             menu.toggle();
     }
 
-    NetworkMenu {
+    LazyMenu {
         id: menu
         menuName: "network"
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
+        popup: Component {
+            NetworkMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+            }
+        }
     }
 }

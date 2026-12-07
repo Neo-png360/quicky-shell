@@ -9,8 +9,16 @@ import "../components"
 DropdownPopup {
     id: root
 
+    property bool _holding: false
     readonly property real artSize: Math.round(84 * Theme.fontScale)
     readonly property string artSource: SpotifyService.artUrl || (SpotifyService.player?.trackArtUrl ?? "")
+
+    function _hold(on) {
+        if (on === root._holding)
+            return;
+        root._holding = on;
+        SpotifyService.setMenuOpen(on);
+    }
 
     // Seconds -> "m:ss".
     function formatTime(seconds) {
@@ -20,6 +28,9 @@ DropdownPopup {
     }
 
     panelWidth: Math.round(320 * Theme.fontScale)
+    Component.onCompleted: if (root.isOpen) root._hold(true)
+    onIsOpenChanged: root._hold(root.isOpen)
+    Component.onDestruction: root._hold(false)
 
     // ── Spotify not running ─────────────────────────────────────
     ColumnLayout {
@@ -71,6 +82,7 @@ DropdownPopup {
                     source: (root.isOpen || root.visible) ? root.artSource : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
+                    cache: false
                     smooth: true
                     sourceSize.width: root.artSize * 2
                     sourceSize.height: root.artSize * 2

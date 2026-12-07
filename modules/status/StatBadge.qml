@@ -38,11 +38,17 @@ PillBadge {
     Component.onCompleted: SystemStatsService.acquire(root.kind)
     Component.onDestruction: SystemStatsService.release(root.kind)
 
-    SystemStatsMenu {
+    LazyMenu {
         id: menu
         menuName: root.kind
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
+        popup: Component {
+            SystemStatsMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+            }
+        }
     }
 }

@@ -41,6 +41,7 @@ Rectangle {
                 sourceSize.height: height * 2
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
+                cache: false
                 smooth: true
             }
             ThemedIcon {

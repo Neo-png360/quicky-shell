@@ -17,6 +17,10 @@ Singleton {
 
     property bool _available: false
     property var _monitors: ({})
+    property int _tagsRev: 0
+    property int _titlesRev: 0
+    property string _lastTagsSig: ""
+    property string _lastTitlesSig: ""
     property string _focusedMonitor: ""
     property string _keyboardLayout: ""
     property int _fallbackActive: 1        // active tag shown while mmsg is unavailable
@@ -25,9 +29,10 @@ Singleton {
     property bool _warnedStop: false
     property bool _warnedParse: false
 
-    // Own-property lookup (never returns Object.prototype members). Reads `monitors` => reactive.
-    function _monitor(name) {
-        const m = root.monitors;
+    // Own-property lookup (never returns Object.prototype members). Non-reactive helper; callers
+    // read _tagsRev / _titlesRev / monitors so window title churn never rebuilds TagBar.
+    function _monitorRaw(name) {
+        const m = root._monitors;
         return (name && Object.prototype.hasOwnProperty.call(m, name)) ? m[name] : null;
     }
 
@@ -37,8 +42,9 @@ Singleton {
     }
 
     function tagsForMonitor(screenName) {
+        void root._tagsRev;
         const count = root._tagCount();
-        const mon = root.available ? root._monitor(screenName) : null;
+        const mon = root.available ? root._monitorRaw(screenName) : null;
         const fallback = Math.max(1, Math.min(count, root._fallbackActive));
         const out = [];
         for (let i = 1; i <= count; i++) {
@@ -55,12 +61,12 @@ Singleton {
         return out;
     }
 
-    function activeTitleForMonitor(screenName) { return root._monitor(screenName)?.title ?? ""; }
-    function activeAppIdForMonitor(screenName) { return root._monitor(screenName)?.appId ?? ""; }
+    function activeTitleForMonitor(screenName) { void root._titlesRev; return root._monitorRaw(screenName)?.title ?? ""; }
+    function activeAppIdForMonitor(screenName) { void root._titlesRev; return root._monitorRaw(screenName)?.appId ?? ""; }
 
     function switchTag(screenName, tagIndex) {
         const n = Math.round(Number(tagIndex));
-        const mon = root.available ? root._monitor(screenName) : null;
+        const mon = root.available ? root._monitorRaw(screenName) : null;
         if (!(n >= 1 && n <= root._tagCount() && (!mon || n <= mon.tagNum))) return;
         if (!mon) root._fallbackActive = n;      // keeps the fallback UI reactive
         root.dispatch(!screenName || screenName === root.focusedMonitor
@@ -100,24 +106,30 @@ Singleton {
     function _applySnapshot(list) {
         const map = {};
         let focused = "";
+        let tagsSig = "";
+        let titlesSig = "";
         for (const m of list) {
             if (typeof m?.name !== "string" || m.name === "")
                 continue;
             const rawTags = Array.isArray(m.tags) ? m.tags : [];
             const tagsByIndex = {};
+            const tagNum = Number(m.tag_num ?? rawTags.length) || rawTags.length;
+            const activeTags = Array.isArray(m.active_tags) ? m.active_tags.map(Number) : [];
+            tagsSig += m.name + ":" + tagNum + ":" + activeTags.join(",") + "|";
             for (const t of rawTags) {
                 const idx = Number(t?.index ?? 0);
-                if (idx > 0)
-                    tagsByIndex[idx] = { index: idx, active: !!t?.is_active, urgent: !!t?.is_urgent,
-                                         clients: Math.max(0, Number(t?.client_count ?? 0) || 0) };
+                if (idx > 0) {
+                    const a = !!t?.is_active, u = !!t?.is_urgent, c = Math.max(0, Number(t?.client_count ?? 0) || 0);
+                    tagsByIndex[idx] = { index: idx, active: a, urgent: u, clients: c };
+                    tagsSig += idx + (a ? "A" : "") + (u ? "U" : "") + (c > 0 ? "O" : "") + ";";
+                }
             }
             const client = m.active_client ?? {};     // its fields are null when nothing is focused
+            const title = String(client.title ?? ""), appId = String(client.appid ?? "");
+            titlesSig += m.name + "\u0001" + title + "\u0001" + appId + "\u0002";
             map[m.name] = {
-                name: m.name, active: !!m.active,
-                tagNum: Number(m.tag_num ?? rawTags.length) || rawTags.length,
-                activeTags: Array.isArray(m.active_tags) ? m.active_tags.map(Number) : [],
-                tagsByIndex: tagsByIndex, title: String(client.title ?? ""), appId: String(client.appid ?? ""),
-                keyboardLayout: String(m.keyboardlayout ?? "")
+                name: m.name, active: !!m.active, tagNum: tagNum, activeTags: activeTags,
+                tagsByIndex: tagsByIndex, title: title, appId: appId, keyboardLayout: String(m.keyboardlayout ?? "")
             };
             if (m.active && focused === "")
                 focused = m.name;
@@ -126,6 +138,8 @@ Singleton {
         if (focused === "")
             focused = names.indexOf(root._focusedMonitor) >= 0 ? root._focusedMonitor : (names[0] ?? "");
         root._monitors = map;
+        if (tagsSig !== root._lastTagsSig) { root._lastTagsSig = tagsSig; root._tagsRev++; }
+        if (titlesSig !== root._lastTitlesSig) { root._lastTitlesSig = titlesSig; root._titlesRev++; }
         root._focusedMonitor = focused;
         root._keyboardLayout = map[focused]?.keyboardLayout ?? "";
         root._backoff = 3000;
@@ -134,11 +148,14 @@ Singleton {
     }
 
     function _onWatcherStopped() {
-        const last = Number(root._monitor(root._focusedMonitor)?.activeTags?.[0] ?? 0);
+        const last = Number(root._monitorRaw(root._focusedMonitor)?.activeTags?.[0] ?? 0);
         if (last >= 1)
             root._fallbackActive = last;
         root._available = false;
         root._monitors = {};
+        root._lastTagsSig = root._lastTitlesSig = "";
+        root._tagsRev++;
+        root._titlesRev++;
         root._focusedMonitor = root._keyboardLayout = root._lastLine = "";
         if (!root._warnedStop) {
             const hint = Quickshell.env("MANGO_INSTANCE_SIGNATURE") ? "" : " (MANGO_INSTANCE_SIGNATURE is unset)";

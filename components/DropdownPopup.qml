@@ -73,7 +73,9 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell-menu"
     WlrLayershell.keyboardFocus: popup.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    onIsOpenChanged: {
+    signal closed()
+
+    function _syncOpen() {
         if (popup.isOpen) {
             popup._place();
             closeAnim.stop();
@@ -93,9 +95,16 @@ PanelWindow {
                 closeAnim.stop();
                 panel.openProgress = 0;
                 popup.visible = false;
+                popup.closed();
             }
         }
     }
+
+    Component.onCompleted: {
+        if (popup.isOpen)
+            popup._syncOpen();
+    }
+    onIsOpenChanged: popup._syncOpen()
 
     // Open with OutCubic, close with faster InCubic so content & background stay crisp together
     // and vanish on the exact final frame without leaving an empty blurred ghost box behind.
@@ -109,7 +118,12 @@ PanelWindow {
         id: closeAnim
         target: panel; property: "openProgress"; to: 0
         duration: Theme.durFast; easing.type: Easing.InCubic
-        onFinished: if (!popup.isOpen) popup.visible = false
+        onFinished: {
+            if (!popup.isOpen) {
+                popup.visible = false;
+                popup.closed();
+            }
+        }
     }
 
     // Everything below the bar: click outside the panel = close.

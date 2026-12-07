@@ -80,6 +80,7 @@ Rectangle {
             sourceSize.height: Layout.preferredHeight * 2
             fillMode: Image.PreserveAspectFit
             asynchronous: true
+            cache: false
         }
 
         ColumnLayout {

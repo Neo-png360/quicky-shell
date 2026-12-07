@@ -20,11 +20,17 @@ PillBadge {
             menu.toggle();
     }
 
-    CalendarMenu {
+    LazyMenu {
         id: menu
         menuName: "calendar"
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
+        popup: Component {
+            CalendarMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+            }
+        }
     }
 }

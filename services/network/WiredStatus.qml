@@ -12,26 +12,36 @@ Scope {
     id: root
 
     property bool active: false
+    property bool detailActive: false   // true while NetworkMenu is open
     readonly property bool connected: _nmName !== "" || _link !== ""
     readonly property string connection: _nmName !== "" ? _nmName : _link   // "" = no wired link
 
     property string _nmName: ""
     property string _link: ""           // kernel interface name, e.g. "enp3s0"
     property bool _nmMissing: false
+    property bool _nmSynced: false
 
     onActiveChanged: {
-        if (root.active)
+        if (root.active) {
             root._nmMissing = false;
-        else
+            root._nmSynced = false;
+        } else {
             root._nmName = root._link = "";
+        }
     }
+    onDetailActiveChanged: if (root.detailActive && root.active) root._refreshNm()
 
     function refresh() {
         if (!root.active)
             return;
         if (!sysProc.running)
             sysProc.running = true;
-        if (!root._nmMissing && !nmProc.running)
+        if (root.detailActive || !root._nmSynced)
+            root._refreshNm();
+    }
+
+    function _refreshNm() {
+        if (root.active && !root._nmMissing && !nmProc.running)
             nmProc.running = true;
     }
 
@@ -47,11 +57,15 @@ Scope {
             }
         }
         root._nmName = name;
+        root._nmSynced = true;
     }
 
     function _parseSys(text) {
-        const first = String(text ?? "").split("\n").map(s => s.trim()).find(s => s !== "");
-        root._link = first ?? "";
+        const first = String(text ?? "").split("\n").map(s => s.trim()).find(s => s !== "") ?? "";
+        const changed = first !== root._link;
+        root._link = first;
+        if (changed)
+            root._refreshNm();
     }
 
     // Physical (has /device), ethernet-type (type 1), not wireless, link up. Uses shell `read`
@@ -86,7 +100,7 @@ Scope {
     }
 
     Timer {
-        interval: 3000
+        interval: 5000
         repeat: true
         triggeredOnStart: true
         running: root.active

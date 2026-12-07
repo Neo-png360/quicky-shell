@@ -9,6 +9,7 @@ Singleton {
     id: root
 
     property string activeId: ""
+    property int settingsTab: 0           // remembered across lazy SettingsMenu unload/reload
 
     function makeId(menuName, screenName) {
         return menuName + "@" + screenName;
@@ -34,5 +35,29 @@ Singleton {
     function closeIf(id) {
         if (activeId === id)
             activeId = "";
+    }
+
+    // Reclaim destroyed QML/JS objects shortly after a lazy popup unloads (never while one is open).
+    function scheduleGc() {
+        gcTimer.restart();
+    }
+
+    function _runGc() {
+        if (root.activeId === "" && typeof gc === "function")
+            gc();
+    }
+
+    Timer {
+        id: gcTimer
+        interval: 300
+        onTriggered: root._runGc()
+    }
+
+    // Gentle periodic sweep when idle so QV4 JS heap never drifts upward over multi-hour sessions.
+    Timer {
+        interval: 300000
+        repeat: true
+        running: true
+        onTriggered: root._runGc()
     }
 }

@@ -18,6 +18,7 @@ import "menus/settings"
 import "menus/calendar"
 import "menus/launcher"
 import "menus/clipboard"
+import "menus/volume"
 import "osd"
 import "notifications"
 
@@ -31,9 +32,14 @@ ShellRoot {
         delegate: Bar {}
     }
 
-    // Notification popups (one window, follows the focused monitor).
-    NotificationPopups {}
+    // Notification popups (loaded only while notifications are visible; frees PanelWindow at rest).
+    LazyLoader {
+        active: NotificationService.enabled && NotificationService.popups.length > 0
+        onActiveChanged: if (!active) PopupService.scheduleGc()
 
-    // Keybind hooks (`qs ipc call bar <function>`), see bar/BarIpc.qml.
+        NotificationPopups {}
+    }
+
+    // Keybind hooks (`quicky ipc call bar <function>`), see bar/BarIpc.qml.
     BarIpc {}
 }

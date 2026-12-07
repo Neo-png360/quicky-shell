@@ -12,8 +12,8 @@ DropdownPopup {
 
     readonly property var tabNames: ["Size", "Theme", "Effects", "Icons", "Features", "Notify", "System"]
     readonly property var tabPages: [dimensionsTab, themeTab, effectsTab, iconsTab, featuresTab, notifyTab, systemTab]
-    // Lives on the popup (never destroyed), so the tab is remembered while the shell runs.
-    property int currentTab: 0
+    // Stored on PopupService so the active tab survives lazy menu unload/reload.
+    readonly property int currentTab: PopupService.settingsTab
     property bool confirmReset: false
 
     // Tallest the tab body may get before it scrolls; the rest is title, tabs, reset
@@ -57,7 +57,7 @@ DropdownPopup {
         model: root.tabNames
         currentIndex: root.currentTab
         onSelected: index => {
-            root.currentTab = index;
+            PopupService.settingsTab = index;
             body.contentY = 0;
         }
     }

@@ -43,11 +43,17 @@ PillBadge {
         font.weight: Theme.fontWeight
     }
 
-    BrightnessMenu {
+    LazyMenu {
         id: menu
         menuName: "brightness"
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
+        popup: Component {
+            BrightnessMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+            }
+        }
     }
 }

@@ -18,11 +18,11 @@ tmp="$dir/.tmp-$kind-$id"
 trap 'rm -f "$tmp"' EXIT
 
 if [ "$kind" = "image" ]; then
-  # Cap at 16 MiB in RAM; skip larger images rather than saving a truncated file.
-  head -c 16777217 > "$tmp" || true
+  # Cap at 8 MiB in RAM; skip larger images rather than saving a truncated file.
+  head -c 8388609 > "$tmp" || true
   [ -s "$tmp" ] || exit 0
   bytes="$(wc -c < "$tmp" | tr -d ' ')"
-  [ "$bytes" -le 16777216 ] || exit 0
+  [ "$bytes" -le 8388608 ] || exit 0
 
   hex="$(od -An -tx1 -N12 "$tmp" 2>/dev/null | tr -s ' \n' ' ' | sed 's/^ //')"
   mime="" ext=""
@@ -55,11 +55,11 @@ if [ "$kind" = "image" ]; then
   exit 0
 fi
 
-# Text entry (capped at 512 KiB in RAM; skip larger text rather than truncating).
-head -c 524289 > "$tmp" || true
+# Text entry (capped at 256 KiB in RAM; skip larger text rather than truncating).
+head -c 262145 > "$tmp" || true
 [ -s "$tmp" ] || exit 0
 bytes="$(wc -c < "$tmp" | tr -d ' ')"
-[ "$bytes" -le 524288 ] || exit 0
+[ "$bytes" -le 262144 ] || exit 0
 grep -q '[^[:space:]]' "$tmp" || exit 0
 
 # Ignore bare HTML <img> wrappers emitted alongside image copies in browsers.

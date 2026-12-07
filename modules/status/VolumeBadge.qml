@@ -49,11 +49,17 @@ PillBadge {
         font.weight: Theme.fontWeight
     }
 
-    VolumeMenu {
+    LazyMenu {
         id: menu
         menuName: "volume"
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
+        popup: Component {
+            VolumeMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+            }
+        }
     }
 }

@@ -70,6 +70,14 @@ Singleton {
             imageSupported: true
             onNotification: n => {
                 n.tracked = true;
+                const all = Array.from(trackedNotifications?.values ?? []);
+                let excess = all.length - 25;
+                for (let i = 0; i < all.length && excess > 0; i++) {
+                    if (all[i] && all[i] !== n && all[i].urgency !== NotificationUrgency.Critical) {
+                        all[i].expire();
+                        excess--;
+                    }
+                }
             }
         }
     }

@@ -23,11 +23,17 @@ PillBadge {
             BluetoothService.toggle();
     }
 
-    BluetoothMenu {
+    LazyMenu {
         id: menu
         menuName: "bluetooth"
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
+        popup: Component {
+            BluetoothMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+            }
+        }
     }
 }

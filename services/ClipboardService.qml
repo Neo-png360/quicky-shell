@@ -10,7 +10,8 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property int maxEntries: 40
+    readonly property int maxEntries: 30
+    readonly property int maxTotalBytes: 33554432   // 32 MiB total cap in tmpfs (RAM)
     readonly property string ramDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/dev/shm")
                                      + "/quicky-clipboard-" + Quickshell.processId
     readonly property string _hookScript: Quickshell.shellPath("services/clipboard/capture.sh")
@@ -121,8 +122,12 @@ Singleton {
             time: now
         };
         const next = [item].concat(cur);
-        while (next.length > root.maxEntries) {
+        let total = 0;
+        for (const e of next)
+            total += e.bytes;
+        while (next.length > root.maxEntries || (next.length > 1 && total > root.maxTotalBytes)) {
             const evicted = next.pop();
+            total -= evicted.bytes;
             root._unlink(evicted.path);
         }
         root._entries = next;

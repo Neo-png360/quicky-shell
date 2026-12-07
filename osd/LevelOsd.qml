@@ -46,7 +46,9 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-osd"
 
-    onWantedChanged: {
+    signal closed()
+
+    function _syncWanted() {
         if (osd.wanted) {
             osd._lastKind = OsdService.kind;
             osd._place();
@@ -66,9 +68,16 @@ PanelWindow {
                 closeAnim.stop();
                 card.openProgress = 0;
                 osd.visible = false;
+                osd.closed();
             }
         }
     }
+
+    Component.onCompleted: {
+        if (osd.wanted)
+            osd._syncWanted();
+    }
+    onWantedChanged: osd._syncWanted()
 
     NumberAnimation {
         id: openAnim
@@ -87,8 +96,10 @@ PanelWindow {
         duration: Theme.durFast
         easing.type: Easing.InCubic
         onFinished: {
-            if (!osd.wanted)
+            if (!osd.wanted) {
                 osd.visible = false;
+                osd.closed();
+            }
         }
     }
 

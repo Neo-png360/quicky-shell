@@ -34,14 +34,12 @@ DropdownPopup {
         onTriggered: root.armedId = ""
     }
 
-    Connections {
-        target: root
-        function onIsOpenChanged() {
-            if (root.isOpen)
-                PowerProfileService.refresh();
-            else
-                root.disarm();
-        }
+    Component.onCompleted: if (root.isOpen) PowerProfileService.refresh()
+    onIsOpenChanged: {
+        if (root.isOpen)
+            PowerProfileService.refresh();
+        else
+            root.disarm();
     }
 
     // ── Power profile (power-profiles-daemon; hidden if unavailable) ──

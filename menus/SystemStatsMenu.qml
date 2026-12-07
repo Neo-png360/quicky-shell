@@ -79,6 +79,7 @@ DropdownPopup {
         else
             SystemStatsService.release("all");
     }
+    Component.onCompleted: if (root.isOpen) root.hold(true)
     onIsOpenChanged: root.hold(root.isOpen)
     Component.onDestruction: root.hold(false)
 

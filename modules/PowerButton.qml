@@ -20,12 +20,18 @@ IslandContainer {
         }
     }
 
-    PowerMenu {
+    LazyMenu {
         id: menu
         menuName: "power"
         screenName: root.screenName
-        anchorItem: btn
-        barWindow: root.barWindow
-        align: Qt.AlignRight         // flush with the top-right corner
+        popup: Component {
+            PowerMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: btn
+                barWindow: root.barWindow
+                align: Qt.AlignRight         // flush with the top-right corner
+            }
+        }
     }
 }

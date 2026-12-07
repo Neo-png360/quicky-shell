@@ -19,7 +19,7 @@ ColumnLayout {
     SliderRow {
         label: "Bar height"
         from: 30
-        to: 80
+        to: 42
         stepSize: 1
         suffix: " px"
         value: tab.o.barHeight
@@ -29,7 +29,7 @@ ColumnLayout {
     SliderRow {
         label: "Edge margin"
         from: 0
-        to: 24
+        to: 18
         stepSize: 1
         suffix: " px"
         value: tab.o.barMargin

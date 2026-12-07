@@ -1,0 +1,48 @@
+import QtQuick
+import Quickshell
+import "../services"
+
+// Hosts a DropdownPopup inside a LazyLoader so closed menus allocate ZERO PanelWindow,
+// ZERO Wayland swapchain, ZERO GPU textures, and ZERO QML items until opened.
+// Stays alive through the close animation, then unloads and schedules idle GC.
+Scope {
+    id: root
+
+    property string menuName: ""
+    property string screenName: ""
+    property Component popup: null
+
+    readonly property string menuId: PopupService.makeId(menuName, screenName)
+    readonly property bool isOpen: PopupService.isOpen(menuId)
+    property bool _alive: false
+
+    function toggle() { PopupService.toggle(menuId); }
+    function open() { PopupService.open(menuId); }
+    function close() { PopupService.closeIf(menuId); }
+
+    Component.onCompleted: if (root.isOpen) root._alive = true
+    onIsOpenChanged: {
+        if (root.isOpen)
+            root._alive = true;
+        else if (!loader.item || !loader.item.visible)
+            root._alive = false;
+    }
+
+    LazyLoader {
+        id: loader
+        active: root._alive
+        component: root.popup
+        onActiveChanged: if (!loader.active) PopupService.scheduleGc()
+    }
+
+    Connections {
+        target: loader.item
+        ignoreUnknownSignals: true
+        function onClosed() {
+            Qt.callLater(() => {
+                if (root && !root.isOpen)
+                    root._alive = false;
+            });
+        }
+    }
+}

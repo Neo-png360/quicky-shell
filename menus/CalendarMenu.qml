@@ -65,16 +65,24 @@ DropdownPopup {
         }
     }
 
-    panelWidth: Math.round(300 * Theme.fontScale)
-    Component.onCompleted: resetMonth()
-
-    Connections {
-        target: root
-        function onIsOpenChanged() {
-            if (root.isOpen)
-                root.resetMonth();
-        }
+    property bool _holding: false
+    function _hold(on) {
+        if (on === root._holding)
+            return;
+        root._holding = on;
+        TimeService.setSecondsActive(on);
+        if (on)
+            root.resetMonth();
     }
+
+    panelWidth: Math.round(300 * Theme.fontScale)
+    Component.onCompleted: {
+        root.resetMonth();
+        if (root.isOpen)
+            root._hold(true);
+    }
+    onIsOpenChanged: root._hold(root.isOpen)
+    Component.onDestruction: root._hold(false)
 
     // ── Clock ───────────────────────────────────────────────────
     StyledText {

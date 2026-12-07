@@ -56,45 +56,41 @@ Icons: `iconPacks iconPack iconUrl(name) iconUrlFor(pack, name)`. Helper: `contr
 `names` (ordered list), `presets` (name → color map), `get(name)`.
 
 ### PopupService — one open dropdown across all screens
-`activeId`, `makeId(menuName, screenName)`, `isOpen(id)`, `open(id)`, `toggle(id)`, `close()`, `closeIf(id)`.
+`activeId`, `settingsTab`, `makeId(menuName, screenName)`, `isOpen(id)`, `open(id)`, `toggle(id)`, `close()`, `closeIf(id)`, `scheduleGc()`.
+Every bar button/badge hosts its `DropdownPopup` inside `components/LazyMenu.qml` (`LazyLoader`) so closed menus allocate zero `PanelWindow` / Wayland swapchain / QML subtree and unload on `closed()`.
 
 ### TimeService
-`now` (date, ticks every second), `format(fmt)`.
+`now` (date via `SystemClock`, minute precision at rest and 1 s precision only while `CalendarMenu` is open or `clockFormat` includes `s`), `setSecondsActive(on)`, `format(fmt)`.
 
 ### ModuleRegistry
-`islands` (id → file), `statusBadges` (id → file), `islandUrl(id)`, `statusBadgeUrl(id)`.
+`islands` (id → file, including `monitor` → `MonitorGroup.qml`), `monitorBadges` (`cpu`/`ram`/`gpu`), `statusBadges` (id → file), `islandUrl(id)`, `monitorBadgeUrl(id)`, `statusBadgeUrl(id)`.
 
 ### MangoService — `mmsg watch all-monitors` (one JSON line per update)
 - `available: bool` — stream connected and a snapshot parsed.
-- `monitors: var` — `{ "<name>": { name, active, tagNum, activeTags:[int], tags:[{index,active,urgent,clients,layout}], title, appId, keyboardLayout } }`.
+- `monitors: var` — `{ "<name>": { name, active, tagNum, activeTags:[int], tagsByIndex:{...}, title, appId, keyboardLayout } }`.
 - `focusedMonitor: string`, `keyboardLayout: string` (XKB name, e.g. `"English (US)"`).
-- `tagsForMonitor(screenName)` → array of `ConfigService.options.tagCount` entries (capped at 9):
-  `{ index: 1.., label: "1".."9","0", state: "empty"|"occupied"|"active"|"urgent", active, urgent, occupied, clients, exists }`
-  (`exists` = false for tags above the compositor's `tag_num`). Works with fallback data when unavailable.
-- `activeTitleForMonitor(screenName)` → `string` (`""` when nothing focused).
-- `activeAppIdForMonitor(screenName)` → `string`.
+- `tagsForMonitor(screenName)` → array of `ConfigService.options.tagCount` entries (capped at 9); reacts only to tag changes (`_tagsRev`), never window title churn.
+- `activeTitleForMonitor(screenName)` / `activeAppIdForMonitor(screenName)` → react only to title/appid changes (`_titlesRev`).
 - `switchTag(screenName, tagIndex)` — `view,<n>,0` on the focused monitor, else `viewcrossmon,<n>,^<screen>$`.
-- Mirrors `compositorBlur` into `setoption,blur_layer,…` when `blurViaMango` is on.
 - `dispatch(command)` — raw `mmsg dispatch <command>`; `setOption(key, value)` — `setoption,<key>,<value>`.
 
 ### SpotifyService — MPRIS, Spotify only
 `available isPlaying title artist album artUrl position length canSeek canGoNext canGoPrevious canControl canTogglePlaying volume volumeSupported player`
-(`position`/`length` in seconds). Methods: `togglePlaying() next() previous() seek(seconds) setVolume(v)` — `seek` is ABSOLUTE.
+(`position`/`length` in seconds). Methods: `setMenuOpen(open)` (gates 1 s position timer to open menu), `togglePlaying() next() previous() seek(seconds) setVolume(v)` — `seek` is ABSOLUTE.
 
 ### AudioService — inert local state unless `liveAudio`
 Backend: `audioBackend` setting (`auto|pipewire|pulseaudio`); auto picks the first tool found
 (`wpctl` → pipewire, `pactl` → pulseaudio). Commands/parsers live in `services/AudioCommands.js`;
 each endpoint is a `services/audio/AudioChannel.qml` helper (sink = output, source = input).
 - `live backendSetting backend backendLabel availableBackends detecting`
-- Output: `volume(0..1) muted deviceName` · `setVolume(v) changeVolume(delta) setMuted(b) toggleMute()`
-- Input: `inputAvailable inputVolume inputMuted inputName` · `setInputVolume(v) changeInputVolume(delta) setInputMuted(b) toggleInputMute()`
-- `setBackend(name) refresh() redetect()`
+- Output: `volume(0..1) muted deviceName outputs:[{id,name,active}]` · `setVolume(v) changeVolume(delta) setMuted(b) toggleMute() setDefaultOutput(id)`
+- Input: `inputAvailable inputVolume inputMuted inputName inputs:[{id,name,active}]` · `setInputVolume(v) changeInputVolume(delta) setInputMuted(b) toggleInputMute() setDefaultInput(id)`
+- `setMenuOpen(open) setBackend(name) refresh() redetect()` (device lists populated only while `VolumeMenu` is open)
 
 ### NetworkService — placeholder unless `liveNetwork` (nmcli)
 `live wifiEnabled connected ssid strength(0..100) networks:[{ssid,strength,secure,active}] scanning busy`
-· `setWifiEnabled(b) toggleWifi() scan() connect(ssid) disconnect() refresh()`.
-Wired: `wiredConnected wiredName` from the `services/network/WiredStatus.qml` helper
-(`nmcli -t -f TYPE,STATE,CONNECTION device`, every 5 s). NetworkBadge shows `ethernet` while wired.
+· `setMenuOpen(open) setWifiEnabled(b) toggleWifi() scan() connect(ssid) disconnect() refresh()`.
+Wired: `wiredConnected wiredName` from `services/network/WiredStatus.qml` (sysfs every 5 s; `nmcli` runs only on link change or while `NetworkMenu` is open). NetworkBadge shows `ethernet` while wired.
 
 ### BrightnessService — `brightnessctl` (backlight class)
 `available brightness(0..1) device` · `setBrightness(v)` (throttled 80 ms, min 1 %) `changeBrightness(delta) refresh()`.

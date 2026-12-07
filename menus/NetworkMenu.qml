@@ -7,6 +7,7 @@ import "../components"
 DropdownPopup {
     id: root
 
+    property bool _holding: false
     // Swap for "secured" if no emoji font is installed.
     readonly property string lockGlyph: "🔒"
     readonly property var shownNetworks: (root.isOpen || root.visible) ? (NetworkService.networks ?? []).slice(0, 8) : []
@@ -15,14 +16,18 @@ DropdownPopup {
         return strength >= 50 ? "wifi" : "wifi-low";
     }
 
-    // Fresh results every time the panel opens.
-    Connections {
-        target: root
-        function onIsOpenChanged() {
-            if (root.isOpen && NetworkService.wifiEnabled && !NetworkService.scanning)
-                NetworkService.scan();
-        }
+    function _hold(on) {
+        if (on === root._holding)
+            return;
+        root._holding = on;
+        NetworkService.setMenuOpen(on);
+        if (on && NetworkService.wifiEnabled && !NetworkService.scanning)
+            NetworkService.scan();
     }
+
+    Component.onCompleted: if (root.isOpen) root._hold(true)
+    onIsOpenChanged: root._hold(root.isOpen)
+    Component.onDestruction: root._hold(false)
 
     // ── Wired link (only while one is up) ───────────────────────
     RowLayout {

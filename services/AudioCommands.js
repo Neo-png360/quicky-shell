@@ -73,3 +73,51 @@ function setMuted(backend, kind, muted) {
         return ["wpctl", "set-mute", t, muted ? "1" : "0"];
     return ["pactl", "set-" + kind + "-mute", t, muted ? "1" : "0"];
 }
+
+// Available output sinks or input sources (skips PulseAudio .monitor loopback sources).
+function listDevices(backend, kind) {
+    if (backend === "pipewire")
+        return ["wpctl", "status"];
+    return ["sh", "-c",
+        "d=$(pactl get-default-" + kind + "); pactl list " + kind + "s | "
+        + "awk -v d=\"$d\" '$1==\"Name:\"{id=$2; next} "
+        + "$1==\"Description:\"{sub(/^[ \\t]*Description: /,\"\"); "
+        + "if (id!=\"\" && id !~ /\\.monitor$/) printf \"%d\\t%s\\t%s\\n\", (id==d), id, $0}'"];
+}
+
+// -> [{ id: string, name: string, active: bool }]
+function parseDevices(backend, kind, text) {
+    const out = [];
+    const lines = String(text || "").split("\n");
+    if (backend === "pipewire") {
+        const want = kind === "source" ? "Sources" : "Sinks";
+        let inAudio = false, inSection = false;
+        for (const raw of lines) {
+            const line = raw.replace(/\r$/, "");
+            if (/^Audio\b/.test(line)) { inAudio = true; inSection = false; continue; }
+            if (inAudio && /^[A-Z]/.test(line)) { inAudio = false; inSection = false; continue; }
+            if (!inAudio) continue;
+            const hdr = /^[ │|]*[├└+|\\][─-]+\s*(.+?):\s*$/.exec(line);
+            if (hdr) { inSection = hdr[1].trim() === want; continue; }
+            if (!inSection) continue;
+            const m = /^[ │|]*(\*)?\s*(\d+)\.\s+(.+?)(?:\s+\[vol:[^\]]*\])?\s*$/.exec(line);
+            if (m)
+                out.push({ id: m[2], name: m[3].trim(), active: m[1] === "*" });
+        }
+        return out;
+    }
+    for (const raw of lines) {
+        const line = raw.replace(/\r$/, "");
+        if (line === "") continue;
+        const p = line.split("\t");
+        if (p.length >= 3 && p[1] !== "")
+            out.push({ id: p[1], name: p.slice(2).join("\t").trim(), active: p[0] === "1" });
+    }
+    return out;
+}
+
+function setDefault(backend, kind, id) {
+    if (backend === "pipewire")
+        return ["wpctl", "set-default", String(id)];
+    return ["pactl", "set-default-" + kind, String(id)];
+}

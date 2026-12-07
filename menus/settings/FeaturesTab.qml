@@ -12,10 +12,12 @@ ColumnLayout {
     readonly property var o: ConfigService.options
     readonly property var sections: ["layoutLeft", "layoutCenter", "layoutRight"]
 
-    readonly property var badges: [
+    readonly property var monitorBadges: [
         { id: "cpu", label: "CPU usage", description: "" },
         { id: "ram", label: "RAM usage", description: "" },
-        { id: "gpu", label: "GPU usage (NVIDIA)", description: "nvidia-smi; shows \"off\" while the GPU sleeps. Polling can keep the dGPU awake once it is in use." },
+        { id: "gpu", label: "GPU usage (NVIDIA)", description: "nvidia-smi; shows \"off\" while the GPU sleeps. Polling can keep the dGPU awake once it is in use." }
+    ]
+    readonly property var badges: [
         { id: "clipboard", label: "Clipboard history", description: "RAM-only text and image history (wl-clipboard); wipes on reboot." },
         { id: "battery", label: "Battery", description: "Laptops only (UPower); hidden without a battery." },
         { id: "brightness", label: "Brightness", description: "Laptops only (brightnessctl); hidden on desktops without a backlight." },
@@ -30,6 +32,7 @@ ColumnLayout {
         { id: "launcher", label: "App launcher", description: "Center island; type to search, Enter to launch." },
         { id: "window", label: "Active window title", description: "Also hosts the volume / brightness meter." },
         { id: "spotify", label: "Spotify controls", description: "" },
+        { id: "monitor", label: "System monitor island", description: "Separate island for CPU / RAM / GPU badges." },
         { id: "power", label: "Power button", description: "Power menu with session actions and power profiles." }
     ]
     readonly property string bluetoothNote: !BluetoothService.available
@@ -45,6 +48,22 @@ ColumnLayout {
         const next = list.slice();
         next.splice(at < 0 ? next.length : at, 0, id);
         return next;
+    }
+
+    function hasMonitor(id) {
+        return tab.hasIsland("monitor") && (tab.o.monitorItems ?? []).indexOf(id) >= 0;
+    }
+    function setMonitor(id, on) {
+        if (on && !tab.hasIsland("monitor")) {
+            tab.setIsland("monitor", true);
+            ConfigService.set("monitorItems", [id]);
+            return;
+        }
+        const cur = tab.o.monitorItems ?? [];
+        if (on === (cur.indexOf(id) >= 0))
+            return;
+        ConfigService.set("monitorItems", on ? tab.insertRanked(cur, id, Object.keys(ModuleRegistry.monitorBadges))
+                                             : cur.filter(x => x !== id));
     }
 
     function hasBadge(id) {
@@ -76,7 +95,34 @@ ColumnLayout {
     }
 
     SectionHeader {
+        text: "Monitoring island"
+    }
+
+    Repeater {
+        model: tab.monitorBadges
+
+        delegate: SwitchRow {
+            required property var modelData
+            label: modelData.label
+            description: modelData.description
+            checked: tab.hasMonitor(modelData.id)
+            onToggled: c => tab.setMonitor(modelData.id, c)
+        }
+    }
+
+    SliderRow {
+        label: "CPU / RAM / GPU refresh"
+        from: 1000
+        to: 10000
+        stepSize: 500
+        formatter: v => (v / 1000).toFixed(1) + " s"
+        value: tab.o.statsInterval
+        onMoved: v => ConfigService.set("statsInterval", Math.round(v))
+    }
+
+    SectionHeader {
         text: "Status badges"
+        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
     }
 
     Repeater {
@@ -89,16 +135,6 @@ ColumnLayout {
             checked: tab.hasBadge(modelData.id)
             onToggled: c => tab.setBadge(modelData.id, c)
         }
-    }
-
-    SliderRow {
-        label: "CPU / RAM / GPU refresh"
-        from: 1000
-        to: 10000
-        stepSize: 500
-        formatter: v => (v / 1000).toFixed(1) + " s"
-        value: tab.o.statsInterval
-        onMoved: v => ConfigService.set("statsInterval", Math.round(v))
     }
 
     SectionHeader {

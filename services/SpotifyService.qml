@@ -94,11 +94,20 @@ Singleton {
         return fallback;
     }
 
-    // MPRIS position does not tick on its own: re-emit positionChanged while playing.
+    property int _menuOpenCount: 0
+
+    function setMenuOpen(open) {
+        root._menuOpenCount = Math.max(0, root._menuOpenCount + (open ? 1 : -1));
+        if (open && root.player?.positionSupported)
+            root.player.positionChanged();
+    }
+
+    // MPRIS position does not tick on its own: re-emit positionChanged only while SpotifyMenu
+    // is open (the bar island does not display the scrubber).
     Timer {
         interval: 1000
         repeat: true
-        running: root.isPlaying && (root.player?.positionSupported ?? false)
+        running: root._menuOpenCount > 0 && root.isPlaying && (root.player?.positionSupported ?? false)
         onTriggered: root.player?.positionChanged()
     }
 }

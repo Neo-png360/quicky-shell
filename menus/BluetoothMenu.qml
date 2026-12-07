@@ -8,18 +8,22 @@ import "../components"
 DropdownPopup {
     id: root
 
+    property bool _holding: false
     readonly property var shownDevices: (root.isOpen || root.visible) ? BluetoothService.devices.slice(0, 10) : []
 
-    // Discovery only runs while the panel is open.
-    Connections {
-        target: root
-        function onIsOpenChanged() {
-            if (root.isOpen)
-                BluetoothService.scan();
-            else
-                BluetoothService.stopScan();
-        }
+    function _hold(on) {
+        if (on === root._holding)
+            return;
+        root._holding = on;
+        if (on)
+            BluetoothService.scan();
+        else
+            BluetoothService.stopScan();
     }
+
+    Component.onCompleted: if (root.isOpen) root._hold(true)
+    onIsOpenChanged: root._hold(root.isOpen)
+    Component.onDestruction: root._hold(false)
 
     SwitchRow {
         Layout.fillWidth: true

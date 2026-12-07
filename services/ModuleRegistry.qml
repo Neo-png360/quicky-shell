@@ -15,16 +15,21 @@ Singleton {
         "tags": "TagBar.qml",
         "window": "ActiveWindow.qml",
         "spotify": "SpotifyWidget.qml",
+        "monitor": "MonitorGroup.qml",
         "status": "SystemStatusGroup.qml",
         "power": "PowerButton.qml"
     })
 
-    // Badges inside the System Status island, relative to modules/.
-    // Key order = the order the Features tab re-inserts a badge that was switched off.
-    readonly property var statusBadges: ({
+    // Badges inside the Monitoring island (MonitorGroup), relative to modules/.
+    readonly property var monitorBadges: ({
         "cpu": "status/CpuBadge.qml",
         "ram": "status/RamBadge.qml",
-        "gpu": "status/GpuBadge.qml",
+        "gpu": "status/GpuBadge.qml"
+    })
+
+    // Badges inside the System Status island (SystemStatusGroup), relative to modules/.
+    // Key order = the order the Features tab re-inserts a badge that was switched off.
+    readonly property var statusBadges: ({
         "clipboard": "status/ClipboardBadge.qml",
         "layout": "status/LayoutBadge.qml",
         "volume": "status/VolumeBadge.qml",
@@ -39,6 +44,15 @@ Singleton {
         const file = islands[id];
         if (!file) {
             console.warn("[ModuleRegistry] unknown island id:", id);
+            return "";
+        }
+        return Qt.resolvedUrl("../modules/" + file);
+    }
+
+    function monitorBadgeUrl(id) {
+        const file = monitorBadges[id];
+        if (!file) {
+            console.warn("[ModuleRegistry] unknown monitor badge id:", id);
             return "";
         }
         return Qt.resolvedUrl("../modules/" + file);

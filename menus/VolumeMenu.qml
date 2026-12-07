@@ -2,13 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 import "../components"
+import "volume"
 
-// Output + input (microphone) volume, plus the audio backend selector.
+// Output + input (microphone) volume, inline device pickers, and audio backend selector.
 // AudioService volumes are 0..1, shown as 0..100 %.
 DropdownPopup {
     id: root
 
     property bool _holding: false
+    property string expandedPicker: ""      // "" | "output" | "input"
     readonly property var backendIds: ["auto", "pipewire", "pulseaudio"]
     readonly property string speakerIcon: AudioService.muted ? "speaker-mute"
         : AudioService.volume < 0.34 ? "speaker-low" : "speaker"
@@ -18,46 +20,32 @@ DropdownPopup {
             return;
         root._holding = on;
         AudioService.setMenuOpen(on);
+        if (!on)
+            root.expandedPicker = "";
     }
 
-    panelWidth: Math.round(320 * Theme.fontScale)
+    function _togglePicker(which) {
+        root.expandedPicker = root.expandedPicker === which ? "" : which;
+    }
+
+    panelWidth: Math.round(340 * Theme.fontScale)
+    Component.onCompleted: if (root.isOpen) root._hold(true)
     onIsOpenChanged: root._hold(root.isOpen)
     Component.onDestruction: root._hold(false)
 
-    // Icon + bold title + dim device name on the right.
-    component DeviceHeader: RowLayout {
-        id: header
-
-        property string icon: ""
-        property string title: ""
-        property string device: ""
-
-        Layout.fillWidth: true
-        spacing: Math.round(Theme.menuSpacing * 0.6)
-
-        ThemedIcon {
-            name: header.icon
-            color: Theme.text
-            size: Theme.menuIconSize
-        }
-        StyledText {
-            text: header.title
-            font.weight: Font.Bold
-        }
-        StyledText {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignRight
-            text: header.device
-            dim: true
-            font.pixelSize: Theme.menuFontSizeSmall
-        }
-    }
-
     // ── Output ──────────────────────────────────────────────────
-    DeviceHeader {
+    AudioDeviceHeader {
         icon: root.speakerIcon
         title: "Output"
         device: AudioService.deviceName
+        devices: AudioService.outputs
+        selectable: AudioService.live && AudioService.backend !== "none"
+        expanded: root.expandedPicker === "output"
+        onToggleExpanded: root._togglePicker("output")
+        onDevicePicked: id => {
+            AudioService.setDefaultOutput(id);
+            root.expandedPicker = "";
+        }
     }
 
     SliderRow {
@@ -80,11 +68,19 @@ DropdownPopup {
     }
 
     // ── Input (microphone) ──────────────────────────────────────
-    DeviceHeader {
+    AudioDeviceHeader {
         Layout.topMargin: Math.round(Theme.menuSpacing / 2)
         icon: AudioService.inputMuted ? "mic-mute" : "mic"
         title: "Input"
         device: AudioService.inputName
+        devices: AudioService.inputs
+        selectable: AudioService.live && AudioService.backend !== "none"
+        expanded: root.expandedPicker === "input"
+        onToggleExpanded: root._togglePicker("input")
+        onDevicePicked: id => {
+            AudioService.setDefaultInput(id);
+            root.expandedPicker = "";
+        }
     }
 
     SliderRow {

@@ -160,12 +160,18 @@ IslandContainer {
         }
     }
 
-    SpotifyMenu {
+    LazyMenu {
         id: menu
         menuName: "spotify"
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
-        topOffset: Theme.menuGap        // anchored to the whole island, not a badge
+        popup: Component {
+            SpotifyMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+                topOffset: Theme.menuGap        // anchored to the whole island, not a badge
+            }
+        }
     }
 }

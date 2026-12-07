@@ -37,11 +37,17 @@ PillBadge {
             LayoutService.next();
     }
 
-    LayoutMenu {
+    LazyMenu {
         id: menu
         menuName: "layout"
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
+        popup: Component {
+            LayoutMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+            }
+        }
     }
 }

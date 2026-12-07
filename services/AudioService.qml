@@ -29,12 +29,14 @@ Singleton {
     readonly property real volume: outCh.volume
     readonly property bool muted: outCh.muted
     readonly property string deviceName: outCh.deviceName
+    readonly property var outputs: outCh.devices
 
     // ── Input (default source / microphone) ─────────────────────
     readonly property bool inputAvailable: inCh.available
     readonly property real inputVolume: inCh.volume
     readonly property bool inputMuted: inCh.muted
     readonly property string inputName: inCh.deviceName
+    readonly property var inputs: inCh.devices
 
     property var _detected: []
     property int _menuOpenCount: 0
@@ -45,7 +47,12 @@ Singleton {
         root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
         if (prev === 0 && root._menuOpenCount > 0) {
             outCh.refreshName();
+            outCh.refreshDevices();
             inCh.refresh();
+            inCh.refreshDevices();
+        } else if (prev > 0 && root._menuOpenCount === 0) {
+            outCh.clearDevices();
+            inCh.clearDevices();
         }
     }
 
@@ -53,11 +60,13 @@ Singleton {
     function changeVolume(delta) { outCh.setVolume(outCh.volume + (Number(delta) || 0)); }
     function setMuted(b) { outCh.setMuted(b); }
     function toggleMute() { outCh.toggleMute(); }
+    function setDefaultOutput(id) { outCh.setDefault(id); }
 
     function setInputVolume(v) { inCh.setVolume(v); }
     function changeInputVolume(delta) { inCh.setVolume(inCh.volume + (Number(delta) || 0)); }
     function setInputMuted(b) { inCh.setMuted(b); }
     function toggleInputMute() { inCh.toggleMute(); }
+    function setDefaultInput(id) { inCh.setDefault(id); }
 
     // "auto" | "pipewire" | "pulseaudio"
     function setBackend(name) { ConfigService.set("audioBackend", name); }

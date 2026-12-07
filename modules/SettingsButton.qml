@@ -20,12 +20,18 @@ IslandContainer {
         }
     }
 
-    SettingsMenu {
+    LazyMenu {
         id: menu
         menuName: "settings"
         screenName: root.screenName
-        anchorItem: btn
-        barWindow: root.barWindow
-        align: Qt.AlignLeft          // flush with the top-left corner, not centered on the gear
+        popup: Component {
+            SettingsMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: btn
+                barWindow: root.barWindow
+                align: Qt.AlignLeft          // flush with the top-left corner, not centered on the gear
+            }
+        }
     }
 }

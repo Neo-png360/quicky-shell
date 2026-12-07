@@ -8,8 +8,8 @@ var maxTags = 9;                  // hard cap on workspace tags shown in the bar
 
 var values = {
     // ── Dimensions ─────────────────────────────────────────────
-    barHeight: 34,            // 30..80 px, island height
-    barMargin: 4,             // gap between islands and the screen edges
+    barHeight: 34,            // 30..42 px, island height
+    barMargin: 4,             // 0..18 px, gap between islands and the screen edges
     islandSpacing: 6,         // transparent gap between islands
     islandRadius: 11,
     badgeRadius: 12,
@@ -44,8 +44,9 @@ var values = {
     // ── Bar content (ids from ModuleRegistry) ──────────────────
     layoutLeft: ["settings", "tags"],
     layoutCenter: ["launcher", "window", "spotify"],
-    layoutRight: ["status", "power"],
-    statusItems: ["cpu", "ram", "gpu", "clipboard", "layout", "volume", "brightness", "network", "bluetooth", "battery", "clock"],
+    layoutRight: ["monitor", "status", "power"],
+    monitorItems: ["cpu", "ram", "gpu"],
+    statusItems: ["clipboard", "layout", "volume", "brightness", "network", "bluetooth", "battery", "clock"],
     statsInterval: 2000,          // ms between CPU/RAM/GPU samples (1000..10000)
     terminal: "",                 // launcher: terminal for Terminal=true apps ("" = auto-detect $TERMINAL or any installed terminal)
     notificationsEnabled: true,   // own the DBus notification daemon (turn off for mako/dunst/noctalia)

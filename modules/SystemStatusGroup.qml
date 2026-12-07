@@ -8,8 +8,11 @@ import "../components"
 IslandContainer {
     id: root
 
+    readonly property var items: ConfigService.options.statusItems ?? []
+    shown: root.items.length > 0
+
     Repeater {
-        model: ConfigService.options.statusItems
+        model: root.items
 
         delegate: Loader {
             id: loader

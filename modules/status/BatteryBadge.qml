@@ -31,11 +31,17 @@ PillBadge {
         font.weight: Theme.fontWeight
     }
 
-    BatteryMenu {
+    LazyMenu {
         id: menu
         menuName: "battery"
         screenName: root.screenName
-        anchorItem: root
-        barWindow: root.barWindow
+        popup: Component {
+            BatteryMenu {
+                menuName: menu.menuName
+                screenName: root.screenName
+                anchorItem: root
+                barWindow: root.barWindow
+            }
+        }
     }
 }
