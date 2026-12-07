@@ -41,7 +41,7 @@ DEPS=(
   "opt|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
   "opt|brightnessctl|brightnessctl|screen brightness badge/menu"
   "opt|upower|upower|laptop battery badge (UPower daemon over DBus)"
-  "opt|alacritty|alacritty|default terminal for Terminal=true apps in the launcher (change the `terminal` setting to use another)"
+  'opt|alacritty|alacritty|default terminal for Terminal=true apps in the launcher (change the `terminal` setting to use another)'
   "opt|notify-send|libnotify|\"Send a test notification\" button (Settings → Notify)"
   "opt|-|bluez|Bluetooth badge/menu (BlueZ daemon over DBus; needs bluetooth.service)"
   "opt|-|noto-fonts|default font (Noto Sans)"
