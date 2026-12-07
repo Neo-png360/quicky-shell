@@ -1,5 +1,9 @@
 # Floating Islands — Quickshell bar for MangoWM
 
+hashtag_quickieshell
+
+This is a ai slop shell 🤯
+
 A modular, multi-monitor, live-customizable top bar for **MangoWM ≥ 0.19** built on
 **Quickshell ≥ 0.3** (Qt 6). Floating islands: settings, tags 1–9, active window, Spotify
 controls, layout / volume + mic / Wi-Fi / clock, and power. Every button opens its own
