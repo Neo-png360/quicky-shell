@@ -44,7 +44,7 @@ bash install.sh
 ```
 `install.sh` does three things:
 1. installs every dependency above, required and optional (paru / yay / pacman), auto-detecting laptop vs desktop;
-2. installs the bar to `~/.config/quickshell/quicky` (start with `qs -c quicky`) and removes the downloaded source folder.
+2. installs the bar to `~/.config/quickshell/quicky`, puts a `quicky` launcher command on `PATH` (`/usr/local/bin/quicky`, fallback `~/.local/bin/quicky`), and removes the downloaded source folder.
    An old symlink there is removed, a foreign config is moved to `~/.config/quickshell/quicky.bak-<date>`
    (never deleted), an older root install in `~/.config/quickshell` is migrated automatically, and re-running keeps your `config.json`;
 3. tells you how to start it.
@@ -55,18 +55,18 @@ Options: `--keep-source` (keep downloaded folder), `--required` (skip optional p
 ## Start / stop
 Foreground (errors print in the terminal, **Ctrl+C** closes it):
 ```bash
-qs -c quicky
+quicky
 ```
-Background, logs, stop:
+Background, logs, stop (works from any directory; `qs -c quicky` also works):
 ```bash
-qs -c quicky -d
-qs -c quicky log -f
-qs -c quicky kill
+quicky -d
+quicky log -f
+quicky kill
 ```
 Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop
 Noctalia first with `pkill noctalia`, and bring it back later with `noctalia &`.
 To start it with MangoWM, in `~/.config/mango/cfg/autostart.conf` replace `exec_once = noctalia &` with
-`exec_once = qs -c quicky` (running both gives you two bars).
+`exec_once = quicky` (running both gives you two bars).
 
 To run straight from a git checkout while developing: `qs -p /path/to/quicky-shell`.
 
@@ -77,23 +77,22 @@ To run straight from a git checkout while developing: `qs -p /path/to/quicky-she
   the order of `keyboardLayouts` in `config.json` the same (label ↔ XKB name such as `"English (US)"`).
   The layout menu shows what MangoWM currently reports.
 - **Blur:** "Compositor blur" adds a frosted glass tint on bar islands in QML.
-- **Keybinds** (via `qs -c quicky ipc`):
+- **Keybinds** (via `quicky ipc`):
   ```
-  bind=SUPER,comma,spawn,qs -c quicky ipc call bar toggleMenu settings
-  bind=SUPER,Escape,spawn,qs -c quicky ipc call bar closeMenus
-  bind=SUPER,F5,spawn,qs -c quicky ipc call bar cyclePowerProfile
+  bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
+  bind=SUPER,space,spawn,quicky ipc call bar toggleMenu launcher
+  bind=SUPER,F5,spawn,quicky ipc call bar cyclePowerProfile
   ```
   Power profiles: `setPowerProfile power-saver|balanced|performance`, `cyclePowerProfile`.
   Menu names: `settings launcher spotify layout volume brightness network bluetooth battery cpu ram gpu calendar power`.
   Bluetooth power: `toggleBluetooth`. Notifications: `clearNotifications`.
   Media keys with the on-screen meter (replace the noctalia lines in keybinds.conf if you like):
   ```
-  bind=NONE,XF86AudioRaiseVolume,spawn,qs -c quicky ipc call bar volumeUp
-  bind=NONE,XF86AudioLowerVolume,spawn,qs -c quicky ipc call bar volumeDown
-  bind=NONE,XF86AudioMute,spawn,qs -c quicky ipc call bar toggleMute
-  bind=NONE,XF86MonBrightnessUp,spawn,qs -c quicky ipc call bar brightnessUp
-  bind=NONE,XF86MonBrightnessDown,spawn,qs -c quicky ipc call bar brightnessDown
-  bind=SUPER,space,spawn,qs -c quicky ipc call bar toggleMenu launcher
+  bind=NONE,XF86AudioRaiseVolume,spawn,quicky ipc call bar volumeUp
+  bind=NONE,XF86AudioLowerVolume,spawn,quicky ipc call bar volumeDown
+  bind=NONE,XF86AudioMute,spawn,quicky ipc call bar toggleMute
+  bind=NONE,XF86MonBrightnessUp,spawn,quicky ipc call bar brightnessUp
+  bind=NONE,XF86MonBrightnessDown,spawn,quicky ipc call bar brightnessDown
   ```
   Menus opened from a keybind may close at once, because the compositor can refuse the
   input grab when it doesn't come from a click.

@@ -3,8 +3,8 @@
 #
 # What it does:
 #   1. installs every dependency listed in DEPS below (required + optional),
-#   2. moves this folder into ~/.config/quickshell/quicky (start with `qs -c quicky`)
-#      and removes the downloaded source folder,
+#   2. moves this folder into ~/.config/quickshell/quicky, installs a `quicky` launcher
+#      on PATH (/usr/local/bin/quicky), and removes the downloaded source folder,
 #   3. cleans up leftovers (old symlink to a dev folder, config of a previous install is kept).
 #
 # RULE: when a feature starts using a new program, add a line to DEPS (and to README "Requirements").
@@ -24,6 +24,7 @@ set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell/quicky}"
+BIN_DIR="${BIN_DIR:-/usr/local/bin}"
 MARKER=".floating-islands"      # marks a folder created by this installer
 
 # kind | command to look for | package | what it is used for
@@ -241,6 +242,7 @@ fi
 # ── 2. Files ────────────────────────────────────────────────────
 if [[ "$MODE" == "check" ]]; then
   echo "Would install the files to: $INSTALL_DIR"
+  echo "Would install launcher command to: $BIN_DIR/quicky"
   if (( ! KEEP_SRC )) && [[ "$SRC" != "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" ]]; then
     echo "Would remove downloaded folder: $SRC"
   fi
@@ -318,24 +320,53 @@ else
   fi
 fi
 
+# ── 3. Launcher command on PATH (`quicky`) ──────────────────────
+tmp_bin="$(mktemp)"
+if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
+  cat >"$tmp_bin" <<'WRAPPER'
+#!/bin/sh
+exec qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky" "$@"
+WRAPPER
+else
+  printf '#!/usr/bin/env bash\nexec qs -p %q "$@"\n' "$INSTALL_DIR" >"$tmp_bin"
+fi
+installed_bin=""
+if [[ -w "$BIN_DIR" ]] || ([[ ! -e "$BIN_DIR" ]] && [[ -w "$(dirname "$BIN_DIR")" ]]); then
+  install -Dm755 "$tmp_bin" "$BIN_DIR/quicky"
+  installed_bin="$BIN_DIR/quicky"
+elif sudo install -Dm755 "$tmp_bin" "$BIN_DIR/quicky" 2>/dev/null; then
+  installed_bin="$BIN_DIR/quicky"
+else
+  install -Dm755 "$tmp_bin" "$HOME/.local/bin/quicky"
+  installed_bin="$HOME/.local/bin/quicky"
+fi
+rm -f "$tmp_bin"
+echo "Installed launcher command: $installed_bin"
+
 old_root="$HOME/.config/quickshell"
 if [[ "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" != "$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")" \
       && -e "$old_root/shell.qml" ]]; then
   echo
   echo "Warning: $old_root/shell.qml exists; Quickshell ignores 'qs -c quicky' while a root shell.qml is present."
-  echo "Move or remove $old_root/shell.qml, or run with: qs -p \"$INSTALL_DIR\""
+  echo "Use 'quicky' (or move/remove $old_root/shell.qml)."
 fi
 
 cat <<EOF
 
-Done. Start the bar with:
-  qs -c quicky            (foreground, Ctrl+C stops it)
-  qs -c quicky -d         (background; stop with: qs -c quicky kill)
+Done. Start the bar from anywhere with:
+  quicky                  (foreground, Ctrl+C stops it)
+  quicky -d               (background; stop with: quicky kill)
+  quicky log -f           (follow logs)
+  quicky ipc call bar toggleMenu launcher
+  quicky ipc call bar toggleMenu settings
 To start it with MangoWM, put this in ~/.config/mango/cfg/autostart.conf:
-  exec_once = qs -c quicky
+  exec_once = quicky
 (Stop other bars or notification daemons such as noctalia, mako, dunst first, or you get two.)
 Settings live in $INSTALL_DIR/config.json and survive re-running this installer.
 EOF
+if [[ "$installed_bin" == "$HOME/.local/bin/quicky" && ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+  echo "Note: add \$HOME/.local/bin to your PATH to run 'quicky' from anywhere."
+fi
 if (( removed_src )); then
   echo "Note: $SRC was removed; run 'cd' if your shell is still inside it."
 fi
