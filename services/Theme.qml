@@ -152,7 +152,7 @@ Singleton {
         "speaker", "speaker-low", "speaker-mute", "mic", "mic-mute", "brightness",
         "wifi", "wifi-low", "wifi-off", "ethernet", "bluetooth", "bluetooth-off",
         "battery-full", "battery-half", "battery-low", "battery-charging",
-        "cpu", "ram", "gpu", "keyboard", "calendar", "power", "lock", "reboot", "logout", "suspend",
+        "cpu", "ram", "gpu", "clipboard", "keyboard", "calendar", "power", "lock", "reboot", "logout", "suspend",
         "chevron-left", "chevron-right", "check", "refresh", "close"
     ]
     readonly property string iconPack: iconPacks.indexOf(o.iconPack) >= 0 ? o.iconPack : "default"

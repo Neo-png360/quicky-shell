@@ -25,6 +25,7 @@ Singleton {
         "cpu": "status/CpuBadge.qml",
         "ram": "status/RamBadge.qml",
         "gpu": "status/GpuBadge.qml",
+        "clipboard": "status/ClipboardBadge.qml",
         "layout": "status/LayoutBadge.qml",
         "volume": "status/VolumeBadge.qml",
         "brightness": "status/BrightnessBadge.qml",

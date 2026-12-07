@@ -2,10 +2,11 @@
 # Floating Islands (Quickshell bar for MangoWM) — installer for Arch-based systems (Arch, CachyOS, ...).
 #
 # What it does:
-#   1. installs every dependency listed in DEPS below (required + optional),
-#   2. moves this folder into ~/.config/quickshell/quicky, installs a `quicky` launcher
-#      on PATH (/usr/local/bin/quicky), and removes the downloaded source folder,
-#   3. cleans up leftovers (old symlink to a dev folder, config of a previous install is kept).
+#   1. installs dependencies listed in DEPS below (skips laptop-only tools on desktops,
+#      skips nvidia-utils without an NVIDIA GPU, skips libpulse if wpctl is present),
+#   2. installs into ~/.config/quickshell/quicky, adds a `quicky` launcher on PATH
+#      (/usr/local/bin/quicky), and removes the downloaded source folder,
+#   3. cleans up leftovers (migrates older root installs, keeps existing config.json).
 #
 # RULE: when a feature starts using a new program, add a line to DEPS (and to README "Requirements").
 #
@@ -17,7 +18,7 @@
 #   bash install.sh --check         only report what is missing, change nothing
 #   bash install.sh --rebuild       rebuild quickshell (fixes "built against Qt x but system has Qt y")
 #   bash install.sh --laptop        force laptop mode   (default: auto-detected from battery/chassis)
-#   bash install.sh --desktop       force desktop mode  (skips laptop-only packages: power-profiles-daemon)
+#   bash install.sh --desktop       force desktop mode  (skips power-profiles-daemon, brightnessctl, upower)
 #   INSTALL_DIR=/other/path bash install.sh     install somewhere else
 
 set -euo pipefail
@@ -26,10 +27,13 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell/quicky}"
 BIN_DIR="${BIN_DIR:-/usr/local/bin}"
 MARKER=".floating-islands"      # marks a folder created by this installer
+tmp_bin=""
+trap '[[ -n "$tmp_bin" ]] && rm -f "$tmp_bin"' EXIT
 
 # kind | command to look for | package | what it is used for
-# kind: req = needed for the bar to work, opt = feature is hidden/inert without it,
-#       lap = like opt, but only installed on laptops (skipped on desktops)
+# kind: req = required, opt = optional, lap = laptop-only (skipped on desktops),
+#       nv  = NVIDIA GPU only (skipped without an NVIDIA PCI device),
+#       alt = optional fallback (skipped when PipeWire's wpctl is present)
 # command "-" = check the package itself instead of a command
 DEPS=(
   "req|qs|quickshell|the shell runtime (>= 0.3.0)"
@@ -40,12 +44,13 @@ DEPS=(
   "req|loginctl|systemd|lock session"
   "req|systemctl|systemd|suspend / reboot / shutdown"
   "req|wpctl|wireplumber|volume + mic control on PipeWire"
-  "opt|pactl|libpulse|volume + mic control on PulseAudio (alternative to wpctl)"
+  "alt|pactl|libpulse|volume + mic control on PulseAudio (fallback for wpctl)"
   "req|nmcli|networkmanager|Wi-Fi menu + ethernet icon"
   "lap|powerprofilesctl|power-profiles-daemon|laptop power profiles (power menu)"
-  "opt|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
-  "opt|brightnessctl|brightnessctl|screen brightness badge/menu"
-  "opt|upower|upower|laptop battery badge (UPower daemon over DBus)"
+  "lap|brightnessctl|brightnessctl|screen brightness badge/menu (laptops)"
+  "lap|upower|upower|laptop battery badge (UPower daemon over DBus)"
+  "nv|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
+  "opt|wl-paste|wl-clipboard|RAM-only clipboard manager (text + images)"
   'opt|alacritty|alacritty|default terminal for Terminal=true apps in the launcher (change the `terminal` setting to use another)'
   "opt|notify-send|libnotify|\"Send a test notification\" button (Settings → Notify)"
   "opt|-|bluez|Bluetooth badge/menu (BlueZ daemon over DBus; needs bluetooth.service)"
@@ -68,7 +73,7 @@ for arg in "$@"; do
     --rebuild) MODE="rebuild" ;;
     --laptop) IS_LAPTOP=1 ;;
     --desktop) IS_LAPTOP=0 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,/^$/p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -94,8 +99,14 @@ else
   PM=(sudo pacman -S --needed)
 fi
 
+ask_yn() {
+  local ans=""
+  read -r -p "$1 [y/N] " ans || ans=""
+  [[ "$ans" =~ ^[Yy]$ ]]
+}
+
 rebuild_quickshell() {
-  local pkg tmp
+  local pkg
   pkg="$(pacman -Qqo "$(command -v qs 2>/dev/null || true)" 2>/dev/null || echo quickshell)"
   if pacman -Qm "$pkg" >/dev/null 2>&1; then
     # AUR / foreign package (e.g. quickshell-git): rebuild via AUR helper.
@@ -111,10 +122,13 @@ rebuild_quickshell() {
     # Official repo binary package (e.g. Arch extra/quickshell): paru --rebuild only
     # re-downloads the same binary, so build Arch's official PKGBUILD from source.
     echo "Building $pkg from Arch PKGBUILD against your current Qt..."
-    tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' RETURN
-    git clone --depth 1 https://gitlab.archlinux.org/archlinux/packaging/packages/quickshell.git "$tmp/quickshell"
-    (cd "$tmp/quickshell" && makepkg -si --needed)
+    (
+      tmp="$(mktemp -d)"
+      trap 'rm -rf "$tmp"' EXIT INT TERM
+      git clone --depth 1 https://gitlab.archlinux.org/archlinux/packaging/packages/quickshell.git "$tmp/quickshell"
+      cd "$tmp/quickshell"
+      makepkg -si --needed
+    )
   fi
 }
 
@@ -123,27 +137,58 @@ if [[ "$MODE" == "rebuild" ]]; then
   exit 0
 fi
 
-have_pkg() { pacman -Qq "$1" >/dev/null 2>&1; }
+# Load installed package names once (avoids opening the pacman DB once per dependency).
+declare -A INSTALLED_PKGS=()
+refresh_pkg_cache() {
+  local p
+  INSTALLED_PKGS=()
+  while IFS= read -r p; do
+    [[ -n "$p" ]] && INSTALLED_PKGS["$p"]=1
+  done < <(pacman -Qq 2>/dev/null || true)
+}
+have_pkg() { [[ -n "${INSTALLED_PKGS[$1]+x}" ]]; }
+refresh_pkg_cache
 
-# Laptop or desktop? A system battery, or a portable DMI chassis type
-# (8 portable, 9 laptop, 10 notebook, 14 sub-notebook, 30 tablet, 31 convertible, 32 detachable).
+# Hardware detection using pure shell builtins (zero subprocess forks).
+# Portable DMI chassis types: 8 portable, 9 laptop, 10 notebook, 14 sub-notebook, 30-32 tablet/convertible.
 detect_laptop() {
-  local ps t
+  local ps val=""
   for ps in /sys/class/power_supply/*; do
-    [[ -r "$ps/type" && "$(cat "$ps/type")" == "Battery" ]] || continue
-    [[ "$(cat "$ps/scope" 2>/dev/null)" == "Device" ]] && continue   # mouse/headset battery
+    [[ -r "$ps/type" ]] || continue
+    read -r val < "$ps/type" 2>/dev/null || continue
+    [[ "$val" == "Battery" ]] || continue
+    if [[ -r "$ps/scope" ]]; then
+      read -r val < "$ps/scope" 2>/dev/null || val=""
+      [[ "$val" == "Device" ]] && continue   # wireless mouse / headset battery
+    fi
     return 0
   done
-  t="$(cat /sys/class/dmi/id/chassis_type 2>/dev/null || true)"
-  case "$t" in 8|9|10|14|30|31|32) return 0 ;; esac
+  if [[ -r /sys/class/dmi/id/chassis_type ]]; then
+    read -r val < /sys/class/dmi/id/chassis_type 2>/dev/null || val=""
+    case "$val" in 8|9|10|14|30|31|32) return 0 ;; esac
+  fi
   return 1
 }
+
+detect_nvidia() {
+  local f val=""
+  for f in /sys/bus/pci/devices/*/vendor; do
+    [[ -r "$f" ]] || continue
+    read -r val < "$f" 2>/dev/null || continue
+    [[ "$val" == "0x10de" ]] && return 0
+  done
+  return 1
+}
+
 if [[ -z "$IS_LAPTOP" ]]; then
   if detect_laptop; then IS_LAPTOP=1; else IS_LAPTOP=0; fi
   how="auto-detected"
 else
   how="forced"
 fi
+if detect_nvidia; then HAS_NVIDIA=1; else HAS_NVIDIA=0; fi
+if command -v wpctl >/dev/null 2>&1; then HAS_WPCTL=1; else HAS_WPCTL=0; fi
+
 echo "Machine: $( (( IS_LAPTOP )) && echo laptop || echo desktop ) ($how; override with --laptop / --desktop)"
 echo
 
@@ -151,6 +196,8 @@ echo
 missing_req=()
 missing_opt=()
 manual=()
+declare -A seen_req=()
+declare -A seen_opt=()
 
 printf '%-4s %-18s %-24s %s\n' "" "COMMAND" "PACKAGE" "USED FOR"
 for entry in "${DEPS[@]}"; do
@@ -162,30 +209,46 @@ for entry in "${DEPS[@]}"; do
     command -v "$cmd" >/dev/null 2>&1 && ok=1
   fi
 
+  skip_reason=""
+  if (( ! ok )); then
+    case "$kind" in
+      lap) (( ! IS_LAPTOP )) && skip_reason="skipped: desktop" ;;
+      nv)  (( ! HAS_NVIDIA )) && skip_reason="skipped: no NVIDIA GPU" ;;
+      alt) (( HAS_WPCTL )) && skip_reason="skipped: wpctl present" ;;
+    esac
+  fi
+
   if (( ok )); then
     mark="ok"
-  elif [[ "$kind" == "lap" ]] && (( ! IS_LAPTOP )); then
-    mark="  "                                   # desktop: not needed, not installed
+  elif [[ -n "$skip_reason" ]]; then
+    mark="  "
   elif [[ "$pkg" == "-" ]]; then
     mark="!!"; manual+=("$cmd ($desc)")
   elif [[ "$kind" == "req" ]]; then
-    mark="!!"; missing_req+=("$pkg")
+    mark="!!"
+    if [[ -z "${seen_req[$pkg]+x}" ]]; then
+      seen_req["$pkg"]=1; missing_req+=("$pkg")
+    fi
   else
-    mark="--"; missing_opt+=("$pkg")
+    mark="--"
+    if [[ -z "${seen_opt[$pkg]+x}" ]]; then
+      seen_opt["$pkg"]=1; missing_opt+=("$pkg")
+    fi
   fi
-  case "$kind" in
-    opt) note=' [optional]' ;;
-    lap) (( IS_LAPTOP )) && note=' [optional, laptop]' || note=' [skipped: desktop]' ;;
-    *) note='' ;;
-  esac
+
+  if [[ -n "$skip_reason" ]]; then
+    note=" [$skip_reason]"
+  else
+    case "$kind" in
+      opt|alt) note=' [optional]' ;;
+      lap)     note=' [optional, laptop]' ;;
+      nv)      note=' [optional, NVIDIA]' ;;
+      *)       note='' ;;
+    esac
+  fi
   printf '%-4s %-18s %-24s %s%s\n' "$mark" "$cmd" "$pkg" "$desc" "$note"
 done
 echo
-
-# de-duplicate (systemd is listed twice)
-dedup() { printf '%s\n' "$@" | awk 'NF && !seen[$0]++'; }
-mapfile -t missing_req < <(dedup "${missing_req[@]+"${missing_req[@]}"}")
-mapfile -t missing_opt < <(dedup "${missing_opt[@]+"${missing_opt[@]}"}")
 
 for m in "${manual[@]+"${manual[@]}"}"; do
   echo "Install manually: $m"
@@ -205,18 +268,21 @@ elif [[ "$MODE" == "check" ]]; then
 else
   echo "Installing: ${to_install[*]}"
   "${PM[@]}" "${to_install[@]}"
+  refresh_pkg_cache
 fi
 
 # Services the bar needs running.
 if [[ "$MODE" == "install" ]] && (( IS_LAPTOP )) && command -v powerprofilesctl >/dev/null 2>&1 \
    && ! systemctl is-enabled --quiet power-profiles-daemon 2>/dev/null; then
-  read -r -p "Enable and start power-profiles-daemon now? [y/N] " ans
-  if [[ "$ans" =~ ^[Yy]$ ]]; then sudo systemctl enable --now power-profiles-daemon; fi
+  if ask_yn "Enable and start power-profiles-daemon now?"; then
+    sudo systemctl enable --now power-profiles-daemon
+  fi
 fi
 if [[ "$MODE" == "install" ]] && have_pkg bluez \
    && ! systemctl is-enabled --quiet bluetooth 2>/dev/null; then
-  read -r -p "Enable and start bluetooth.service now? [y/N] " ans
-  if [[ "$ans" =~ ^[Yy]$ ]]; then sudo systemctl enable --now bluetooth; fi
+  if ask_yn "Enable and start bluetooth.service now?"; then
+    sudo systemctl enable --now bluetooth
+  fi
 fi
 if [[ "$MODE" == "install" ]] && command -v nmcli >/dev/null 2>&1 \
    && ! systemctl is-active --quiet NetworkManager 2>/dev/null; then
@@ -232,9 +298,8 @@ if command -v qs >/dev/null 2>&1; then
     grep -i "built against Qt" <<<"$qs_ver_out"
     if [[ "$MODE" == "check" ]]; then
       echo "Run 'bash install.sh --rebuild' to rebuild quickshell against your current Qt."
-    else
-      read -r -p "Rebuild quickshell against your current Qt now? [y/N] " ans
-      if [[ "$ans" =~ ^[Yy]$ ]]; then rebuild_quickshell; fi
+    elif ask_yn "Rebuild quickshell against your current Qt now?"; then
+      rebuild_quickshell
     fi
   fi
 fi
@@ -254,7 +319,12 @@ fi
 
 echo
 removed_src=0
-if [[ "$SRC" == "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" ]]; then
+old_root="$HOME/.config/quickshell"
+real_old="$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")"
+real_dst="$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")"
+real_src="$(readlink -f "$SRC" 2>/dev/null || echo "$SRC")"
+
+if [[ "$real_src" == "$real_dst" ]]; then
   echo "Already running from $INSTALL_DIR: nothing to copy."
 else
   # Leftover cleanup: a symlink (e.g. to an old dev folder) is only removed, never its target.
@@ -281,10 +351,6 @@ else
 
   # Migrate from an older install placed directly in ~/.config/quickshell:
   # Quickshell ignores named configs (`qs -c quicky`) while ~/.config/quickshell/shell.qml exists.
-  old_root="$HOME/.config/quickshell"
-  real_old="$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")"
-  real_dst="$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")"
-  real_src="$(readlink -f "$SRC" 2>/dev/null || echo "$SRC")"
   migrating_root=0
   if [[ "$real_dst" != "$real_old" && -e "$old_root/$MARKER" ]]; then
     migrating_root=1
@@ -321,14 +387,16 @@ else
 fi
 
 # ── 3. Launcher command on PATH (`quicky`) ──────────────────────
+# `cd $HOME` ensures qs (and launched apps like Alacritty) never inherit a deleted CWD.
 tmp_bin="$(mktemp)"
 if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
   cat >"$tmp_bin" <<'WRAPPER'
 #!/bin/sh
+cd "${HOME:-/}" 2>/dev/null || true
 exec qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky" "$@"
 WRAPPER
 else
-  printf '#!/usr/bin/env bash\nexec qs -p %q "$@"\n' "$INSTALL_DIR" >"$tmp_bin"
+  printf '#!/usr/bin/env bash\ncd "${HOME:-/}" 2>/dev/null || true\nexec qs -p %q "$@"\n' "$INSTALL_DIR" >"$tmp_bin"
 fi
 installed_bin=""
 if [[ -w "$BIN_DIR" ]] || ([[ ! -e "$BIN_DIR" ]] && [[ -w "$(dirname "$BIN_DIR")" ]]); then
@@ -341,11 +409,10 @@ else
   installed_bin="$HOME/.local/bin/quicky"
 fi
 rm -f "$tmp_bin"
+tmp_bin=""
 echo "Installed launcher command: $installed_bin"
 
-old_root="$HOME/.config/quickshell"
-if [[ "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" != "$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")" \
-      && -e "$old_root/shell.qml" ]]; then
+if [[ "$real_dst" != "$real_old" && -e "$old_root/shell.qml" ]]; then
   echo
   echo "Warning: $old_root/shell.qml exists; Quickshell ignores 'qs -c quicky' while a root shell.qml is present."
   echo "Use 'quicky' (or move/remove $old_root/shell.qml)."
@@ -359,6 +426,7 @@ Done. Start the bar from anywhere with:
   quicky log -f           (follow logs)
   quicky ipc call bar toggleMenu launcher
   quicky ipc call bar toggleMenu settings
+  quicky ipc call bar toggleMenu clipboard
 To start it with MangoWM, put this in ~/.config/mango/cfg/autostart.conf:
   exec_once = quicky
 (Stop other bars or notification daemons such as noctalia, mako, dunst first, or you get two.)

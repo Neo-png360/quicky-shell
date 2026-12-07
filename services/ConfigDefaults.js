@@ -45,7 +45,7 @@ var values = {
     layoutLeft: ["settings", "tags"],
     layoutCenter: ["launcher", "window", "spotify"],
     layoutRight: ["status", "power"],
-    statusItems: ["cpu", "ram", "gpu", "layout", "volume", "brightness", "network", "bluetooth", "battery", "clock"],
+    statusItems: ["cpu", "ram", "gpu", "clipboard", "layout", "volume", "brightness", "network", "bluetooth", "battery", "clock"],
     statsInterval: 2000,          // ms between CPU/RAM/GPU samples (1000..10000)
     terminal: "alacritty",        // launcher: runs Terminal=true apps as `<terminal> -e <cmd>`
     notificationsEnabled: true,   // own the DBus notification daemon (turn off for mako/dunst/noctalia)

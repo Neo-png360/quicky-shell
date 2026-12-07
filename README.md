@@ -18,12 +18,13 @@ pull-down menu.
 - `mangowm` with `mmsg` (installed, 0.19.9)
 - Audio: `wireplumber` (`wpctl`, PipeWire) **or** `libpulse` (`pactl`, PulseAudio / pipewire-pulse) — auto-detected
 - Wi-Fi + ethernet icon: `networkmanager` (`nmcli`)
-- Brightness (optional): `brightnessctl`. Battery (optional, laptops): `upower` (UPower daemon, used over DBus).
+- Brightness & battery (optional, laptops only): `brightnessctl` and `upower` (UPower daemon, DBus). `install.sh` skips both (and `power-profiles-daemon`) on desktops.
+- Clipboard history (optional): `wl-clipboard` (`wl-paste` / `wl-copy`). Stores text and image history strictly in RAM (`tmpfs`, `$XDG_RUNTIME_DIR`), so everything wipes automatically on reboot.
 - Notifications: built in (DBus). Only one notification daemon can run at a time, so either stop
   noctalia / mako / dunst, or turn "Show notifications" off in Settings → Features.
 - App launcher: built in (reads your installed `.desktop` apps). Terminal apps open in the `terminal`
   setting (`alacritty` by default, optional package; change the setting in `config.json` to use another terminal).
-- GPU usage (optional): `nvidia-utils` (`nvidia-smi`). CPU and RAM come from `/proc`, so they need nothing.
+- GPU usage (optional, NVIDIA GPUs only): `nvidia-utils` (`nvidia-smi`; skipped by `install.sh` without an NVIDIA GPU). CPU and RAM come from `/proc`, so they need nothing.
   The GPU isn't queried while the driver has it powered down (it shows "off"), so the badge doesn't wake
   the dGPU. Once something else wakes it, polling every few seconds can keep it awake; raise the refresh
   interval in Settings → Features, or turn the GPU badge off, to save battery.
@@ -31,7 +32,7 @@ pull-down menu.
   (its `Quickshell.Bluetooth` module), so no CLI tool is needed. Turn the badge on or off in Settings → Features.
 - Laptop power profiles (optional, laptops only): `power-profiles-daemon` (`powerprofilesctl`, service enabled). `install.sh` auto-detects laptop vs desktop and skips it on desktops (`--laptop` / `--desktop` to override).
   Without it the "Power profile" section in the power menu simply stays hidden.
-- Rebuild Quickshell after Qt updates (`paru -S quickshell --rebuild`), or it may crash
+- Rebuild Quickshell after Qt updates (`bash install.sh --rebuild`), or it may crash
 - Optional: a bold geometric font (set it in Settings → Size → Font family). The list comes from
   `fc-list` (`fontconfig`) and shows only scalable fonts with Latin letters; a font with broken sizes
   falls back to Noto Sans.
@@ -43,7 +44,7 @@ cd quicky-shell
 bash install.sh
 ```
 `install.sh` does three things:
-1. installs every dependency above, required and optional (paru / yay / pacman), auto-detecting laptop vs desktop;
+1. installs every dependency above, required and optional (paru / yay / pacman), auto-detecting laptop vs desktop and NVIDIA GPUs;
 2. installs the bar to `~/.config/quickshell/quicky`, puts a `quicky` launcher command on `PATH` (`/usr/local/bin/quicky`, fallback `~/.local/bin/quicky`), and removes the downloaded source folder.
    An old symlink there is removed, a foreign config is moved to `~/.config/quickshell/quicky.bak-<date>`
    (never deleted), an older root install in `~/.config/quickshell` is migrated automatically, and re-running keeps your `config.json`;
@@ -81,11 +82,12 @@ To run straight from a git checkout while developing: `qs -p /path/to/quicky-she
   ```
   bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
   bind=SUPER,space,spawn,quicky ipc call bar toggleMenu launcher
+  bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
   bind=SUPER,F5,spawn,quicky ipc call bar cyclePowerProfile
   ```
   Power profiles: `setPowerProfile power-saver|balanced|performance`, `cyclePowerProfile`.
-  Menu names: `settings launcher spotify layout volume brightness network bluetooth battery cpu ram gpu calendar power`.
-  Bluetooth power: `toggleBluetooth`. Notifications: `clearNotifications`.
+  Menu names: `settings launcher spotify clipboard layout volume brightness network bluetooth battery cpu ram gpu calendar power`.
+  Bluetooth power: `toggleBluetooth`. Notifications: `clearNotifications`. Clipboard: `clearClipboard`.
   Media keys with the on-screen meter (replace the noctalia lines in keybinds.conf if you like):
   ```
   bind=NONE,XF86AudioRaiseVolume,spawn,quicky ipc call bar volumeUp

@@ -3,12 +3,12 @@ import Quickshell
 import Quickshell.Io
 import "../services"
 
-// `qs -c quicky ipc call bar <function> [args]` — bind these in your mango config, e.g.
-//   bind=SUPER,Escape,spawn,qs -c quicky ipc call bar closeMenus
-//   bind=SUPER,comma,spawn,qs -c quicky ipc call bar toggleMenu settings
-//   bind=SUPER,space,spawn,qs -c quicky ipc call bar toggleMenu launcher
-// Menu names: settings launcher spotify layout volume brightness network bluetooth battery
-// cpu ram gpu calendar power.
+// `quicky ipc call bar <function> [args]` — bind these in your mango config, e.g.
+//   bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
+//   bind=SUPER,space,spawn,quicky ipc call bar toggleMenu launcher
+//   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
+// Menu names: settings launcher spotify clipboard layout volume brightness network bluetooth
+// battery cpu ram gpu calendar power.
 // NOTE: menus are overlay layer surfaces that request exclusive keyboard focus; a compositor
 // may refuse focus that wasn't triggered by a click, so a menu opened from a keybind could
 // close immediately on some setups.
@@ -48,8 +48,8 @@ IpcHandler {
 
     // Media keys with the on-screen meter (5 % steps; no negative arguments, which the
     // `qs ipc call` command line could read as flags), e.g.
-    //   bind=NONE,XF86AudioRaiseVolume,spawn,qs -c quicky ipc call bar volumeUp
-    //   bind=NONE,XF86MonBrightnessDown,spawn,qs -c quicky ipc call bar brightnessDown
+    //   bind=NONE,XF86AudioRaiseVolume,spawn,quicky ipc call bar volumeUp
+    //   bind=NONE,XF86MonBrightnessDown,spawn,quicky ipc call bar brightnessDown
     function volumeUp(): void {
         AudioService.changeVolume(0.05);
         OsdService.show("volume", focusedScreen());
@@ -77,6 +77,10 @@ IpcHandler {
 
     function clearNotifications(): void {
         NotificationService.clearAll();
+    }
+
+    function clearClipboard(): void {
+        ClipboardService.clear();
     }
 
     function resetSettings(): void {

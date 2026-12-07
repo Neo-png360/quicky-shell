@@ -46,12 +46,23 @@ Singleton {
     }
 
     // Terminal apps run inside ConfigService.options.terminal (e.g. "alacritty").
+    // Always pass a valid workingDirectory (entry's Path or $HOME) so apps like Alacritty
+    // never inherit a deleted CWD if the shell was launched from a removed folder.
     function launch(entry) {
         if (!entry)
             return;
+        const cwd = String(entry.workingDirectory || Quickshell.env("HOME") || "/");
         if (entry.runInTerminal && (entry.command?.length ?? 0) > 0) {
             const term = String(ConfigService.options.terminal || "alacritty").trim().split(/\s+/);
-            Quickshell.execDetached(term.concat(["-e"]).concat(Array.from(entry.command)));
+            Quickshell.execDetached({
+                command: term.concat(["-e"]).concat(Array.from(entry.command)),
+                workingDirectory: cwd
+            });
+        } else if ((entry.command?.length ?? 0) > 0) {
+            Quickshell.execDetached({
+                command: Array.from(entry.command),
+                workingDirectory: cwd
+            });
         } else {
             entry.execute();
         }

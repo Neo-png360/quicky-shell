@@ -17,6 +17,7 @@ import "menus"
 import "menus/settings"
 import "menus/calendar"
 import "menus/launcher"
+import "menus/clipboard"
 import "osd"
 import "notifications"
 

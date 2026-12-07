@@ -76,10 +76,8 @@ Singleton {
         onRunningChanged: {
             if (getProc.running)
                 return;
-            if (!getProc.began) {
+            if (!getProc.began)
                 root._missing = true;
-                console.warn("[BrightnessService] brightnessctl not found; brightness control hidden");
-            }
             getProc.began = false;
         }
     }
