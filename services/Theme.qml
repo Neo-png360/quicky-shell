@@ -29,7 +29,10 @@ Singleton {
     readonly property int iconSize: Math.round(badgeHeight * 0.66)
     readonly property int borderWidth: Math.max(0, o.borderWidth)
     readonly property int thinBorderWidth: Math.min(1, borderWidth)   // Settings menu panel
-    readonly property real menuShadow: Math.max(0, Math.min(100, o.menuShadow)) / 100   // 0..1
+    // MangoWM's blur_layer blurs every non-zero-alpha pixel on layer surfaces, turning a
+    // MultiEffect drop shadow into a thick glowing border around menus — disable shadow then.
+    readonly property real menuShadow: (o.compositorBlur && o.blurViaMango)
+        ? 0 : Math.max(0, Math.min(100, o.menuShadow)) / 100   // 0..1
 
     // ── Typography ──────────────────────────────────────────────
     // A font is used only if (1) fontconfig lists it as scalable with Latin letters

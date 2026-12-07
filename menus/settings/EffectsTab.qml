@@ -50,7 +50,8 @@ ColumnLayout {
         from: 0
         to: 100
         stepSize: 5
-        suffix: "%"
+        enabled: !(tab.o.compositorBlur && tab.o.blurViaMango)
+        formatter: v => (tab.o.compositorBlur && tab.o.blurViaMango) ? "off (Mango blur)" : Math.round(v) + "%"
         value: tab.o.menuShadow
         onMoved: v => ConfigService.set("menuShadow", Math.round(v))
     }
