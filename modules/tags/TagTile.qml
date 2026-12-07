@@ -39,9 +39,9 @@ Item {
     Rectangle {
         id: dot
 
-        readonly property real size: tile.isActive ? tile.activeDotSize
-                                   : area.containsMouse ? Math.round(tile.dotSize * 1.3)
-                                   : tile.dotSize
+        property real size: tile.isActive ? tile.activeDotSize
+                          : area.containsMouse ? Math.round(tile.dotSize * 1.3)
+                          : tile.dotSize
 
         anchors.centerIn: parent
         width: dot.size
