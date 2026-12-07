@@ -2,6 +2,7 @@
 
 Read `ARCHITECTURE.md` before any change: it holds the public API contract of every
 service, component and module. Keep it in sync when you change an API.
+Also read and update `CHANGELOG.md` on every change so other contributors and AI assistants know what changed and whether it was verified.
 
 ## Core Architecture
 - **Strict Separation of Concerns:**
