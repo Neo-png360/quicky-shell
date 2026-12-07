@@ -14,6 +14,18 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-07 — Antigravity: `install-deps.sh` → `install.sh`, installs into `~/.config/quickshell`
+- **Summary:** The dependency script is now the one-shot installer (Arch-based systems only: Arch, CachyOS, ... — anything with `pacman`).
+  - Renamed `install-deps.sh` → `install.sh` (`git mv`, executable bit kept). The `DEPS` table is unchanged.
+  - It now installs required **and** optional packages by default (`--required` skips optional ones; `--all` is accepted and does nothing extra).
+  - It then copies the project to `~/.config/quickshell` (Quickshell's default config dir, so plain `qs` runs the bar; override with `INSTALL_DIR=...`). Excludes `.git`, `.claude`, `config.json`.
+  - Leftover handling: an old symlink at the target (e.g. to the former `claude quicky` dev folder) is removed (link only); a foreign existing config is moved to `~/.config/quickshell.bak-<timestamp>`, never deleted; re-running updates files and keeps the user's `config.json` (folder marked with `.floating-islands`).
+  - New flags: `--deps-only`, `--check` (reports only, changes nothing), `--rebuild` (unchanged). Refuses to run as root.
+  - Docs: README "Install" and "Start / stop" sections rewritten (no more hard-coded `/home/pc/Documents/claude quicky` paths); `CLAUDE.md` and `PROGRESS.md` point to `install.sh`.
+- **Files:** `install.sh` (renamed from `install-deps.sh`), `README.md`, `CLAUDE.md`, `PROGRESS.md`, `CHANGELOG.md`
+- **Status:** UNVERIFIED (written on Windows; not run on Arch/CachyOS). Needs a test run with `bash install.sh --check` first, then a real install.
+- **Note:** target dir is `~/.config/quickshell` (no dash), not `~/.config/quick-shell`: Quickshell only loads its default config from `~/.config/quickshell`, and `qs -c <name>` also looks inside that folder.
+
 ### 2026-12-07 — Antigravity: code audit, cleanup and small fixes
 - **Summary:** Static audit of the whole project against the rules in `CLAUDE.md` (no `root:/` imports, no `Process` in `modules/`/`menus/`/`components/`, `services/qmldir` lists every singleton, `ConfigDefaults.js` ↔ `ConfigService` properties match 1:1, both icon packs have identical files, every `.qml` < 200 lines, no tabs/trailing whitespace). No violations found. Changes made:
   - **Fix:** `NetworkService.setWifiEnabled()` now only flips `wifiEnabled` if the `nmcli radio wifi` command was actually started. Before, toggling Wi-Fi while another nmcli action was running showed a state that was never applied (it self-corrected only at the next 10 s poll).

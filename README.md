@@ -36,43 +36,39 @@ pull-down menu.
   `fc-list` (`fontconfig`) and shows only scalable fonts with Latin letters; a font with broken sizes
   falls back to Noto Sans.
 
-`install-deps.sh` checks for all of these and installs whatever is missing (Arch: paru/yay/pacman):
+## Install (Arch, CachyOS and other Arch-based systems)
 ```bash
-bash "/home/pc/Documents/claude quicky/install-deps.sh" --check
+git clone -b experimental https://github.com/Neo-png360/quicky-shell.git
+cd quicky-shell
+bash install.sh
 ```
-Run it without `--check` to install the missing required packages. `--all` also installs the
-optional ones, and `--rebuild` rebuilds quickshell after a Qt update.
+`install.sh` does three things:
+1. installs every dependency above, required and optional (paru / yay / pacman);
+2. copies the bar to `~/.config/quickshell`, Quickshell's default config folder, so a plain `qs` starts it.
+   An old symlink there is removed, a foreign config is moved to `~/.config/quickshell.bak-<date>`
+   (never deleted), and re-running the installer updates the files but keeps your `config.json`;
+3. tells you how to start it.
 
-## Test it (start / stop)
-Start it in the foreground. Errors print in the terminal, and **Ctrl+C** closes it:
+Options: `--required` (skip optional packages), `--deps-only`, `--check` (report only, change nothing),
+`--rebuild` (rebuild quickshell after a Qt update). `INSTALL_DIR=/other/path bash install.sh` installs elsewhere.
+
+## Start / stop
+Foreground (errors print in the terminal, **Ctrl+C** closes it):
 ```bash
-qs -p "/home/pc/Documents/claude quicky"
+qs
 ```
-Or start it in the background:
+Background, logs, stop:
 ```bash
-qs -p "/home/pc/Documents/claude quicky" -d
-```
-Close a background instance:
-```bash
-qs kill -p "/home/pc/Documents/claude quicky"
-```
-If that doesn't work, use this fallback:
-```bash
-pkill -f "claude quicky"
-```
-Follow the logs of a background instance:
-```bash
-qs log -f -p "/home/pc/Documents/claude quicky"
+qs -d
+qs log -f
+qs kill
 ```
 Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop
 Noctalia first with `pkill noctalia`, and bring it back later with `noctalia &`.
-
-## Install as your default Quickshell config
-```bash
-ln -s "/home/pc/Documents/claude quicky" ~/.config/quickshell
-```
-Then in `~/.config/mango/cfg/autostart.conf` replace `exec_once = noctalia &` with
+To start it with MangoWM, in `~/.config/mango/cfg/autostart.conf` replace `exec_once = noctalia &` with
 `exec_once = qs` (running both gives you two bars).
+
+To run straight from a git checkout while developing: `qs -p /path/to/quicky-shell`.
 
 ## MangoWM notes
 - **Tags:** at most 9 tiles (mango's default `tag_num=9`). Fewer tiles: Settings → System.

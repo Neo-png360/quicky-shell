@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
-# Floating Islands (Quickshell bar for MangoWM) — dependency installer for Arch-based systems.
+# Floating Islands (Quickshell bar for MangoWM) — installer for Arch-based systems (Arch, CachyOS, ...).
 #
-# Every external program the bar uses is listed in DEPS below.
-# RULE: when a feature starts using a new program, add a line here (and to README "Requirements").
+# What it does:
+#   1. installs every dependency listed in DEPS below (required + optional),
+#   2. copies this folder to ~/.config/quickshell, which is Quickshell's default config
+#      location, so a plain `qs` starts the bar,
+#   3. cleans up leftovers (old symlink to a dev folder, config of a previous install is kept).
+#
+# RULE: when a feature starts using a new program, add a line to DEPS (and to README "Requirements").
 #
 # Usage:
-#   bash install-deps.sh             install missing REQUIRED packages
-#   bash install-deps.sh --all       also install missing OPTIONAL packages
-#   bash install-deps.sh --check     only report what is missing, install nothing
-#   bash install-deps.sh --rebuild   rebuild quickshell (fixes "built against Qt x but system has Qt y")
+#   bash install.sh                 install everything (dependencies + files)
+#   bash install.sh --required      only REQUIRED packages (skip optional ones)
+#   bash install.sh --deps-only     install dependencies, do not copy files
+#   bash install.sh --check         only report what is missing, change nothing
+#   bash install.sh --rebuild       rebuild quickshell (fixes "built against Qt x but system has Qt y")
+#   INSTALL_DIR=/other/path bash install.sh     install somewhere else
 
 set -euo pipefail
+
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell}"
+MARKER=".floating-islands"      # marks a folder created by this installer
 
 # kind | command to look for | package | what it is used for
 # kind: req = needed for the bar to work, opt = feature is hidden/inert without it
@@ -37,21 +48,30 @@ DEPS=(
   "opt|fc-list|fontconfig|font list in Settings → Size (hides bitmap and non-Latin fonts)"
 )
 
-MODE="install"
-WITH_OPT=0
+MODE="install"       # install | check | rebuild
+WITH_OPT=1
+COPY_FILES=1
 for arg in "$@"; do
   case "$arg" in
     --check) MODE="check" ;;
-    --all) WITH_OPT=1 ;;
+    --required) WITH_OPT=0 ;;
+    --all) WITH_OPT=1 ;;            # kept for old habits: optional packages are the default now
+    --deps-only) COPY_FILES=0 ;;
     --rebuild) MODE="rebuild" ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
 
+if (( EUID == 0 )); then
+  echo "Do not run this as root: it installs into your home and uses sudo only when needed." >&2
+  exit 1
+fi
+
+# Arch, CachyOS, EndeavourOS, Manjaro ... (anything with pacman).
 if ! command -v pacman >/dev/null 2>&1; then
-  echo "This script supports Arch-based systems (pacman) only." >&2
-  echo "Install the packages listed in DEPS manually." >&2
+  echo "This installer supports Arch-based systems (Arch, CachyOS, ...) only: pacman not found." >&2
+  echo "Install the packages listed in DEPS manually, then copy this folder to $INSTALL_DIR." >&2
   exit 1
 fi
 
@@ -78,6 +98,7 @@ fi
 
 have_pkg() { pacman -Qq "$1" >/dev/null 2>&1; }
 
+# ── 1. Dependencies ─────────────────────────────────────────────
 missing_req=()
 missing_opt=()
 manual=()
@@ -118,11 +139,11 @@ to_install=("${missing_req[@]+"${missing_req[@]}"}")
 if (( WITH_OPT )); then
   to_install+=("${missing_opt[@]+"${missing_opt[@]}"}")
 elif (( ${#missing_opt[@]} )); then
-  echo "Optional, not installed: ${missing_opt[*]}  (run with --all to install them)"
+  echo "Optional, not installed: ${missing_opt[*]}  (run without --required to install them)"
 fi
 
 if (( ${#to_install[@]} == 0 )); then
-  echo "Nothing to install."
+  echo "All dependencies are installed."
 elif [[ "$MODE" == "check" ]]; then
   echo "Would install: ${to_install[*]}"
 else
@@ -134,14 +155,65 @@ fi
 if [[ "$MODE" == "install" ]] && command -v powerprofilesctl >/dev/null 2>&1 \
    && ! systemctl is-enabled --quiet power-profiles-daemon 2>/dev/null; then
   read -r -p "Enable and start power-profiles-daemon now? [y/N] " ans
-  [[ "$ans" =~ ^[Yy]$ ]] && sudo systemctl enable --now power-profiles-daemon
+  if [[ "$ans" =~ ^[Yy]$ ]]; then sudo systemctl enable --now power-profiles-daemon; fi
 fi
 if [[ "$MODE" == "install" ]] && have_pkg bluez \
    && ! systemctl is-enabled --quiet bluetooth 2>/dev/null; then
   read -r -p "Enable and start bluetooth.service now? [y/N] " ans
-  [[ "$ans" =~ ^[Yy]$ ]] && sudo systemctl enable --now bluetooth
+  if [[ "$ans" =~ ^[Yy]$ ]]; then sudo systemctl enable --now bluetooth; fi
 fi
 if [[ "$MODE" == "install" ]] && command -v nmcli >/dev/null 2>&1 \
    && ! systemctl is-active --quiet NetworkManager 2>/dev/null; then
   echo "Note: NetworkManager is installed but not running (sudo systemctl enable --now NetworkManager)."
 fi
+
+# ── 2. Files ────────────────────────────────────────────────────
+if [[ "$MODE" == "check" ]]; then
+  echo "Would install the files to: $INSTALL_DIR"
+  exit 0
+fi
+if (( ! COPY_FILES )); then
+  exit 0
+fi
+
+echo
+if [[ "$SRC" == "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" ]]; then
+  echo "Already running from $INSTALL_DIR: nothing to copy."
+else
+  # Leftover cleanup: a symlink (e.g. to an old dev folder) is only removed, never its target.
+  if [[ -L "$INSTALL_DIR" ]]; then
+    echo "Removing old symlink $INSTALL_DIR -> $(readlink "$INSTALL_DIR")"
+    rm "$INSTALL_DIR"
+  fi
+
+  if [[ -d "$INSTALL_DIR" && ! -e "$INSTALL_DIR/$MARKER" ]]; then
+    # Someone else's config (noctalia, hand-made ...): keep it, never delete it.
+    backup="$INSTALL_DIR.bak-$(date +%Y%m%d-%H%M%S)"
+    echo "Existing Quickshell config found, moving it to $backup"
+    mv "$INSTALL_DIR" "$backup"
+  fi
+
+  if [[ -d "$INSTALL_DIR" ]]; then
+    # Previous install of this bar: refresh the files, keep the user's config.json.
+    echo "Updating $INSTALL_DIR (config.json is kept)"
+    find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 ! -name config.json -exec rm -rf {} +
+  else
+    echo "Installing to $INSTALL_DIR"
+    mkdir -p "$INSTALL_DIR"
+  fi
+
+  tar -C "$SRC" --exclude=./.git --exclude=./.claude --exclude=./config.json -cf - . \
+    | tar -C "$INSTALL_DIR" -xf -
+  touch "$INSTALL_DIR/$MARKER"
+fi
+
+cat <<EOF
+
+Done. Start the bar with:
+  qs                      (foreground, Ctrl+C stops it)
+  qs -d                   (background; stop with: qs kill)
+To start it with MangoWM, put this in ~/.config/mango/cfg/autostart.conf:
+  exec_once = qs
+(Stop other bars or notification daemons such as noctalia, mako, dunst first, or you get two.)
+Settings live in $INSTALL_DIR/config.json and survive re-running this installer.
+EOF

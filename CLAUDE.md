@@ -23,7 +23,7 @@ Also read and update `CHANGELOG.md` on every change so other contributors and AI
 - **One menu at a time:** Menus open/close only through `PopupService` (`toggle(id)` / `close()`); never set a popup's visibility directly from a module.
 - **Multi-Monitor Isolation:** Instantiate one bar per screen via `Variants { model: Quickshell.screens }`. Pass `screen.name` to `TagBar` and `ActiveWindow` so each monitor displays its own MangoWM tags and focused client.
 - **Backends:** `AudioService`, `NetworkService`, `LayoutService` and `PowerService` run real commands when their `live*` flag is `true` (the default) and fall back to inert local state when it is off or the tool is missing — never crash or spam on missing CLI tools. Never show fake data (e.g. invented Wi-Fi networks); show an empty/“off” state instead.
-- **Dependencies:** every external program the bar runs or needs (CLI tool, daemon, font, Qt module) MUST be listed in `install-deps.sh` (`DEPS` array: req/opt, command, package, purpose) and in README "Requirements". Add it in the same change that starts using it.
+- **Dependencies:** every external program the bar runs or needs (CLI tool, daemon, font, Qt module) MUST be listed in `install.sh` (`DEPS` array: req/opt, command, package, purpose) and in README "Requirements". Add it in the same change that starts using it.
 - **Workspace tags:** at most 9 (`MangoService.tagsForMonitor` clamps, settings slider is 1–9).
 
 ## Directory registration (learned on first run)

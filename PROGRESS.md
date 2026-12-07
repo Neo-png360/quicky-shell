@@ -18,7 +18,7 @@
 - **Power profiles (UNVERIFIED):** `services/PowerProfileService.qml` (power-profiles-daemon via `powerprofilesctl`),
   a "Power profile" TabStrip at the top of `PowerMenu` (hidden when unavailable, notes when performance is degraded),
   IPC `setPowerProfile` / `cyclePowerProfile`.
-- **install-deps.sh:** lists every external program (req/opt); `--check`, `--all`, `--rebuild`. Keep it updated.
+- **install.sh:** lists every external program (req/opt); `--check`, `--all`, `--rebuild`. Keep it updated.
 - **Ethernet (UNVERIFIED):** `services/network/WiredStatus.qml`; the network badge shows `ethernet` while wired, and the menu shows the wired connection.
 - **Tag roundness (UNVERIFIED):** the `tagRoundness` setting (0–100 %, default 100 = round), with a slider in Settings → Size → Corners.
 - **Bluetooth (UNVERIFIED):** `BluetoothService` (Quickshell.Bluetooth/BlueZ), `BluetoothBadge` and `BluetoothMenu` (scan, connect, pair), IPC `toggleBluetooth`.
@@ -75,4 +75,4 @@
 3. Ask the user which buttons still don't work.
 
 ## Rules
-- Never run anything on the user's machine. The user runs `qs -p "/home/pc/Documents/claude quicky"` and pastes the output.
+- Never run anything on the user's machine. The user runs `qs` (installed to `~/.config/quickshell` by `install.sh`) and pastes the output.
