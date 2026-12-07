@@ -4,7 +4,8 @@ import "../components"
 import "tags"
 
 // MangoWM tags of THIS bar's monitor (screenName is injected by BarSection).
-// Click a tile to view that tag; scroll over the tiles to step through existing tags.
+// Click a dot to view that tag; scroll over the dots to step through existing tags.
+// The focused workspace ball walks smoothly across intermediate dots when switching.
 IslandContainer {
     id: root
 
@@ -12,7 +13,14 @@ IslandContainer {
     // only, so tiles persist across updates (hover state survives, state changes animate).
     readonly property var tags: MangoService.tagsForMonitor(root.screenName) ?? []
     readonly property int tagTotal: root.tags.length
+    readonly property int activeIndex: root.tags.findIndex(t => t?.active)
+    readonly property real slotSize: Math.max(10, Math.round(Theme.badgeHeight * 0.62))
+    readonly property real stepWidth: root.slotSize + Theme.badgeSpacing
+
     property real wheelAccumulator: 0
+    property real ballPos: 0
+    property bool _ballReady: false
+    property real landPulse: 1.0
 
     function switchTo(tag) {
         if (tag?.exists)
@@ -25,7 +33,7 @@ IslandContainer {
         const n = list.length;
         if (n === 0)
             return;
-        let current = list.findIndex(t => t?.active);
+        let current = root.activeIndex;
         if (current < 0)
             current = direction > 0 ? -1 : n;
         for (let step = 1; step <= n; step++) {
@@ -49,14 +57,95 @@ IslandContainer {
         root.cycle(direction);
     }
 
-    Repeater {
-        model: root.tagTotal
+    onActiveIndexChanged: {
+        if (root.activeIndex < 0)
+            return;
+        if (!root._ballReady || !Theme.animEnabled) {
+            ballAnim.stop();
+            root.ballPos = root.activeIndex;
+            root._ballReady = true;
+            return;
+        }
+        if (root.ballPos >= root.tagTotal)
+            root.ballPos = Math.max(0, root.tagTotal - 1);
+        const dist = Math.abs(root.activeIndex - root.ballPos);
+        if (dist < 0.01) {
+            root.ballPos = root.activeIndex;
+            return;
+        }
+        ballAnim.duration = Math.min(Theme.dur(440), Theme.dur(140) + Math.round(dist * Theme.dur(55)));
+        ballAnim.to = root.activeIndex;
+        ballAnim.restart();
+    }
 
-        delegate: TagTile {
-            id: tile
-            required property int index
-            tag: root.tags[tile.index] ?? null
-            onActivated: root.switchTo(tile.tag)
+    Component.onCompleted: {
+        if (root.activeIndex >= 0) {
+            root.ballPos = root.activeIndex;
+            root._ballReady = true;
+        }
+    }
+
+    NumberAnimation {
+        id: ballAnim
+        target: root
+        property: "ballPos"
+        easing.type: Easing.InOutQuad
+        onFinished: if (Theme.animEnabled) landAnim.restart()
+    }
+
+    SequentialAnimation {
+        id: landAnim
+        NumberAnimation { target: root; property: "landPulse"; to: 1.15; duration: Theme.dur(90); easing.type: Theme.easing }
+        NumberAnimation { target: root; property: "landPulse"; to: 1.0; duration: Theme.durFast; easing.type: Theme.easing }
+    }
+
+    Item {
+        id: track
+        implicitWidth: dotRow.implicitWidth
+        implicitHeight: Theme.badgeHeight
+
+        Row {
+            id: dotRow
+            spacing: Theme.badgeSpacing
+            height: parent.height
+
+            Repeater {
+                model: root.tagTotal
+
+                delegate: TagTile {
+                    id: tile
+                    required property int index
+                    tag: root.tags[tile.index] ?? null
+                    slotSize: root.slotSize
+                    isPrimaryActive: tile.index === root.activeIndex
+                    ballProximity: root._ballReady && root.activeIndex >= 0
+                                   ? Math.max(0, 1 - Math.abs(root.ballPos - tile.index)) : 0
+                    onActivated: root.switchTo(tile.tag)
+                }
+            }
+        }
+
+        // Focused-workspace ball that walks across intermediate dots to reach the new workspace.
+        Rectangle {
+            id: activeBall
+
+            readonly property real hop: Math.abs(Math.sin(root.ballPos * Math.PI))
+            readonly property real centerX: root.ballPos * root.stepWidth + root.slotSize / 2
+            readonly property real hopOffset: Math.round(root.slotSize * 0.12) * hop
+
+            z: 2
+            visible: root._ballReady && root.activeIndex >= 0 && root.tagTotal > 0
+            width: root.slotSize * (1 + 0.24 * hop)
+            height: root.slotSize * (1 - 0.16 * hop)
+            x: centerX - width / 2
+            y: (parent.height - height) / 2 - hopOffset
+            radius: Math.min(width, height) / 2 * Theme.tagRoundness
+            color: Theme.badgeFill
+            scale: root.landPulse
+
+            Behavior on color {
+                ColorAnimation { duration: Theme.durFast }
+            }
         }
     }
 

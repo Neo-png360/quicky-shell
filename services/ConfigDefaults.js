@@ -32,9 +32,7 @@ var values = {
     islandOpacity: 0.4,           // 0.2..1.0
     borderOpacity: 0.12,
     borderWidth: 2,
-    menuShadow: 0,                // drop shadow under menus, 0 (off) .. 100 % (disabled when Mango blur_layer is on)
-    compositorBlur: true,         // frosted tint in QML
-    blurViaMango: true,           // also run `mmsg dispatch setoption,blur_layer,1`
+    compositorBlur: true,         // frosted tint on islands
 
     // ── Animations ─────────────────────────────────────────────
     animationsEnabled: true,

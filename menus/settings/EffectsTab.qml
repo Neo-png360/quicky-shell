@@ -45,31 +45,11 @@ ColumnLayout {
         onMoved: v => ConfigService.set("borderWidth", Math.round(v))
     }
 
-    SliderRow {
-        label: "Menu shadow"
-        from: 0
-        to: 100
-        stepSize: 5
-        enabled: !(tab.o.compositorBlur && tab.o.blurViaMango)
-        formatter: v => (tab.o.compositorBlur && tab.o.blurViaMango) ? "off (Mango blur)" : Math.round(v) + "%"
-        value: tab.o.menuShadow
-        onMoved: v => ConfigService.set("menuShadow", Math.round(v))
-    }
-
     SwitchRow {
         label: "Compositor blur"
         description: "Frosted tint on islands"
         checked: tab.o.compositorBlur
         onToggled: c => ConfigService.set("compositorBlur", c)
-    }
-
-    SwitchRow {
-        label: "Apply via MangoWM"
-        description: "Runs mmsg setoption blur_layer. Global for all layer surfaces; needs blur=1 in mango config."
-        enabled: tab.o.compositorBlur
-        opacity: enabled ? 1.0 : 0.6
-        checked: tab.o.blurViaMango
-        onToggled: c => ConfigService.set("blurViaMango", c)
     }
 
     SectionHeader {

@@ -107,9 +107,7 @@ Singleton {
             property real islandOpacity: Defaults.values.islandOpacity
             property real borderOpacity: Defaults.values.borderOpacity
             property int borderWidth: Defaults.values.borderWidth
-            property int menuShadow: Defaults.values.menuShadow
             property bool compositorBlur: Defaults.values.compositorBlur
-            property bool blurViaMango: Defaults.values.blurViaMango
 
             // Animations
             property bool animationsEnabled: Defaults.values.animationsEnabled

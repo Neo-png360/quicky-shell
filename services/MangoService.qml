@@ -24,7 +24,6 @@ Singleton {
     property int _backoff: 3000            // restart delay (ms), doubles up to 30 s
     property bool _warnedStop: false
     property bool _warnedParse: false
-    property bool _blurApplied: false      // we turned blur_layer on via setoption
 
     // Own-property lookup (never returns Object.prototype members). Reads `monitors` => reactive.
     function _monitor(name) {
@@ -150,28 +149,6 @@ Singleton {
         restartTimer.interval = root._backoff;
         restartTimer.restart();
         root._backoff = Math.min(30000, root._backoff * 2);
-    }
-
-    // Mirror the frosted setting into MangoWM's layer blur when blurViaMango is enabled.
-    function _syncBlur() {
-        if (!root.available)
-            return;
-        const o = ConfigService.options;
-        if (o.blurViaMango) {
-            root.setOption("blur_layer", o.compositorBlur ? 1 : 0);
-            root._blurApplied = o.compositorBlur;
-        } else if (root._blurApplied) {
-            root.setOption("blur_layer", 0);
-            root._blurApplied = false;
-        }
-    }
-
-    onAvailableChanged: if (available) root._syncBlur()
-
-    Connections {
-        target: ConfigService.options
-        function onCompositorBlurChanged() { root._syncBlur(); }
-        function onBlurViaMangoChanged() { root._syncBlur(); }
     }
 
     Process {

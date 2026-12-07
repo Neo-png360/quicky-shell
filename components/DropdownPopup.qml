@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
@@ -145,7 +144,7 @@ PanelWindow {
         transformOrigin: popup.centered ? Item.Center : Item.Top
         // Flatten panel + contents into one temporary layer ONLY while animating so background
         // and inner widgets fade at the exact same rate, using zero extra VRAM at rest.
-        layer.enabled: Theme.menuShadow === 0 && openProgress > 0 && openProgress < 1
+        layer.enabled: openProgress > 0 && openProgress < 1
         focus: true
         Keys.onEscapePressed: popup.close()
 
@@ -166,17 +165,6 @@ PanelWindow {
             color: Theme.menuBg
             border.width: popup.panelBorderWidth
             border.color: Theme.menuBorder
-
-            // Soft drop shadow (disabled when Mango blur_layer is on or popup is hidden).
-            layer.enabled: popup.visible && Theme.menuShadow > 0
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: "#000000"
-                shadowOpacity: Theme.menuShadow
-                blurMax: 12
-                shadowBlur: 0.75
-                shadowVerticalOffset: 2
-            }
         }
 
         ColumnLayout {

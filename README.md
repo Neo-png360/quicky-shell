@@ -76,9 +76,7 @@ To run straight from a git checkout while developing: `qs -p /path/to/quicky-she
   `xkb_rules_layout = us,ro,ru` in `~/.config/mango/cfg/input.conf` (then reload mango), and keep
   the order of `keyboardLayouts` in `config.json` the same (label ↔ XKB name such as `"English (US)"`).
   The layout menu shows what MangoWM currently reports.
-- **Blur:** "Compositor blur" adds a frosted tint in QML. "Apply via MangoWM" also runs
-  `mmsg dispatch setoption,blur_layer,1` (needs `blur=1`). It affects all layer surfaces,
-  is lost on mango reload, and may blur the transparent gaps between islands too.
+- **Blur:** "Compositor blur" adds a frosted glass tint on bar islands in QML.
 - **Keybinds** (via `qs -c quicky ipc`):
   ```
   bind=SUPER,comma,spawn,qs -c quicky ipc call bar toggleMenu settings
