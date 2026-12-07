@@ -45,24 +45,26 @@ Singleton {
         return buckets[0].concat(buckets[1], buckets[2], buckets[3]).slice(0, max);
     }
 
-    // Terminal apps run inside ConfigService.options.terminal (e.g. "alacritty").
-    // Always pass a valid workingDirectory (entry's Path or $HOME) so apps like Alacritty
-    // never inherit a deleted CWD if the shell was launched from a removed folder.
+    // Launch a Terminal=true command via configured terminal, $TERMINAL, xdg-terminal-exec,
+    // or whichever installed terminal emulator is found first.
+    readonly property string _termLauncher:
+        'run(){ t="$1"; shift; ' +
+        'case "$t" in *" -e"|*" -x"|*" --") exec $t "$@";; *" "*) exec $t -e "$@";; esac; ' +
+        'case "${t##*/}" in xdg-terminal-exec) exec "$t" "$@";; wezterm) exec "$t" start -- "$@";; ' +
+        'gnome-terminal|kgx|ptyxis) exec "$t" -- "$@";; xfce4-terminal) exec "$t" -x "$@";; ' +
+        '*) exec "$t" -e "$@";; esac; }; ' +
+        'cfg="$1"; shift; ' +
+        '[ -n "$cfg" ] && [ "$cfg" != "auto" ] && command -v "${cfg%% *}" >/dev/null 2>&1 && run "$cfg" "$@"; ' +
+        '[ -n "${TERMINAL:-}" ] && command -v "${TERMINAL%% *}" >/dev/null 2>&1 && run "$TERMINAL" "$@"; ' +
+        'for t in xdg-terminal-exec foot kitty ghostty alacritty wezterm rio konsole gnome-terminal kgx ptyxis xfce4-terminal tilix st urxvt xterm; do ' +
+        'command -v "$t" >/dev/null 2>&1 && run "$t" "$@"; done'
+
     function launch(entry) {
         if (!entry)
             return;
-        const cwd = String(entry.workingDirectory || Quickshell.env("HOME") || "/");
         if (entry.runInTerminal && (entry.command?.length ?? 0) > 0) {
-            const term = String(ConfigService.options.terminal || "alacritty").trim().split(/\s+/);
-            Quickshell.execDetached({
-                command: term.concat(["-e"]).concat(Array.from(entry.command)),
-                workingDirectory: cwd
-            });
-        } else if ((entry.command?.length ?? 0) > 0) {
-            Quickshell.execDetached({
-                command: Array.from(entry.command),
-                workingDirectory: cwd
-            });
+            const cfg = String(ConfigService.options.terminal ?? "").trim();
+            Quickshell.execDetached(["sh", "-c", root._termLauncher, "_", cfg].concat(Array.from(entry.command)));
         } else {
             entry.execute();
         }

@@ -22,8 +22,8 @@ pull-down menu.
 - Clipboard history (optional): `wl-clipboard` (`wl-paste` / `wl-copy`). Stores text and image history strictly in RAM (`tmpfs`, `$XDG_RUNTIME_DIR`), so everything wipes automatically on reboot.
 - Notifications: built in (DBus). Only one notification daemon can run at a time, so either stop
   noctalia / mako / dunst, or turn "Show notifications" off in Settings → Features.
-- App launcher: built in (reads your installed `.desktop` apps). Terminal apps open in the `terminal`
-  setting (`alacritty` by default, optional package; change the setting in `config.json` to use another terminal).
+- App launcher: built in (reads your installed `.desktop` apps). Terminal apps automatically use your
+  `terminal` setting in `config.json`, `$TERMINAL`, `xdg-terminal-exec`, or whichever terminal emulator is installed.
 - GPU usage (optional, NVIDIA GPUs only): `nvidia-utils` (`nvidia-smi`; skipped by `install.sh` without an NVIDIA GPU). CPU and RAM come from `/proc`, so they need nothing.
   The GPU isn't queried while the driver has it powered down (it shows "off"), so the badge doesn't wake
   the dGPU. Once something else wakes it, polling every few seconds can keep it awake; raise the refresh

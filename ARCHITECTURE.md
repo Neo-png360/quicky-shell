@@ -111,8 +111,8 @@ and positioned under that island. VolumeBadge / BrightnessBadge scroll and the I
 brightnessUp brightnessDown`) call `show`.
 
 ### AppService — DesktopEntries
-`apps` (sorted, visible) · `search(query, limit)` (ranked) `launch(entry)` (Terminal=true apps run in
-`ConfigService.options.terminal -e …`) `iconSource(entry)`. Island `modules/LauncherButton.qml` (id `launcher`),
+`apps` (sorted, visible) · `search(query, limit)` (ranked) `launch(entry)` (Terminal=true apps use
+`ConfigService.options.terminal`, `$TERMINAL`, `xdg-terminal-exec`, or any installed terminal) `iconSource(entry)`. Island `modules/LauncherButton.qml` (id `launcher`),
 menu `LauncherMenu` (+ `menus/launcher/AppRow.qml`, `components/SearchField.qml`).
 
 ### NotificationService — `NotificationServer` (`Quickshell.Services.Notifications`)

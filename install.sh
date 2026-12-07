@@ -51,7 +51,6 @@ DEPS=(
   "lap|upower|upower|laptop battery badge (UPower daemon over DBus)"
   "nv|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
   "opt|wl-paste|wl-clipboard|RAM-only clipboard manager (text + images)"
-  'opt|alacritty|alacritty|default terminal for Terminal=true apps in the launcher (change the `terminal` setting to use another)'
   "opt|notify-send|libnotify|\"Send a test notification\" button (Settings → Notify)"
   "opt|-|bluez|Bluetooth badge/menu (BlueZ daemon over DBus; needs bluetooth.service)"
   "opt|-|noto-fonts|default font (Noto Sans)"
@@ -387,16 +386,14 @@ else
 fi
 
 # ── 3. Launcher command on PATH (`quicky`) ──────────────────────
-# `cd $HOME` ensures qs (and launched apps like Alacritty) never inherit a deleted CWD.
 tmp_bin="$(mktemp)"
 if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
   cat >"$tmp_bin" <<'WRAPPER'
 #!/bin/sh
-cd "${HOME:-/}" 2>/dev/null || true
 exec qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky" "$@"
 WRAPPER
 else
-  printf '#!/usr/bin/env bash\ncd "${HOME:-/}" 2>/dev/null || true\nexec qs -p %q "$@"\n' "$INSTALL_DIR" >"$tmp_bin"
+  printf '#!/usr/bin/env bash\nexec qs -p %q "$@"\n' "$INSTALL_DIR" >"$tmp_bin"
 fi
 installed_bin=""
 if [[ -w "$BIN_DIR" ]] || ([[ ! -e "$BIN_DIR" ]] && [[ -w "$(dirname "$BIN_DIR")" ]]); then

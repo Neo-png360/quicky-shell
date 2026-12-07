@@ -47,7 +47,7 @@ var values = {
     layoutRight: ["status", "power"],
     statusItems: ["cpu", "ram", "gpu", "clipboard", "layout", "volume", "brightness", "network", "bluetooth", "battery", "clock"],
     statsInterval: 2000,          // ms between CPU/RAM/GPU samples (1000..10000)
-    terminal: "alacritty",        // launcher: runs Terminal=true apps as `<terminal> -e <cmd>`
+    terminal: "",                 // launcher: terminal for Terminal=true apps ("" = auto-detect $TERMINAL or any installed terminal)
     notificationsEnabled: true,   // own the DBus notification daemon (turn off for mako/dunst/noctalia)
     notificationTimeout: 6000,    // ms a popup stays when the app gives no timeout
     notifPosition: "top-right",   // top-left | top-center | top-right | bottom-left | bottom-right
