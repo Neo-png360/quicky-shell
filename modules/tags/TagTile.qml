@@ -1,10 +1,11 @@
 import QtQuick
 import "../../services"
 
-// One blocky numbered MangoWM tag tile (delegate of modules/TagBar.qml).
-// `tag` is one entry of MangoService.tagsForMonitor():
+// One MangoWM tag drawn as a dot, no number (delegate of modules/TagBar.qml).
+// The focused tag is a larger dot in the theme's "Active highlight" color; occupied tags use the
+// badge fill, empty tags a faint dot. `tag` is one entry of MangoService.tagsForMonitor():
 //   { index, label, state: "empty"|"occupied"|"active"|"urgent", active, urgent, occupied, clients, exists }
-Rectangle {
+Item {
     id: tile
 
     property var tag: null
@@ -15,38 +16,51 @@ Rectangle {
     readonly property bool isActive: tile.tag?.active ?? false
     readonly property bool isUrgent: tile.tagState === "urgent"
     readonly property bool isEmpty: tile.tagState === "empty" && !tile.isActive
-    readonly property real baseWidth: Math.round(Theme.badgeHeight * 0.78)
+
+    readonly property real dotSize: Math.max(6, Math.round(Theme.badgeHeight * 0.32))
+    readonly property real activeDotSize: Math.max(10, Math.round(Theme.badgeHeight * 0.62))
 
     readonly property color baseFill: tile.isUrgent ? Theme.urgent
                                     : tile.isActive ? Theme.accent
-                                    : tile.isEmpty ? Qt.alpha(Theme.badgeFill, 0.35)
+                                    : tile.isEmpty ? Theme.textFaint
                                     : Theme.badgeFill
 
     // Independent scale/opacity factors so press, pulse and fades never fight over one property.
-    property real pressScale: area.pressed ? 0.9 : 1.0
+    property real pressScale: area.pressed ? 0.85 : 1.0
     property real pulse: 1.0            // driven by pulseAnim (activation)
-    property real existsOpacity: tile.exists ? 1.0 : 0.2
+    property real existsOpacity: tile.exists ? 1.0 : 0.25
     property real urgentFade: 1.0       // driven by urgentAnim (loop while urgent)
 
-    implicitWidth: tile.isActive ? Math.round(tile.baseWidth * 1.25) : tile.baseWidth
+    // Constant slot width (the largest dot), so the row never shifts when the focus moves.
+    implicitWidth: tile.activeDotSize
     implicitHeight: Theme.badgeHeight
-    // 100% roundness = circle (pill for the wider active tile).
-    radius: Math.min(width, height) / 2 * Theme.tagRoundness
-    color: !tile.exists ? tile.baseFill
-         : area.pressed ? Qt.darker(tile.baseFill, 1.15)
-         : area.containsMouse ? (tile.isEmpty ? Qt.alpha(Theme.badgeFill, 0.55) : Qt.lighter(tile.baseFill, 1.12))
-         : tile.baseFill
-    border.width: tile.isEmpty ? Math.max(1, Theme.borderWidth) : 0
-    border.color: Theme.badgeFill
     opacity: tile.existsOpacity * tile.urgentFade
-    scale: tile.pressScale * tile.pulse
 
-    Behavior on implicitWidth {
-        NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+    Rectangle {
+        id: dot
+
+        readonly property real size: tile.isActive ? tile.activeDotSize
+                                   : area.containsMouse ? Math.round(tile.dotSize * 1.3)
+                                   : tile.dotSize
+
+        anchors.centerIn: parent
+        width: dot.size
+        height: dot.size
+        // 100% roundness = circle, 0% = square dot.
+        radius: dot.size / 2 * Theme.tagRoundness
+        color: area.pressed ? Qt.darker(tile.baseFill, 1.15)
+             : area.containsMouse && !tile.isActive ? Qt.lighter(tile.baseFill, 1.2)
+             : tile.baseFill
+        scale: tile.pressScale * tile.pulse
+
+        Behavior on size {
+            NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+        }
+        Behavior on color {
+            ColorAnimation { duration: Theme.durFast }
+        }
     }
-    Behavior on color {
-        ColorAnimation { duration: Theme.durFast }
-    }
+
     Behavior on pressScale {
         NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
     }
@@ -62,7 +76,7 @@ Rectangle {
     // Short "pop" when the tag becomes active.
     SequentialAnimation {
         id: pulseAnim
-        NumberAnimation { target: tile; property: "pulse"; to: 1.14; duration: Theme.durFast; easing.type: Theme.easing }
+        NumberAnimation { target: tile; property: "pulse"; to: 1.18; duration: Theme.durFast; easing.type: Theme.easing }
         NumberAnimation { target: tile; property: "pulse"; to: 1.0; duration: Theme.durNormal; easing.type: Theme.easing }
     }
 
@@ -76,20 +90,6 @@ Rectangle {
         onRunningChanged: {
             if (!running)
                 tile.urgentFade = 1.0;
-        }
-    }
-
-    Text {
-        anchors.centerIn: parent
-        text: tile.tag?.label ?? ""
-        // Empty tiles are mostly island background: use the island text color, dimmed.
-        color: tile.isEmpty ? Theme.textDim : Theme.badgeFg
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize
-        font.weight: Theme.fontWeight
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast }
         }
     }
 

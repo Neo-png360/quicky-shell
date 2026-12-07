@@ -23,6 +23,7 @@ DropdownPopup {
         - Math.round(190 * Theme.fontScale))
 
     panelWidth: Math.round(440 * Theme.fontScale)
+    panelBorderWidth: Theme.thinBorderWidth
 
     onIsOpenChanged: {
         if (!isOpen)

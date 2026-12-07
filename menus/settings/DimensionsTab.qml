@@ -64,7 +64,7 @@ ColumnLayout {
     SliderRow {
         label: "Badge corner radius"
         from: 0
-        to: 30
+        to: Theme.badgeRadiusMax
         stepSize: 1
         suffix: " px"
         value: tab.o.badgeRadius

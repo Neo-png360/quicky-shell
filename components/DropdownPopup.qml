@@ -25,6 +25,7 @@ PanelWindow {
     property int align: Qt.AlignHCenter
     property bool centered: false                         // middle of the screen (launcher)
     property bool dim: false                              // darken everything behind the panel
+    property int panelBorderWidth: Theme.borderWidth      // per-menu override of the panel border
     default property alias content: column.data
 
     readonly property string menuId: PopupService.makeId(menuName, screenName)
@@ -156,7 +157,7 @@ PanelWindow {
             anchors.fill: parent
             radius: Theme.menuRadius
             color: Theme.menuBg
-            border.width: Theme.borderWidth
+            border.width: popup.panelBorderWidth
             border.color: Theme.border
 
             // Soft drop shadow (Settings → Effects → Menu shadow; 0 = none). It used to be a

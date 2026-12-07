@@ -6,7 +6,8 @@ import Quickshell.Io
 import "network"
 
 // Wi-Fi + wired state. Empty/off unless ConfigService.options.liveNetwork is true,
-// then nmcli (NetworkManager) is polled (Wi-Fi 10 s, ethernet 5 s) and driven by the methods below.
+// then nmcli (NetworkManager) is polled (Wi-Fi 10 s) and driven by the methods below.
+// Ethernet (WiredStatus, 3 s) reads the kernel link state too, so it works without nmcli.
 Singleton {
     id: root
 
@@ -195,5 +196,5 @@ Singleton {
 
     Timer { interval: 10000; repeat: true; triggeredOnStart: true; running: root._polling; onTriggered: root.refresh() }
 
-    WiredStatus { id: wired; active: root._polling }
+    WiredStatus { id: wired; active: root.live }
 }

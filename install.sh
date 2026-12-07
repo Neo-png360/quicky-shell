@@ -15,6 +15,8 @@
 #   bash install.sh --deps-only     install dependencies, do not copy files
 #   bash install.sh --check         only report what is missing, change nothing
 #   bash install.sh --rebuild       rebuild quickshell (fixes "built against Qt x but system has Qt y")
+#   bash install.sh --laptop        force laptop mode   (default: auto-detected from battery/chassis)
+#   bash install.sh --desktop       force desktop mode  (skips laptop-only packages: power-profiles-daemon)
 #   INSTALL_DIR=/other/path bash install.sh     install somewhere else
 
 set -euo pipefail
@@ -24,7 +26,8 @@ INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell}"
 MARKER=".floating-islands"      # marks a folder created by this installer
 
 # kind | command to look for | package | what it is used for
-# kind: req = needed for the bar to work, opt = feature is hidden/inert without it
+# kind: req = needed for the bar to work, opt = feature is hidden/inert without it,
+#       lap = like opt, but only installed on laptops (skipped on desktops)
 # command "-" = check the package itself instead of a command
 DEPS=(
   "req|qs|quickshell|the shell runtime (>= 0.3.0)"
@@ -37,7 +40,7 @@ DEPS=(
   "req|wpctl|wireplumber|volume + mic control on PipeWire"
   "opt|pactl|libpulse|volume + mic control on PulseAudio (alternative to wpctl)"
   "req|nmcli|networkmanager|Wi-Fi menu + ethernet icon"
-  "opt|powerprofilesctl|power-profiles-daemon|laptop power profiles (power menu)"
+  "lap|powerprofilesctl|power-profiles-daemon|laptop power profiles (power menu)"
   "opt|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
   "opt|brightnessctl|brightnessctl|screen brightness badge/menu"
   "opt|upower|upower|laptop battery badge (UPower daemon over DBus)"
@@ -51,6 +54,7 @@ DEPS=(
 MODE="install"       # install | check | rebuild
 WITH_OPT=1
 COPY_FILES=1
+IS_LAPTOP=""         # "" = auto-detect, 1 = laptop, 0 = desktop
 for arg in "$@"; do
   case "$arg" in
     --check) MODE="check" ;;
@@ -58,7 +62,9 @@ for arg in "$@"; do
     --all) WITH_OPT=1 ;;            # kept for old habits: optional packages are the default now
     --deps-only) COPY_FILES=0 ;;
     --rebuild) MODE="rebuild" ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    --laptop) IS_LAPTOP=1 ;;
+    --desktop) IS_LAPTOP=0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -98,6 +104,28 @@ fi
 
 have_pkg() { pacman -Qq "$1" >/dev/null 2>&1; }
 
+# Laptop or desktop? A system battery, or a portable DMI chassis type
+# (8 portable, 9 laptop, 10 notebook, 14 sub-notebook, 30 tablet, 31 convertible, 32 detachable).
+detect_laptop() {
+  local ps t
+  for ps in /sys/class/power_supply/*; do
+    [[ -r "$ps/type" && "$(cat "$ps/type")" == "Battery" ]] || continue
+    [[ "$(cat "$ps/scope" 2>/dev/null)" == "Device" ]] && continue   # mouse/headset battery
+    return 0
+  done
+  t="$(cat /sys/class/dmi/id/chassis_type 2>/dev/null || true)"
+  case "$t" in 8|9|10|14|30|31|32) return 0 ;; esac
+  return 1
+}
+if [[ -z "$IS_LAPTOP" ]]; then
+  if detect_laptop; then IS_LAPTOP=1; else IS_LAPTOP=0; fi
+  how="auto-detected"
+else
+  how="forced"
+fi
+echo "Machine: $( (( IS_LAPTOP )) && echo laptop || echo desktop ) ($how; override with --laptop / --desktop)"
+echo
+
 # ── 1. Dependencies ─────────────────────────────────────────────
 missing_req=()
 missing_opt=()
@@ -115,6 +143,8 @@ for entry in "${DEPS[@]}"; do
 
   if (( ok )); then
     mark="ok"
+  elif [[ "$kind" == "lap" ]] && (( ! IS_LAPTOP )); then
+    mark="  "                                   # desktop: not needed, not installed
   elif [[ "$pkg" == "-" ]]; then
     mark="!!"; manual+=("$cmd ($desc)")
   elif [[ "$kind" == "req" ]]; then
@@ -122,7 +152,12 @@ for entry in "${DEPS[@]}"; do
   else
     mark="--"; missing_opt+=("$pkg")
   fi
-  printf '%-4s %-18s %-24s %s%s\n' "$mark" "$cmd" "$pkg" "$desc" "$([[ $kind == opt ]] && echo ' [optional]')"
+  case "$kind" in
+    opt) note=' [optional]' ;;
+    lap) (( IS_LAPTOP )) && note=' [optional, laptop]' || note=' [skipped: desktop]' ;;
+    *) note='' ;;
+  esac
+  printf '%-4s %-18s %-24s %s%s\n' "$mark" "$cmd" "$pkg" "$desc" "$note"
 done
 echo
 
@@ -152,7 +187,7 @@ else
 fi
 
 # Services the bar needs running.
-if [[ "$MODE" == "install" ]] && command -v powerprofilesctl >/dev/null 2>&1 \
+if [[ "$MODE" == "install" ]] && (( IS_LAPTOP )) && command -v powerprofilesctl >/dev/null 2>&1 \
    && ! systemctl is-enabled --quiet power-profiles-daemon 2>/dev/null; then
   read -r -p "Enable and start power-profiles-daemon now? [y/N] " ans
   if [[ "$ans" =~ ^[Yy]$ ]]; then sudo systemctl enable --now power-profiles-daemon; fi

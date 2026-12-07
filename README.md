@@ -29,7 +29,7 @@ pull-down menu.
   interval in Settings → Features, or turn the GPU badge off, to save battery.
 - Bluetooth (optional): `bluez` with `bluetooth.service` running. Quickshell talks to it over DBus
   (its `Quickshell.Bluetooth` module), so no CLI tool is needed. Turn the badge on or off in Settings → Features.
-- Laptop power profiles (optional): `power-profiles-daemon` (`powerprofilesctl`, service enabled).
+- Laptop power profiles (optional, laptops only): `power-profiles-daemon` (`powerprofilesctl`, service enabled). `install.sh` auto-detects laptop vs desktop and skips it on desktops (`--laptop` / `--desktop` to override).
   Without it the "Power profile" section in the power menu simply stays hidden.
 - Rebuild Quickshell after Qt updates (`paru -S quickshell --rebuild`), or it may crash
 - Optional: a bold geometric font (set it in Settings → Size → Font family). The list comes from

@@ -18,12 +18,14 @@ Singleton {
     readonly property int islandPadding: Math.max(3, Math.round(barHeight * 0.11))
     readonly property int islandRadius: Math.min(o.islandRadius, Math.floor(barHeight / 2))
     readonly property int badgeHeight: barHeight - 2 * islandPadding
-    readonly property int badgeRadius: Math.min(o.badgeRadius, Math.floor(badgeHeight / 2))
+    readonly property int badgeRadiusMax: 15
+    readonly property int badgeRadius: Math.min(o.badgeRadius, badgeRadiusMax, Math.floor(badgeHeight / 2))
     readonly property real tagRoundness: Math.max(0, Math.min(100, o.tagRoundness)) / 100   // 0..1
     readonly property int badgeSpacing: Math.max(3, Math.round(barHeight * 0.08))
     readonly property int badgePadding: Math.max(4, Math.round(badgeHeight * 0.28))
     readonly property int iconSize: Math.round(badgeHeight * 0.66)
     readonly property int borderWidth: Math.max(0, o.borderWidth)
+    readonly property int thinBorderWidth: Math.min(1, borderWidth)   // Settings menu panel
     readonly property real menuShadow: Math.max(0, Math.min(100, o.menuShadow)) / 100   // 0..1
 
     // ── Typography ──────────────────────────────────────────────
