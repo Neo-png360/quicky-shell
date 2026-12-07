@@ -1,0 +1,208 @@
+# Architecture & API Contracts
+
+Quickshell bar for MangoWM (tested against the `mmsg` JSON IPC of mango 0.19.x).
+`CLAUDE.md` holds the rules; this file holds the contracts. Keep both in sync.
+
+```text
+shell.qml                  ShellRoot → Variants over Quickshell.screens → bar/Bar.qml
+bar/Bar.qml                PanelWindow per screen (transparent, top, exclusive zone = height)
+bar/BarSection.qml         Row of islands loaded by id from ModuleRegistry
+services/                  pragma Singleton state + IPC (qmldir lists every singleton)
+components/                theme-aware primitives (no service IPC, no Process)
+modules/                   bar islands; modules/status/ = badges inside SystemStatusGroup;
+                           modules/tags/ = TagTile delegate
+menus/                     DropdownPopup-rooted panels; menus/settings/ = settings tabs, menus/launcher/ = AppRow
+osd/                       click-through overlay layer windows (LevelOsd: volume/brightness meter)
+notifications/             notification popup window + cards (NotificationService)
+assets/icons/<pack>/       24×24 white SVGs, identical file names in every pack
+config.json                auto-created on first run (FileView + JsonAdapter)
+```
+
+Imports: always relative — `import "../services"`, `import "../components"`, `import "../menus"`.
+From `modules/status/` and `menus/settings/` use `"../../services"` etc.
+
+---
+
+## Services (singletons)
+
+### ConfigService
+- `options` — the `JsonAdapter`; every key of `ConfigDefaults.js` is a property (read: `ConfigService.options.barHeight`).
+- `set(key, value)` — write one setting (persists, debounced).
+- `setColor(key, hex)` — validates `#RRGGBB`/`#AARRGGBB`, sets it, switches `themePreset` to `"Custom"`. Returns `bool`.
+- `applyPreset(name)` — copies a `ThemePresets` entry into the color keys.
+- `resetDefaults()` — restores every key from `ConfigDefaults.js`.
+- `colorKeys` — list of color setting keys.
+- File: `Quickshell.shellPath("config.json")`, created on first run, hand edits hot-reload.
+- New setting = default in `services/ConfigDefaults.js` + typed property in the JsonAdapter.
+
+> `services/qmldir` is hand-written, which disables Quickshell's automatic qmldir
+> generation for that folder: **every new service must be added to `services/qmldir`.**
+
+### Theme (derived tokens — visual code reads only this)
+Geometry: `barHeight edgeMargin islandSpacing islandPadding islandRadius badgeHeight badgeRadius tagRoundness(0..1) badgeSpacing badgePadding iconSize borderWidth menuShadow(0..1)`.
+Type: `fontFamily fontScale fontWeight fontSize menuFontSize menuFontSizeSmall menuFontSizeLarge menuFontSizeHuge`,
+`requestedFont` (= `fontFamily` setting) and `fontUsable`. A font is used only if `FontService.usable()` lists it and a
+`FontMetrics` probe finds sane sizes (line height, cap height, letter width at 100 px); otherwise `fontFamily` is the default font.
+
+### FontService
+`families` (sorted; from `fc-list :scalable=true:lang=en`, else `Qt.fontFamilies()` minus bitmap names), `verified`
+(list came from fontconfig), `loading`, `usable(family)`, `refresh()`.
+Menus: `menuPadding menuSpacing menuRadius menuRowHeight menuIconSize menuWidth menuGap`.
+Colors: `islandBg badgeFill badgeFg accent urgent capsule capsuleFg text textDim textFaint border frostTint menuBg surface surfaceHover badgeHover badgePressed badgeDisabled frosted`.
+Motion: `animEnabled durFast durNormal durSlow easing dur(ms)`.
+Icons: `iconPacks iconPack iconUrl(name) iconUrlFor(pack, name)`. Helper: `contrastOn(color)` → black/white.
+
+### ThemePresets
+`names` (ordered list), `presets` (name → color map), `get(name)`.
+
+### PopupService — one open dropdown across all screens
+`activeId`, `makeId(menuName, screenName)`, `isOpen(id)`, `open(id)`, `toggle(id)`, `close()`, `closeIf(id)`.
+
+### TimeService
+`now` (date, ticks every second), `format(fmt)`.
+
+### ModuleRegistry
+`islands` (id → file), `statusBadges` (id → file), `islandUrl(id)`, `statusBadgeUrl(id)`.
+
+### MangoService — `mmsg watch all-monitors` (one JSON line per update)
+- `available: bool` — stream connected and a snapshot parsed.
+- `monitors: var` — `{ "<name>": { name, active, tagNum, activeTags:[int], tags:[{index,active,urgent,clients,layout}], title, appId, keyboardLayout } }`.
+- `focusedMonitor: string`, `keyboardLayout: string` (XKB name, e.g. `"English (US)"`).
+- `tagsForMonitor(screenName)` → array of `ConfigService.options.tagCount` entries (capped at 9):
+  `{ index: 1.., label: "1".."9","0", state: "empty"|"occupied"|"active"|"urgent", active, urgent, occupied, clients, exists }`
+  (`exists` = false for tags above the compositor's `tag_num`). Works with fallback data when unavailable.
+- `activeTitleForMonitor(screenName)` → `string` (`""` when nothing focused).
+- `activeAppIdForMonitor(screenName)` → `string`.
+- `switchTag(screenName, tagIndex)` — `view,<n>,0` on the focused monitor, else `viewcrossmon,<n>,^<screen>$`.
+- Mirrors `compositorBlur` into `setoption,blur_layer,…` when `blurViaMango` is on.
+- `dispatch(command)` — raw `mmsg dispatch <command>`; `setOption(key, value)` — `setoption,<key>,<value>`.
+
+### SpotifyService — MPRIS, Spotify only
+`available isPlaying title artist album artUrl position length canSeek canGoNext canGoPrevious canControl canTogglePlaying volume volumeSupported player`
+(`position`/`length` in seconds). Methods: `togglePlaying() next() previous() seek(seconds) setVolume(v)` — `seek` is ABSOLUTE.
+
+### AudioService — inert local state unless `liveAudio`
+Backend: `audioBackend` setting (`auto|pipewire|pulseaudio`); auto picks the first tool found
+(`wpctl` → pipewire, `pactl` → pulseaudio). Commands/parsers live in `services/AudioCommands.js`;
+each endpoint is a `services/audio/AudioChannel.qml` helper (sink = output, source = input).
+- `live backendSetting backend backendLabel availableBackends detecting`
+- Output: `volume(0..1) muted deviceName` · `setVolume(v) changeVolume(delta) setMuted(b) toggleMute()`
+- Input: `inputAvailable inputVolume inputMuted inputName` · `setInputVolume(v) changeInputVolume(delta) setInputMuted(b) toggleInputMute()`
+- `setBackend(name) refresh() redetect()`
+
+### NetworkService — placeholder unless `liveNetwork` (nmcli)
+`live wifiEnabled connected ssid strength(0..100) networks:[{ssid,strength,secure,active}] scanning busy`
+· `setWifiEnabled(b) toggleWifi() scan() connect(ssid) disconnect() refresh()`.
+Wired: `wiredConnected wiredName` from the `services/network/WiredStatus.qml` helper
+(`nmcli -t -f TYPE,STATE,CONNECTION device`, every 5 s). NetworkBadge shows `ethernet` while wired.
+
+### BrightnessService — `brightnessctl` (backlight class)
+`available brightness(0..1) device` · `setBrightness(v)` (throttled 80 ms, min 1 %) `changeBrightness(delta) refresh()`.
+Polls `brightnessctl -m -c backlight` every 3 s. Badge `status/BrightnessBadge.qml` (scroll ±5 % + OSD), menu `BrightnessMenu`.
+
+### BatteryService — UPower (`Quickshell.Services.UPower`, DBus)
+`available` (laptop battery present) `percent(0..100)` (energy/capacity) `charging full onBattery low(<=15 %) watts health icon stateText timeText`.
+Badge `status/BatteryBadge.qml` (`shown` = available), menu `BatteryMenu` (details + power-profile tabs).
+
+### OsdService — which level meter to flash
+`active kind("volume"|"brightness") screenName hideAfter` · `show(kind, screenName) hide()`.
+Rendered by `osd/LevelOsd.qml`, a click-through overlay layer window hosted by `modules/ActiveWindow.qml`
+and positioned under that island. VolumeBadge / BrightnessBadge scroll and the IPC media functions (`volumeUp volumeDown toggleMute
+brightnessUp brightnessDown`) call `show`.
+
+### AppService — DesktopEntries
+`apps` (sorted, visible) · `search(query, limit)` (ranked) `launch(entry)` (Terminal=true apps run in
+`ConfigService.options.terminal -e …`) `iconSource(entry)`. Island `modules/LauncherButton.qml` (id `launcher`),
+menu `LauncherMenu` (+ `menus/launcher/AppRow.qml`, `components/SearchField.qml`).
+
+### NotificationService — `NotificationServer` (`Quickshell.Services.Notifications`)
+Server lives in a `LazyLoader` active only while `notificationsEnabled` (one daemon per session can own the
+DBus name). `enabled popups` (newest first, max 5) `count maxPopups` · `dismiss(n) expire(n) clearAll() timeoutMs(n) iconSource(n)`.
+Window `notifications/NotificationPopups.qml` (top-right of the focused monitor) + `NotificationCard.qml`
+(hover pauses the timeout, critical = no timeout + urgent border, actions as buttons, click = default action).
+
+### SystemStatsService — /proc (FileView) + `nvidia-smi`
+`cpu ram gpu` (0..100) `cpuThreads ramUsedGiB ramTotalGiB gpuAvailable gpuSleeping gpuMemUsedMiB gpuMemTotalMiB gpuTemp gpuName interval`
+· `acquire(kind) release(kind)` (`cpu|ram|gpu|all`); it polls only while acquired, every `statsInterval` ms.
+GPU: reads `/sys/bus/pci/drivers/nvidia/*/power/runtime_status` first and skips `nvidia-smi` while "suspended".
+Badges: `modules/status/StatBadge.qml` (base, `kind`) → `CpuBadge RamBadge GpuBadge` (ids `cpu ram gpu`),
+menu `menus/SystemStatsMenu.qml` (menu names `cpu ram gpu`).
+
+### BluetoothService — BlueZ over DBus (`Quickshell.Bluetooth`, no CLI)
+`available` (false = no BlueZ/adapter → "off" UI) `enabled blocked discovering adapter`
+`devices` (connected → paired → name; unnamed unpaired hidden) `connectedDevices connected connectedName`
+· `setEnabled(b) toggle() scan()` (20 s) `stopScan() toggleDevice(d)` (disconnect / connect / pair+trust+connect)
+`forget(d) stateText(d)`. Menu `menus/BluetoothMenu.qml`, badge `modules/status/BluetoothBadge.qml`
+(right click = power toggle), IPC `toggleBluetooth`.
+
+### LayoutService — placeholder unless `liveLayout` (MangoWM) and mmsg is reachable
+`live layouts:[{label,xkb}] currentIndex currentLabel` · `switchTo(index) next()`.
+`reportedLayout fromMango` too. `switchTo(i)` dispatches `switch_keyboard_layout,<i+1>` (mango 0.19.9 is 1-based,
+0 = cycle; verified in its source, the online docs wrongly say 0-based). The current layout is read from
+`mmsg watch keyboardlayout` (pushed on every switch), falling back to the all-monitors snapshot. It only works if mango's `xkb_rules_layout`
+lists the same layouts in the same order as `keyboardLayouts` (e.g. `xkb_rules_layout = us,ro,ru`).
+LayoutMenu shows what MangoWM reports and flags a layout that isn't in the list.
+
+### PowerService — dry-run unless `livePower`
+`live actions:[{id,label,icon,confirm}]` (ids `lock suspend logout reboot shutdown`) · `run(id) commandFor(id)`, `lastAction` (id).
+
+### PowerProfileService — power-profiles-daemon (`powerprofilesctl`)
+`available` (false → UI hidden; the CLI/daemon is missing) `profile profiles:[ids low→high] degraded labels shortLabels`
+· `set(id) cycle() refresh()`. Ids: `power-saver balanced performance`. Polls `powerprofilesctl list`
+every 5 s, `set` is optimistic and re-reads 700 ms later. Shown as a TabStrip at the top of PowerMenu;
+IPC: `qs ipc call bar setPowerProfile <id>` / `cyclePowerProfile`.
+
+---
+
+## Components
+- `IslandContainer` — root of every island. Contract props injected by BarSection:
+  `screenName: string`, `barWindow: var`, `shown: bool`. Also `padding spacing square`, default children → RowLayout.
+- `PillBadge` — `text icon fill fg square interactive minWidth maxTextWidth fontSize hPadding`, `hovered pressed`, signals `clicked(mouse) scrolled(wheel)`, extra children appended.
+- `ThemedIcon` — `name color size pack` (`pack` "" = active pack).
+- `DropdownPopup` — root of every menu: a full-screen transparent **overlay layer surface** (`PanelWindow`,
+  `ExclusionMode.Ignore`, `WlrKeyboardFocus.Exclusive` while open → text fields + Escape work).
+  Set `menuName`, `screenName`, `anchorItem`, `barWindow`. Optional settings:
+  - `panelWidth`
+  - `topOffset` (gap below the bar, default `Theme.menuGap`)
+  - `align`: `Qt.AlignHCenter` (default, under the anchor), `Qt.AlignLeft` (flush with the anchor's island), or `Qt.AlignRight`
+  - `centered` (middle of the screen) and `dim` (darkened backdrop)
+
+  Read-only: `menuId`, `isOpen`. Methods: `toggle()`, `open()`, `close()`. Children go into a padded ColumnLayout
+  (`spacing: Theme.menuSpacing`, give children `Layout.fillWidth: true`). A click below the bar that misses the
+  panel closes it, and so does Escape. `mask` covers only the area below the bar (and nothing while closing), so bar
+  buttons stay clickable and switch menus directly. Panel x is clamped to the screen.
+  Heavy content can be wrapped in `Loader { active: isOpen }` to load lazily.
+  In use: SettingsMenu `align: Qt.AlignLeft`, PowerMenu `align: Qt.AlignRight`, LauncherMenu `centered + dim`.
+- Menu names in use: `settings launcher spotify layout volume brightness network bluetooth battery cpu ram gpu calendar power` (also used by `qs ipc call bar toggleMenu <name>`).
+- Settings tabs (`menus/settings/`): Size (incl. `FontPicker`: inline searchable list of `Qt.fontFamilies()`),
+  Theme, Effects, Icons (previews every name in `Theme.iconNames` per pack), Features, Notify
+  (`NotificationsTab`: on/off, `notifPosition notifWidth notifRadius notificationTimeout notifMaxVisible notifShowIcons`,
+  test button → `NotificationService.sendTest()`), System. **Features** switches
+  status badges (ids in `statusItems`) and islands (ids in `layoutLeft/Center/Right`) on/off; re-enabling
+  restores the default position (badge order = key order of `ModuleRegistry.statusBadges`). A new optional
+  badge/island should get a row in `FeaturesTab.qml`.
+- `StyledText` (`dim`), `MenuButton` (`text icon trailingText highlighted danger`, `clicked()`),
+  `ThemedSlider` / `SliderRow` (controlled: `value`, signals `moved(v) released(v)`; SliderRow adds `label suffix decimals formatter`),
+  `ThemedSwitch` / `SwitchRow` (controlled: `checked`, `toggled(bool)`; SwitchRow adds `label description`),
+  `SectionHeader` (`text`), `TabStrip` (`model currentIndex`, `selected(index)`).
+
+## Module contract
+```qml
+import QtQuick
+import "../services"
+import "../components"
+import "../menus"
+
+IslandContainer {
+    id: root
+    PillBadge { id: btn; icon: "power"; square: true
+        onClicked: menu.toggle() }
+    PowerMenu { id: menu; menuName: "power"; screenName: root.screenName
+                anchorItem: btn; barWindow: root.barWindow }
+}
+```
+Status badges (`modules/status/*.qml`) have a `PillBadge` root plus the same three contract
+properties (`screenName barWindow shown`), and own their menu the same way.
+
+## Icon names (must exist in every pack; keep `Theme.iconNames` in sync)
+`settings spotify prev play pause next speaker speaker-low speaker-mute mic mic-mute wifi wifi-low wifi-off ethernet bluetooth bluetooth-off cpu ram gpu brightness battery-full battery-half battery-low battery-charging apps search power lock reboot logout suspend keyboard calendar chevron-left chevron-right check refresh close`

@@ -1,0 +1,150 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import "ConfigDefaults.js" as Defaults
+
+// Derived, read-only design tokens. Visual code reads ONLY from here (never raw hex values).
+// Persisted inputs live in ConfigService.options; this file turns them into sizes/colors/durations.
+Singleton {
+    id: root
+
+    readonly property var o: ConfigService.options
+
+    // ── Bar geometry (scales with barHeight) ────────────────────
+    readonly property int barHeight: Math.max(30, Math.min(80, o.barHeight))
+    readonly property int edgeMargin: Math.max(0, o.barMargin)
+    readonly property int islandSpacing: Math.max(0, o.islandSpacing)
+    readonly property int islandPadding: Math.max(3, Math.round(barHeight * 0.11))
+    readonly property int islandRadius: Math.min(o.islandRadius, Math.floor(barHeight / 2))
+    readonly property int badgeHeight: barHeight - 2 * islandPadding
+    readonly property int badgeRadius: Math.min(o.badgeRadius, Math.floor(badgeHeight / 2))
+    readonly property real tagRoundness: Math.max(0, Math.min(100, o.tagRoundness)) / 100   // 0..1
+    readonly property int badgeSpacing: Math.max(3, Math.round(barHeight * 0.08))
+    readonly property int badgePadding: Math.max(4, Math.round(badgeHeight * 0.28))
+    readonly property int iconSize: Math.round(badgeHeight * 0.66)
+    readonly property int borderWidth: Math.max(0, o.borderWidth)
+    readonly property real menuShadow: Math.max(0, Math.min(100, o.menuShadow)) / 100   // 0..1
+
+    // ── Typography ──────────────────────────────────────────────
+    // A font is used only if (1) fontconfig lists it as scalable with Latin letters
+    // (FontService) and (2) its measured sizes at 100 px look like a normal UI font.
+    // Otherwise the default font is used. Bitmap fonts ("Arabic Newspaper") and Latin-less sets
+    // ("Noto Sans Anatolian Hieroglyphs", whose letters Qt borrowed from a bitmap font) broke rows.
+    // Normal UI fonts: line height ≈ 110–140, cap height ≈ 65–75, letter width ≈ 45–60.
+    readonly property string requestedFont: o.fontFamily
+    readonly property bool _fontListed: requestedFont !== "" && FontService.usable(requestedFont)
+    readonly property real _fontLine: fontProbe.height
+    // Reading fontProbe.font makes these method calls re-run when the family changes.
+    readonly property real _fontCap: {
+        void fontProbe.font;
+        return fontProbe.tightBoundingRect("H").height;
+    }
+    readonly property real _fontWidth: {
+        void fontProbe.font;
+        return fontProbe.advanceWidth("Hamburgefonstiv") / 15;
+    }
+    readonly property bool fontUsable: _fontListed
+        && _fontLine >= 90 && _fontLine <= 165
+        && _fontCap >= 50 && _fontCap <= 85
+        && _fontWidth >= 28 && _fontWidth <= 80
+    readonly property string fontFamily: fontUsable ? requestedFont : Defaults.values.fontFamily
+
+    // Never measures an unlisted font, so Qt doesn't load bitmap fallbacks just for the probe.
+    FontMetrics {
+        id: fontProbe
+        font.family: root._fontListed ? root.requestedFont : Defaults.values.fontFamily
+        font.pixelSize: 100
+    }
+
+    readonly property real fontScale: Math.max(0.5, o.fontScale)
+    readonly property int fontWeight: Font.Bold
+    readonly property int fontSize: Math.max(8, Math.round(badgeHeight * 0.5 * fontScale))
+    // Menus scale with fontScale only, so a small bar never makes menus unreadable.
+    readonly property int menuFontSize: Math.round(13 * fontScale)
+    readonly property int menuFontSizeSmall: Math.round(11 * fontScale)
+    readonly property int menuFontSizeLarge: Math.round(16 * fontScale)
+    readonly property int menuFontSizeHuge: Math.round(28 * fontScale)
+
+    // ── Menu geometry ───────────────────────────────────────────
+    readonly property int menuPadding: Math.round(14 * fontScale)
+    readonly property int menuSpacing: Math.round(10 * fontScale)
+    readonly property int menuRadius: Math.max(8, o.islandRadius)
+    readonly property int menuRowHeight: Math.round(34 * fontScale)
+    readonly property int menuIconSize: Math.round(18 * fontScale)
+    readonly property int menuWidth: Math.round(300 * fontScale)
+    readonly property int menuGap: 6          // distance between bar and dropdown
+
+    // ── Notifications ───────────────────────────────────────────
+    readonly property int notifWidth: Math.round(Math.max(240, Math.min(640, o.notifWidth)) * fontScale)
+    readonly property int notifRadius: Math.max(0, Math.min(30, o.notifRadius))
+    readonly property int notifMinHeight: Math.round(72 * fontScale)   // keeps short cards rectangular
+
+    // ── Colors ──────────────────────────────────────────────────
+    readonly property bool frosted: o.compositorBlur
+    readonly property real islandOpacity: frosted ? o.islandOpacity * 0.72 : o.islandOpacity
+
+    readonly property color islandBg: Qt.alpha(o.colorIslandBg, islandOpacity)
+    readonly property color badgeFill: o.colorBadgeFill
+    readonly property color badgeFg: o.colorForeground
+    readonly property color accent: o.colorAccent
+    readonly property color urgent: o.colorUrgent
+    readonly property color capsule: o.colorCapsule
+    readonly property color capsuleFg: contrastOn(o.colorCapsule)
+    readonly property color text: o.colorText
+    readonly property color textDim: Qt.alpha(o.colorText, 0.6)
+    readonly property color textFaint: Qt.alpha(o.colorText, 0.35)
+    readonly property color border: Qt.alpha(o.colorBorder, o.borderOpacity)
+    readonly property color frostTint: Qt.alpha(o.colorText, 0.06)
+
+    // Menus stay readable even when islands are very transparent.
+    readonly property color menuBg: Qt.alpha(o.colorIslandBg, Math.max(0.94, islandOpacity))
+    readonly property color surface: Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.07))
+    readonly property color surfaceHover: Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.13))
+    readonly property color badgeHover: Qt.lighter(o.colorBadgeFill, 1.12)
+    readonly property color badgePressed: Qt.darker(o.colorBadgeFill, 1.15)
+    readonly property color badgeDisabled: Qt.alpha(o.colorBadgeFill, 0.28)
+
+    // ── Animations ──────────────────────────────────────────────
+    readonly property bool animEnabled: o.animationsEnabled && o.animationSpeed > 0
+    readonly property int durFast: dur(120)
+    readonly property int durNormal: dur(200)
+    readonly property int durSlow: dur(320)
+    readonly property int easing: Easing.OutCubic
+
+    // Scale a base duration (ms) by the animation speed multiplier; 0 when disabled.
+    function dur(ms) {
+        return animEnabled ? Math.round(ms * o.animationSpeed) : 0;
+    }
+
+    // Black or white, whichever reads better on `bg`.
+    function contrastOn(bg) {
+        const c = Qt.alpha(bg, 1.0);
+        const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        return luminance > 0.55 ? "#000000" : "#FFFFFF";
+    }
+
+    // ── Icons ───────────────────────────────────────────────────
+    // Every pack folder must contain the same file names (see ARCHITECTURE.md).
+    readonly property var iconPacks: ["default", "minimal"]
+    // Every icon name the bar uses (must exist in each pack; the Icons tab previews all of them).
+    readonly property var iconNames: [
+        "settings", "apps", "search", "spotify", "prev", "play", "pause", "next",
+        "speaker", "speaker-low", "speaker-mute", "mic", "mic-mute", "brightness",
+        "wifi", "wifi-low", "wifi-off", "ethernet", "bluetooth", "bluetooth-off",
+        "battery-full", "battery-half", "battery-low", "battery-charging",
+        "cpu", "ram", "gpu", "keyboard", "calendar", "power", "lock", "reboot", "logout", "suspend",
+        "chevron-left", "chevron-right", "check", "refresh", "close"
+    ]
+    readonly property string iconPack: iconPacks.indexOf(o.iconPack) >= 0 ? o.iconPack : "default"
+
+    function iconUrl(name) {
+        return iconUrlFor(iconPack, name);
+    }
+
+    // Explicit pack, e.g. for icon-pack previews in the settings menu.
+    // Absolute file:// URL so images never depend on how QML files themselves are served.
+    function iconUrlFor(pack, name) {
+        return "file://" + Quickshell.shellPath("assets/icons/" + pack + "/" + name + ".svg");
+    }
+}

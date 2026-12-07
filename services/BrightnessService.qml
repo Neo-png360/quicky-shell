@@ -1,0 +1,105 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Screen backlight through `brightnessctl` (the backlight device it picks first).
+// `available` is false when brightnessctl is missing or there is no backlight (external
+// monitors / desktops); the badge then hides. Never sets 0 % (a black screen is hard to undo).
+Singleton {
+    id: root
+
+    readonly property bool available: _max > 0 && !_missing
+    readonly property real brightness: _value          // 0..1
+    readonly property string device: _device
+
+    property real _value: 0
+    property int _max: 0
+    property string _device: ""
+    property bool _missing: false
+    property real _pending: -1
+
+    function setBrightness(v) {
+        if (!root.available)
+            return;
+        const x = Math.max(0.01, Math.min(1, Number(v) || 0));
+        root._value = x;                               // optimistic
+        root._pending = x;
+        if (!throttle.running) {
+            root._apply();
+            throttle.start();
+        }
+    }
+    function changeBrightness(delta) {
+        root.setBrightness(root._value + delta);
+    }
+
+    function refresh() {
+        if (!root._missing && !getProc.running && !throttle.running && !settle.running)
+            getProc.running = true;
+    }
+
+    function _apply() {
+        if (root._pending < 0)
+            return;
+        Quickshell.execDetached(["brightnessctl", "-q", "-c", "backlight", "set", Math.round(root._pending * 100) + "%"]);
+        root._pending = -1;
+        settle.restart();
+    }
+
+    // `brightnessctl -m -c backlight` → "amdgpu_bl1,backlight,120,47%,255"
+    function _parse(text) {
+        const f = String(text ?? "").trim().split("\n")[0].split(",");
+        if (f.length < 5)
+            return;
+        const cur = Number(f[2]), max = Number(f[4]);
+        if (!(max > 0))
+            return;
+        root._device = f[0];
+        root._max = max;
+        if (!throttle.running && !settle.running)
+            root._value = cur / max;
+    }
+
+    Process {
+        id: getProc
+        property bool began: false
+        command: ["brightnessctl", "-m", "-c", "backlight"]
+        environment: ({ LC_ALL: "C" })
+        stdout: StdioCollector { onStreamFinished: root._parse(this.text) }
+        onStarted: getProc.began = true
+        onRunningChanged: {
+            if (getProc.running)
+                return;
+            if (!getProc.began) {
+                root._missing = true;
+                console.warn("[BrightnessService] brightnessctl not found; brightness control hidden");
+            }
+            getProc.began = false;
+        }
+    }
+
+    // While a slider drags: at most one brightnessctl call per 80 ms.
+    Timer {
+        id: throttle
+        interval: 80
+        onTriggered: root._apply()
+    }
+
+    // Re-read after a change has had time to apply.
+    Timer {
+        id: settle
+        interval: 600
+        onTriggered: root.refresh()
+    }
+
+    // Picks up changes made elsewhere (brightness keys, other tools).
+    Timer {
+        interval: 3000
+        repeat: true
+        triggeredOnStart: true
+        running: !root._missing
+        onTriggered: root.refresh()
+    }
+}

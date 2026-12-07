@@ -1,0 +1,12 @@
+# Personal bar settings, recreated from services/ConfigDefaults.js on first run.
+config.json
+
+# Editor / OS clutter
+*.swp
+*~
+.DS_Store
+.vscode/
+.idea/
+
+# Local Claude Code settings
+.claude/settings.local.json

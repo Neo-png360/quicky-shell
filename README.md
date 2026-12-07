@@ -1,3 +1,135 @@
-hashtag_quickieshell
+# Floating Islands — Quickshell bar for MangoWM
 
-This is a ai slop shell 🤯
+A modular, multi-monitor, live-customizable top bar for **MangoWM ≥ 0.19** built on
+**Quickshell ≥ 0.3** (Qt 6). Floating islands: settings, tags 1–9, active window, Spotify
+controls, layout / volume + mic / Wi-Fi / clock, and power. Every button opens its own
+pull-down menu.
+
+> **Status: loads and runs** (first launches done by the user). Later changes are made
+> without running Quickshell here; check `qs log -f` after updating.
+
+## Requirements
+- `quickshell` ≥ 0.3.0 (needed for `PopupWindow.grabFocus`, which closes menus on outside clicks)
+- `qt6-svg` (installed), `qt6-declarative` (installed)
+- `mangowm` with `mmsg` (installed, 0.19.9)
+- Audio: `wireplumber` (`wpctl`, PipeWire) **or** `libpulse` (`pactl`, PulseAudio / pipewire-pulse) — auto-detected
+- Wi-Fi + ethernet icon: `networkmanager` (`nmcli`)
+- Brightness (optional): `brightnessctl`. Battery (optional, laptops): `upower` (UPower daemon, used over DBus).
+- Notifications: built in (DBus). Only one notification daemon can run at a time, so either stop
+  noctalia / mako / dunst, or turn "Show notifications" off in Settings → Features.
+- App launcher: built in (reads your installed `.desktop` apps). Terminal apps open in the `terminal`
+  setting (`alacritty` by default; change it in `config.json`).
+- GPU usage (optional): `nvidia-utils` (`nvidia-smi`). CPU and RAM come from `/proc`, so they need nothing.
+  The GPU isn't queried while the driver has it powered down (it shows "off"), so the badge doesn't wake
+  the dGPU. Once something else wakes it, polling every few seconds can keep it awake; raise the refresh
+  interval in Settings → Features, or turn the GPU badge off, to save battery.
+- Bluetooth (optional): `bluez` with `bluetooth.service` running. Quickshell talks to it over DBus
+  (its `Quickshell.Bluetooth` module), so no CLI tool is needed. Turn the badge on or off in Settings → Features.
+- Laptop power profiles (optional): `power-profiles-daemon` (`powerprofilesctl`, service enabled).
+  Without it the "Power profile" section in the power menu simply stays hidden.
+- Rebuild Quickshell after Qt updates (`paru -S quickshell --rebuild`), or it may crash
+- Optional: a bold geometric font (set it in Settings → Size → Font family). The list comes from
+  `fc-list` (`fontconfig`) and shows only scalable fonts with Latin letters; a font with broken sizes
+  falls back to Noto Sans.
+
+`install-deps.sh` checks for all of these and installs whatever is missing (Arch: paru/yay/pacman):
+```bash
+bash "/home/pc/Documents/claude quicky/install-deps.sh" --check
+```
+Run it without `--check` to install the missing required packages. `--all` also installs the
+optional ones, and `--rebuild` rebuilds quickshell after a Qt update.
+
+## Test it (start / stop)
+Start it in the foreground. Errors print in the terminal, and **Ctrl+C** closes it:
+```bash
+qs -p "/home/pc/Documents/claude quicky"
+```
+Or start it in the background:
+```bash
+qs -p "/home/pc/Documents/claude quicky" -d
+```
+Close a background instance:
+```bash
+qs kill -p "/home/pc/Documents/claude quicky"
+```
+If that doesn't work, use this fallback:
+```bash
+pkill -f "claude quicky"
+```
+Follow the logs of a background instance:
+```bash
+qs log -f -p "/home/pc/Documents/claude quicky"
+```
+Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop
+Noctalia first with `pkill noctalia`, and bring it back later with `noctalia &`.
+
+## Install as your default Quickshell config
+```bash
+ln -s "/home/pc/Documents/claude quicky" ~/.config/quickshell
+```
+Then in `~/.config/mango/cfg/autostart.conf` replace `exec_once = noctalia &` with
+`exec_once = qs` (running both gives you two bars).
+
+## MangoWM notes
+- **Tags:** at most 9 tiles (mango's default `tag_num=9`). Fewer tiles: Settings → System.
+- **Keyboard layouts:** switching only works for layouts mango knows about. Set
+  `xkb_rules_layout = us,ro,ru` in `~/.config/mango/cfg/input.conf` (then reload mango), and keep
+  the order of `keyboardLayouts` in `config.json` the same (label ↔ XKB name such as `"English (US)"`).
+  The layout menu shows what MangoWM currently reports.
+- **Blur:** "Compositor blur" adds a frosted tint in QML. "Apply via MangoWM" also runs
+  `mmsg dispatch setoption,blur_layer,1` (needs `blur=1`). It affects all layer surfaces,
+  is lost on mango reload, and may blur the transparent gaps between islands too.
+- **Keybinds** (via `qs ipc`):
+  ```
+  bind=SUPER,comma,spawn,qs ipc call bar toggleMenu settings
+  bind=SUPER,Escape,spawn,qs ipc call bar closeMenus
+  bind=SUPER,F5,spawn,qs ipc call bar cyclePowerProfile
+  ```
+  Power profiles: `setPowerProfile power-saver|balanced|performance`, `cyclePowerProfile`.
+  Menu names: `settings launcher spotify layout volume brightness network bluetooth battery cpu ram gpu calendar power`.
+  Bluetooth power: `toggleBluetooth`. Notifications: `clearNotifications`.
+  Media keys with the on-screen meter (replace the noctalia lines in keybinds.conf if you like):
+  ```
+  bind=NONE,XF86AudioRaiseVolume,spawn,qs ipc call bar volumeUp
+  bind=NONE,XF86AudioLowerVolume,spawn,qs ipc call bar volumeDown
+  bind=NONE,XF86AudioMute,spawn,qs ipc call bar toggleMute
+  bind=NONE,XF86MonBrightnessUp,spawn,qs ipc call bar brightnessUp
+  bind=NONE,XF86MonBrightnessDown,spawn,qs ipc call bar brightnessDown
+  bind=SUPER,space,spawn,qs ipc call bar toggleMenu launcher
+  ```
+  Menus opened from a keybind may close at once, because the compositor can refuse the
+  input grab when it doesn't come from a click.
+
+## Backends (on by default)
+Volume, Wi-Fi, keyboard layout and power run real commands. Turn any of them off in
+**Settings → System** (or `config.json`); off means inert local state, never fake data.
+
+| flag | runs |
+|---|---|
+| `liveAudio` | output + input volume/mute via `wpctl` (PipeWire) or `pactl` (PulseAudio); pick in the volume menu (`audioBackend`: auto / pipewire / pulseaudio) |
+| `liveNetwork` | `nmcli radio wifi`, `nmcli device wifi list/connect/rescan` |
+| `liveLayout` | `mmsg dispatch switch_keyboard_layout,<n>` (n from 1) and `mmsg watch keyboardlayout` |
+| `livePower` | `cmdLock`, `cmdSuspend`, `cmdLogout`, `cmdReboot`, `cmdShutdown` (editable strings) |
+| — (always) | `powerprofilesctl list/set` when power-profiles-daemon is installed (hidden otherwise) |
+| — (always) | Bluetooth via BlueZ DBus when the `bluetooth` badge is enabled (Settings → Features) |
+
+The tags, active window and Spotify are always live: they use `mmsg watch all-monitors` and MPRIS.
+If `mmsg` isn't reachable, the tags fall back to a local dummy state.
+
+## Settings
+`config.json` is created next to `shell.qml` on first run. Every change in the Settings menu is
+saved automatically, and hand edits hot-reload. The Settings menu covers size, theme presets and
+hex colors, transparency and blur, animations, icon packs, backends, and Reset to Defaults.
+
+## Known caveats (unverified until first run)
+- On the very first start `config.json` is created; hand edits may only hot-reload after the
+  next restart (the file watcher can't attach to a file that didn't exist yet).
+- Menus are overlay layer windows: while one is open it holds the keyboard (typing, Escape),
+  a click anywhere below the bar closes it, and clicking another bar button switches menus directly.
+
+## Extending
+Read `CLAUDE.md` (rules) and `ARCHITECTURE.md` (APIs).
+- To add an **island**: create `modules/X.qml`, register it in `services/ModuleRegistry.qml`, and add its id to `layoutLeft`, `layoutCenter` or `layoutRight`.
+- To add a **status badge**: create `modules/status/X.qml`, register it in `statusBadges`, and add it to `statusItems`.
+- To add a **setting**: add its default in `services/ConfigDefaults.js` and a typed property in `ConfigService`'s JsonAdapter.
+- To add an **icon pack**: copy `assets/icons/default/` and add the folder name to `Theme.iconPacks`.

@@ -1,0 +1,97 @@
+import QtQuick
+import QtQuick.Layouts
+import "../services"
+import "../components"
+import "launcher"
+
+// App launcher: type to filter, ↑/↓ to pick, Enter (or click) to launch, Escape to close.
+DropdownPopup {
+    id: root
+
+    property string query: ""
+    property int selected: 0
+    readonly property var results: AppService.search(root.query, 60)
+    readonly property int visibleRows: 8
+    readonly property real rowHeight: Math.round(Theme.menuRowHeight * 1.15)
+
+    function launch(i) {
+        const entry = root.results[i];
+        if (!entry)
+            return;
+        AppService.launch(entry);
+        root.close();
+    }
+
+    function move(delta) {
+        const n = root.results.length;
+        if (n > 0)
+            root.selected = (root.selected + delta + n) % n;
+    }
+
+    panelWidth: Math.round(460 * Theme.fontScale)
+    centered: true                  // middle of the screen, background dimmed
+    dim: true
+
+    onQueryChanged: root.selected = 0
+    onIsOpenChanged: {
+        if (root.isOpen) {
+            field.clear();
+            root.selected = 0;
+        }
+    }
+    // DropdownPopup focuses its panel when it opens; hand the focus to the search field.
+    onVisibleChanged: {
+        if (root.visible)
+            Qt.callLater(() => field.focusInput());
+    }
+
+    Timer {
+        // Second attempt once the surface has its keyboard focus (first open after start).
+        running: root.isOpen
+        interval: 60
+        onTriggered: field.focusInput()
+    }
+
+    SearchField {
+        id: field
+        placeholder: "Search apps…"
+        onTextChanged: root.query = text
+        onMoveUp: root.move(-1)
+        onMoveDown: root.move(1)
+        onAccepted: root.launch(root.selected)
+    }
+
+    ListView {
+        id: list
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(root.results.length, root.visibleRows) * root.rowHeight
+        visible: root.results.length > 0
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        model: root.results
+        currentIndex: root.selected
+        highlightFollowsCurrentItem: false
+        onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+
+        delegate: AppRow {
+            required property var modelData
+            required property int index
+
+            width: list.width
+            implicitHeight: root.rowHeight
+            entry: modelData
+            selected: index === root.selected
+            onHovered: root.selected = index
+            onActivated: root.launch(index)
+        }
+    }
+
+    StyledText {
+        visible: root.results.length === 0
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        text: AppService.apps.length === 0 ? "No applications found" : "No apps match \"" + root.query + "\""
+        dim: true
+    }
+}
