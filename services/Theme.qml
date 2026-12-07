@@ -14,6 +14,7 @@ Singleton {
     // ── Bar geometry (scales with barHeight) ────────────────────
     readonly property int barHeight: Math.max(30, Math.min(80, o.barHeight))
     readonly property int edgeMargin: Math.max(0, o.barMargin)
+    readonly property int barOuterHeight: barHeight + edgeMargin * 2
     readonly property int islandSpacing: Math.max(0, o.islandSpacing)
     readonly property int islandPadding: Math.max(3, Math.round(barHeight * 0.11))
     readonly property int islandRadius: Math.min(o.islandRadius, Math.floor(barHeight / 2))

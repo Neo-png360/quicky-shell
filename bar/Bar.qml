@@ -18,8 +18,8 @@ PanelWindow {
         left: true
         right: true
     }
-    implicitHeight: Theme.barHeight + Theme.edgeMargin
-    exclusiveZone: Theme.barHeight + Theme.edgeMargin
+    implicitHeight: Theme.barOuterHeight
+    exclusiveZone: Theme.barOuterHeight
 
     WlrLayershell.namespace: "quickshell-bar"
     WlrLayershell.layer: WlrLayer.Top
@@ -27,9 +27,7 @@ PanelWindow {
     Item {
         id: content
         anchors.fill: parent
-        anchors.topMargin: Theme.edgeMargin
-        anchors.leftMargin: Theme.edgeMargin
-        anchors.rightMargin: Theme.edgeMargin
+        anchors.margins: Theme.edgeMargin
 
         BarSection {
             id: leftSection

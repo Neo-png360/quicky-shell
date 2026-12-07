@@ -26,8 +26,8 @@ PanelWindow {
     anchors.bottom: win.atBottom
     anchors.left: win.position.endsWith("left")
     anchors.right: win.position.endsWith("right")
-    margins.top: Theme.edgeMargin + Theme.barHeight + Theme.menuGap
-    margins.bottom: Theme.menuGap * 2
+    margins.top: Theme.barOuterHeight + Theme.menuGap
+    margins.bottom: Theme.edgeMargin + Theme.menuGap
     margins.left: Theme.edgeMargin + Theme.menuGap
     margins.right: Theme.edgeMargin + Theme.menuGap
     implicitWidth: Theme.notifWidth

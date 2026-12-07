@@ -19,7 +19,7 @@ DropdownPopup {
     // Tallest the tab body may get before it scrolls; the rest is title, tabs, reset
     // button and padding. Matters at large font scales on small screens.
     readonly property real maxBodyHeight: Math.max(Math.round(200 * Theme.fontScale),
-        (root.barWindow?.screen?.height ?? 1080) - Theme.barHeight - Theme.edgeMargin
+        (root.barWindow?.screen?.height ?? 1080) - Theme.barOuterHeight
         - Math.round(190 * Theme.fontScale))
 
     panelWidth: Math.round(440 * Theme.fontScale)

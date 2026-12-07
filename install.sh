@@ -3,14 +3,15 @@
 #
 # What it does:
 #   1. installs every dependency listed in DEPS below (required + optional),
-#   2. copies this folder to ~/.config/quickshell, which is Quickshell's default config
-#      location, so a plain `qs` starts the bar,
+#   2. moves this folder into ~/.config/quickshell/quicky (start with `qs -c quicky`)
+#      and removes the downloaded source folder,
 #   3. cleans up leftovers (old symlink to a dev folder, config of a previous install is kept).
 #
 # RULE: when a feature starts using a new program, add a line to DEPS (and to README "Requirements").
 #
 # Usage:
-#   bash install.sh                 install everything (dependencies + files)
+#   bash install.sh                 install everything (dependencies + files) and remove source folder
+#   bash install.sh --keep-source   keep the downloaded source folder after installing
 #   bash install.sh --required      only REQUIRED packages (skip optional ones)
 #   bash install.sh --deps-only     install dependencies, do not copy files
 #   bash install.sh --check         only report what is missing, change nothing
@@ -22,7 +23,7 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell}"
+INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell/quicky}"
 MARKER=".floating-islands"      # marks a folder created by this installer
 
 # kind | command to look for | package | what it is used for
@@ -54,6 +55,7 @@ DEPS=(
 MODE="install"       # install | check | rebuild
 WITH_OPT=1
 COPY_FILES=1
+KEEP_SRC=0
 IS_LAPTOP=""         # "" = auto-detect, 1 = laptop, 0 = desktop
 for arg in "$@"; do
   case "$arg" in
@@ -61,10 +63,11 @@ for arg in "$@"; do
     --required) WITH_OPT=0 ;;
     --all) WITH_OPT=1 ;;            # kept for old habits: optional packages are the default now
     --deps-only) COPY_FILES=0 ;;
+    --keep-source) KEEP_SRC=1 ;;
     --rebuild) MODE="rebuild" ;;
     --laptop) IS_LAPTOP=1 ;;
     --desktop) IS_LAPTOP=0 ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -205,6 +208,9 @@ fi
 # ── 2. Files ────────────────────────────────────────────────────
 if [[ "$MODE" == "check" ]]; then
   echo "Would install the files to: $INSTALL_DIR"
+  if (( ! KEEP_SRC )) && [[ "$SRC" != "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" ]]; then
+    echo "Would remove downloaded folder: $SRC"
+  fi
   exit 0
 fi
 if (( ! COPY_FILES )); then
@@ -212,6 +218,7 @@ if (( ! COPY_FILES )); then
 fi
 
 echo
+removed_src=0
 if [[ "$SRC" == "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" ]]; then
   echo "Already running from $INSTALL_DIR: nothing to copy."
 else
@@ -222,7 +229,7 @@ else
   fi
 
   if [[ -d "$INSTALL_DIR" && ! -e "$INSTALL_DIR/$MARKER" ]]; then
-    # Someone else's config (noctalia, hand-made ...): keep it, never delete it.
+    # Someone else's config: keep it, never delete it.
     backup="$INSTALL_DIR.bak-$(date +%Y%m%d-%H%M%S)"
     echo "Existing Quickshell config found, moving it to $backup"
     mv "$INSTALL_DIR" "$backup"
@@ -237,18 +244,41 @@ else
     mkdir -p "$INSTALL_DIR"
   fi
 
+  # Carry over config.json if migrating from an older install directly in ~/.config/quickshell.
+  old_root="$HOME/.config/quickshell"
+  if [[ ! -e "$INSTALL_DIR/config.json" && -e "$old_root/$MARKER" && -f "$old_root/config.json" ]]; then
+    echo "Migrating config.json from $old_root"
+    cp "$old_root/config.json" "$INSTALL_DIR/config.json"
+  fi
+
   tar -C "$SRC" --exclude=./.git --exclude=./.claude --exclude=./config.json -cf - . \
     | tar -C "$INSTALL_DIR" -xf -
   touch "$INSTALL_DIR/$MARKER"
+
+  if (( ! KEEP_SRC )); then
+    real_src="$(readlink -f "$SRC")"
+    real_dst="$(readlink -f "$INSTALL_DIR")"
+    real_home="$(readlink -f "$HOME")"
+    if [[ -n "$real_src" && "$real_src" != "/" && "$real_src" != "$real_home" \
+          && "$real_src" != "$real_dst" && "$real_dst" != "$real_src"/* ]]; then
+      echo "Removing downloaded folder $SRC"
+      cd "$HOME"
+      rm -rf "$SRC"
+      removed_src=1
+    fi
+  fi
 fi
 
 cat <<EOF
 
 Done. Start the bar with:
-  qs                      (foreground, Ctrl+C stops it)
-  qs -d                   (background; stop with: qs kill)
+  qs -c quicky            (foreground, Ctrl+C stops it)
+  qs -c quicky -d         (background; stop with: qs -c quicky kill)
 To start it with MangoWM, put this in ~/.config/mango/cfg/autostart.conf:
-  exec_once = qs
+  exec_once = qs -c quicky
 (Stop other bars or notification daemons such as noctalia, mako, dunst first, or you get two.)
 Settings live in $INSTALL_DIR/config.json and survive re-running this installer.
 EOF
+if (( removed_src )); then
+  echo "Note: $SRC was removed; run 'cd' if your shell is still inside it."
+fi

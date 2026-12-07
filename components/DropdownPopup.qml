@@ -30,7 +30,7 @@ PanelWindow {
 
     readonly property string menuId: PopupService.makeId(menuName, screenName)
     readonly property bool isOpen: PopupService.isOpen(menuId)
-    readonly property real barBottom: Theme.edgeMargin + Theme.barHeight
+    readonly property real barBottom: Theme.barOuterHeight
 
     function toggle() {
         PopupService.toggle(menuId);

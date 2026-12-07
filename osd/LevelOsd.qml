@@ -34,7 +34,7 @@ PanelWindow {
     screen: osd.barWindow?.screen ?? null
     anchors.top: true
     anchors.left: true
-    margins.top: Theme.edgeMargin + Theme.barHeight + Theme.menuGap
+    margins.top: Theme.barOuterHeight + Theme.menuGap
     margins.left: Math.max(0, Math.round(osd._anchorCenter - osd.implicitWidth / 2))
     implicitWidth: Math.round(240 * Theme.fontScale)
     implicitHeight: Math.round(Theme.menuRowHeight * 1.2)
