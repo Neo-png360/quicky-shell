@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Laptop power profiles from power-profiles-daemon, via `powerprofilesctl`.
-// `available` stays false (and the UI hides) when the daemon/CLI isn't there.
+// `available` stays false (and the UI hides + polling stops) when the daemon/CLI isn't active.
 Singleton {
     id: root
 
@@ -82,6 +82,13 @@ Singleton {
         environment: ({ LC_ALL: "C" })
         stdout: StdioCollector { onStreamFinished: root._parse(this.text) }
         onStarted: listProc.began = true
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0) {
+                root._profiles = [];
+                root._profile = "";
+                root._degraded = "";
+            }
+        }
         onRunningChanged: {
             if (listProc.running)
                 return;
@@ -100,12 +107,14 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Poll for changes made elsewhere (keybinds, other tools).
+    // Probe once on startup; only poll in background while the daemon is actually available.
+    // PowerMenu and BatteryMenu also refresh immediately on open.
+    Component.onCompleted: root.refresh()
+
     Timer {
-        interval: 5000
+        interval: 15000
         repeat: true
-        triggeredOnStart: true
-        running: !root._missing
+        running: root.available && !root._missing
         onTriggered: root.refresh()
     }
 }

@@ -68,7 +68,7 @@ DropdownPopup {
                     id: art
                     anchors.fill: parent
                     visible: status === Image.Ready
-                    source: root.artSource
+                    source: (root.isOpen || root.visible) ? root.artSource : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     smooth: true
@@ -151,10 +151,11 @@ DropdownPopup {
             }
             PillBadge {
                 icon: SpotifyService.isPlaying ? "pause" : "play"
-                minWidth: Math.round(implicitHeight * 1.6)
+                square: true
+                radius: width / 2
                 fill: Theme.capsule
                 fg: Theme.capsuleFg
-                enabled: SpotifyService.canControl
+                enabled: SpotifyService.canTogglePlaying
                 onClicked: SpotifyService.togglePlaying()
             }
             PillBadge {

@@ -89,7 +89,10 @@ PanelWindow {
             panel.forceActiveFocus();
         } else {
             panel.shown = false;
-            closeTimer.restart();
+            if (Theme.animEnabled)
+                closeTimer.restart();
+            else
+                popup.visible = false;
         }
     }
 
@@ -126,11 +129,13 @@ PanelWindow {
 
         property bool shown: false
 
+        readonly property real naturalHeight: column.implicitHeight + Theme.menuPadding * 2
         x: popup._panelX
         y: popup.centered ? Math.round(Math.max(popup.barBottom + popup.topOffset, popup.height * 0.22))
                           : popup.barBottom + popup.topOffset
         width: popup.panelWidth
-        height: Math.min(column.implicitHeight + Theme.menuPadding * 2, popup.height - y - Theme.menuGap * 2)
+        height: popup.height > 0 ? Math.max(0, Math.min(naturalHeight, popup.height - y - Theme.menuGap * 2))
+                                 : naturalHeight
         opacity: shown ? 1 : 0
         focus: true
         Keys.onEscapePressed: popup.close()
@@ -160,9 +165,9 @@ PanelWindow {
             border.width: popup.panelBorderWidth
             border.color: Theme.border
 
-            // Soft drop shadow (Settings → Effects → Menu shadow; 0 = none). It used to be a
-            // fixed 45 % black halo, which read as a thick dark border around every menu.
-            layer.enabled: Theme.menuShadow > 0
+            // Soft drop shadow (Settings → Effects → Menu shadow; 0 = none). Disabled while
+            // hidden so closed menus don't keep offscreen FBO textures allocated.
+            layer.enabled: popup.visible && Theme.menuShadow > 0
             layer.effect: MultiEffect {
                 shadowEnabled: true
                 shadowColor: "#000000"

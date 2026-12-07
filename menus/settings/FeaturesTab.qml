@@ -19,7 +19,7 @@ ColumnLayout {
         { id: "battery", label: "Battery", description: "Laptops only (UPower); hidden without a battery." },
         { id: "brightness", label: "Brightness", description: "brightnessctl; scroll it to change. Hidden without a backlight." },
         { id: "bluetooth", label: "Bluetooth", description: tab.bluetoothNote },
-        { id: "network", label: "Network", description: "Wi-Fi and ethernet (nmcli)." },
+        { id: "network", label: "Network", description: "Wi-Fi (nmcli) and ethernet." },
         { id: "volume", label: "Volume & microphone", description: "Scroll it to show a volume meter under the window title." },
         { id: "layout", label: "Keyboard layout", description: "" },
         { id: "clock", label: "Clock & calendar", description: "" }

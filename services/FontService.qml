@@ -8,7 +8,7 @@ import Quickshell.Io
 // fonts such as "Arabic Newspaper") and covering Latin text (no hieroglyph/symbol-only sets,
 // whose missing letters Qt would borrow from a random bitmap font). Read once from fontconfig:
 //   fc-list --format '%{family[0]}\n' ':scalable=true:lang=en'
-// Without fc-list it falls back to Qt.fontFamilies() minus obvious bitmap names, and
+// Without fc-list it lazily falls back to Qt.fontFamilies() minus obvious bitmap names, and
 // `verified` stays false (Theme then relies on its metric check alone).
 Singleton {
     id: root
@@ -18,20 +18,25 @@ Singleton {
     readonly property bool loading: listProc.running
 
     property var _families: []
+    property var _familySet: ({})
+    property var _fallback: []
     property bool _verified: false
-    readonly property var _fallback: {
-        const junk = /\.(pcf|bdf|pfb|pfa|snf)(\.gz)?$|^MUTT ClearlyU|^cursor$/i;
-        return root._unique(Qt.fontFamilies().filter(f => !junk.test(f)));
-    }
 
     // True when `family` may be used as the bar font (always true until fc-list answered).
     function usable(family) {
-        return !root._verified || root._families.indexOf(family) >= 0;
+        return !root._verified || Object.prototype.hasOwnProperty.call(root._familySet, family);
     }
 
     function refresh() {
         if (!listProc.running)
             listProc.running = true;
+    }
+
+    function _loadFallback() {
+        if (root._fallback.length > 0)
+            return;
+        const junk = /\.(pcf|bdf|pfb|pfa|snf)(\.gz)?$|^MUTT ClearlyU|^cursor$/i;
+        root._fallback = root._unique(Qt.fontFamilies().filter(f => !junk.test(f)));
     }
 
     function _unique(list) {
@@ -56,8 +61,14 @@ Singleton {
                 // fc-list may escape "-" and "," in names as "\-"/"\,".
                 const list = root._unique(this.text.split("\n").map(l => l.replace(/\\(.)/g, "$1")));
                 if (list.length > 0) {
+                    const set = {};
+                    for (const f of list)
+                        set[f] = true;
+                    root._familySet = set;
                     root._families = list;
                     root._verified = true;
+                } else {
+                    root._loadFallback();
                 }
             }
         }
@@ -65,8 +76,10 @@ Singleton {
         onRunningChanged: {
             if (listProc.running)
                 return;
-            if (!listProc.began)
+            if (!listProc.began) {
                 console.warn("[FontService] fc-list not found; font list is unfiltered");
+                root._loadFallback();
+            }
             listProc.began = false;
         }
     }

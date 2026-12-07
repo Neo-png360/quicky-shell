@@ -95,7 +95,6 @@ ColumnLayout {
         }
 
         StyledText {
-            visible: tab.o.notificationsEnabled && NotificationService.enabled
             Layout.fillWidth: true
             text: "If the test shows another app's popup, that daemon still owns notifications "
                   + "(e.g. run `pkill noctalia`); the bar takes over as soon as it quits."

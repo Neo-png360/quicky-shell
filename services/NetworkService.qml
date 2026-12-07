@@ -73,21 +73,21 @@ Singleton {
             root._networks = root._networks.map(n => Object.assign({}, n, { active: false }));
     }
 
+    function _startList() {
+        if (!root._wifiEnabled || listProc.running) return;
+        listProc.outText = null; listProc.code = -1; listProc.running = true;
+    }
+
     function refresh() {
         if (!root._polling) return;
         if (!radioProc.running) radioProc.running = true;
-        if (listProc.running) return;
-        listProc.outText = null;
-        listProc.code = -1;
-        listProc.running = true;
+        root._startList();
     }
 
     function _run(cmd) {
         if (root._busy) return false;
-        root._busy = true;
-        root._actionText = cmd.join(" ");
-        actionProc.command = cmd;
-        actionProc.running = true;
+        root._busy = true; root._actionText = cmd.join(" ");
+        actionProc.command = cmd; actionProc.running = true;
         return true;
     }
 
@@ -99,28 +99,25 @@ Singleton {
     // Process.started never fires when the binary is missing: detect that and stop polling.
     function _checkStart(proc) {
         if (proc.running) return;
-        if (!proc.began) {
-            root._warnOnce("could not start nmcli (is NetworkManager installed?)");
-            root._broken = true;
-        }
+        if (!proc.began) { root._warnOnce("could not start nmcli (is NetworkManager installed?)"); root._broken = true; }
         proc.began = false;
     }
 
     function _parseRadio(text) {
         const s = String(text ?? "").trim();
-        if (!root._busy && (s === "enabled" || s === "disabled")) root._wifiEnabled = s === "enabled";
+        if (root._busy || (s !== "enabled" && s !== "disabled" && s !== "missing")) return;
+        const was = root._wifiEnabled;
+        root._wifiEnabled = s === "enabled";
+        if (!was && root._wifiEnabled) root._startList();
     }
 
     // Apply the list once BOTH the output and the exit code have arrived (their order may vary).
     function _applyList() {
         if (listProc.outText === null || listProc.code < 0) return;
         const ok = listProc.code === 0, text = listProc.outText;
-        listProc.outText = null;
-        listProc.code = -1;
-        if (!ok)
-            root._warnOnce("`nmcli device wifi list` failed");
-        else if (!root._busy)
-            root._networks = root._parseList(text);
+        listProc.outText = null; listProc.code = -1;
+        if (!ok) root._warnOnce("`nmcli device wifi list` failed");
+        else if (!root._busy) root._networks = root._parseList(text);
     }
 
     // nmcli -t: fields separated by ':'; literal ':' and '\' are escaped as '\:' and '\\'.

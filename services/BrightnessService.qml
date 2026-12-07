@@ -6,7 +6,7 @@ import Quickshell.Io
 
 // Screen backlight through `brightnessctl` (the backlight device it picks first).
 // `available` is false when brightnessctl is missing or there is no backlight (external
-// monitors / desktops); the badge then hides. Never sets 0 % (a black screen is hard to undo).
+// monitors / desktops); the badge then hides and polling stops. Never sets 0 %.
 Singleton {
     id: root
 
@@ -69,6 +69,10 @@ Singleton {
         environment: ({ LC_ALL: "C" })
         stdout: StdioCollector { onStreamFinished: root._parse(this.text) }
         onStarted: getProc.began = true
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0 && root._max === 0)
+                root._missing = true;
+        }
         onRunningChanged: {
             if (getProc.running)
                 return;
@@ -94,12 +98,13 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Picks up changes made elsewhere (brightness keys, other tools).
+    // Probe once on startup; only keep polling when a backlight device actually exists.
+    Component.onCompleted: root.refresh()
+
     Timer {
         interval: 3000
         repeat: true
-        triggeredOnStart: true
-        running: !root._missing
+        running: root.available
         onTriggered: root.refresh()
     }
 }

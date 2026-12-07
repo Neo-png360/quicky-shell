@@ -12,6 +12,8 @@ Scope {
     property string kind: "sink"               // "sink" | "source"
     property string backend: "none"            // "pipewire" | "pulseaudio" | "none"
     property string placeholderName: "No device"
+    property bool pollState: true              // poll volume/mute in background
+    property bool pollName: true               // poll human-readable device name
 
     readonly property bool active: backend === "pipewire" || backend === "pulseaudio"
     readonly property bool available: active && !failed
@@ -25,7 +27,10 @@ Scope {
     onBackendChanged: {
         failed = false;
         deviceName = placeholderName;
-        refresh();
+        if (pollState)
+            refreshState();
+        if (pollName)
+            refreshName();
     }
     onPlaceholderNameChanged: if (!active || deviceName === "") deviceName = placeholderName
 
@@ -51,13 +56,19 @@ Scope {
         setMuted(!muted);
     }
 
-    function refresh() {
-        if (!active)
-            return;
-        if (!stateProc.running)
+    function refreshState() {
+        if (active && !stateProc.running)
             stateProc.running = true;
-        if (!nameProc.running)
+    }
+
+    function refreshName() {
+        if (active && !nameProc.running)
             nameProc.running = true;
+    }
+
+    function refresh() {
+        refreshState();
+        refreshName();
     }
 
     function _applyState(text) {
@@ -106,20 +117,20 @@ Scope {
     Timer {
         id: settle
         interval: 400
-        onTriggered: ch.refresh()
+        onTriggered: ch.refreshState()
     }
 
     Timer {
         interval: 2000
         repeat: true
-        running: ch.active
-        onTriggered: if (!stateProc.running) stateProc.running = true
+        running: ch.active && ch.pollState
+        onTriggered: ch.refreshState()
     }
 
     Timer {
         interval: 15000
         repeat: true
-        running: ch.active
-        onTriggered: if (!nameProc.running) nameProc.running = true
+        running: ch.active && ch.pollName
+        onTriggered: ch.refreshName()
     }
 }

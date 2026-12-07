@@ -9,6 +9,11 @@ DropdownPopup {
 
     panelWidth: Math.round(300 * Theme.fontScale)
 
+    onIsOpenChanged: {
+        if (root.isOpen)
+            PowerProfileService.refresh();
+    }
+
     RowLayout {
         Layout.fillWidth: true
         spacing: Math.round(Theme.menuSpacing * 0.6)
@@ -39,7 +44,7 @@ DropdownPopup {
         color: Theme.surface
 
         Rectangle {
-            width: parent.width * Math.max(0, Math.min(1, BatteryService.percent / 100))
+            width: root.visible ? parent.width * Math.max(0, Math.min(1, BatteryService.percent / 100)) : 0
             height: parent.height
             radius: height / 2
             color: BatteryService.low ? Theme.urgent : Theme.badgeFill
@@ -55,10 +60,10 @@ DropdownPopup {
         dim: true
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.menuFontSizeSmall
-        text: [BatteryService.timeText,
+        text: root.visible ? ([BatteryService.timeText,
                BatteryService.watts > 0.1 ? BatteryService.watts.toFixed(1) + " W" : "",
                BatteryService.health >= 0 ? "health " + Math.round(BatteryService.health) + "%" : ""]
-              .filter(s => s !== "").join(" · ") || " "
+              .filter(s => s !== "").join(" · ") || " ") : " "
     }
 
     // ── Power profile (only with power-profiles-daemon) ─────────

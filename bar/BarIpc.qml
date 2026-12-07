@@ -3,9 +3,10 @@ import Quickshell
 import Quickshell.Io
 import "../services"
 
-// `qs ipc call bar <function> [args]` — bind these in your mango config, e.g.
-//   bind=SUPER,Escape,spawn,qs ipc call bar closeMenus
-//   bind=SUPER,comma,spawn,qs ipc call bar toggleMenu settings
+// `qs -c quicky ipc call bar <function> [args]` — bind these in your mango config, e.g.
+//   bind=SUPER,Escape,spawn,qs -c quicky ipc call bar closeMenus
+//   bind=SUPER,comma,spawn,qs -c quicky ipc call bar toggleMenu settings
+//   bind=SUPER,space,spawn,qs -c quicky ipc call bar toggleMenu launcher
 // Menu names: settings launcher spotify layout volume brightness network bluetooth battery
 // cpu ram gpu calendar power.
 // NOTE: menus are overlay layer surfaces that request exclusive keyboard focus; a compositor
@@ -47,8 +48,8 @@ IpcHandler {
 
     // Media keys with the on-screen meter (5 % steps; no negative arguments, which the
     // `qs ipc call` command line could read as flags), e.g.
-    //   bind=NONE,XF86AudioRaiseVolume,spawn,qs ipc call bar volumeUp
-    //   bind=NONE,XF86MonBrightnessDown,spawn,qs ipc call bar brightnessDown
+    //   bind=NONE,XF86AudioRaiseVolume,spawn,qs -c quicky ipc call bar volumeUp
+    //   bind=NONE,XF86MonBrightnessDown,spawn,qs -c quicky ipc call bar brightnessDown
     function volumeUp(): void {
         AudioService.changeVolume(0.05);
         OsdService.show("volume", focusedScreen());

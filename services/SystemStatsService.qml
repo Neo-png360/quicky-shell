@@ -66,9 +66,12 @@ Singleton {
 
     // First line: "cpu  user nice system idle iowait irq softirq steal …" (jiffies since boot).
     function _parseStat(text) {
-        const lines = String(text ?? "").split("\n");
-        const f = (lines[0] ?? "").trim().split(/\s+/).slice(1, 9).map(Number);
-        root._threads = lines.filter(l => /^cpu\d+\s/.test(l)).length;
+        const s = String(text ?? "");
+        const nl = s.indexOf("\n");
+        const first = nl >= 0 ? s.slice(0, nl) : s;
+        if (root._threads === 0)
+            root._threads = (s.match(/^cpu\d+\s/gm) ?? []).length;
+        const f = first.trim().split(/\s+/).slice(1, 9).map(Number);
         if (f.length < 5 || f.some(isNaN))
             return;
         const total = f.reduce((a, b) => a + b, 0);
@@ -81,9 +84,8 @@ Singleton {
 
     function _parseMem(text) {
         const s = String(text ?? "");
-        const get = key => Number((new RegExp("^" + key + ":\\s+(\\d+)", "m").exec(s) ?? [0, 0])[1]);
-        root._memTotal = get("MemTotal");
-        root._memAvail = get("MemAvailable");
+        root._memTotal = Number((/^MemTotal:\s+(\d+)/m.exec(s) ?? [0, 0])[1]);
+        root._memAvail = Number((/^MemAvailable:\s+(\d+)/m.exec(s) ?? [0, 0])[1]);
     }
 
     // runtime_status of every device bound to the nvidia driver ("active", "suspended", …).
@@ -132,6 +134,12 @@ Singleton {
         environment: ({ LC_ALL: "C" })
         stdout: StdioCollector { onStreamFinished: root._parseGpu(this.text) }
         onStarted: gpuProc.began = true
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0 && !root._gpu.name) {
+                root._gpuMissing = true;
+                console.warn("[SystemStatsService] nvidia-smi exited with code", exitCode, "— stopping GPU polling");
+            }
+        }
         onRunningChanged: {
             if (gpuProc.running)
                 return;

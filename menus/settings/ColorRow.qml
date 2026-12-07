@@ -91,75 +91,79 @@ ColumnLayout {
         }
     }
 
-    // ── Inline HSV picker ───────────────────────────────────────
-    Rectangle {
-        visible: root.expanded
+    // ── Inline HSV picker (loaded only while expanded) ──────────
+    Loader {
+        active: root.expanded
+        visible: active
         Layout.fillWidth: true
-        implicitHeight: picker.implicitHeight + Theme.menuPadding
-        radius: Theme.badgeRadius
-        color: Theme.surface
 
-        ColumnLayout {
-            id: picker
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: Math.round(Theme.menuPadding / 2)
-            spacing: 6
+        sourceComponent: Rectangle {
+            implicitHeight: picker.implicitHeight + Theme.menuPadding
+            radius: Theme.badgeRadius
+            color: Theme.surface
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.menuSpacing
+            ColumnLayout {
+                id: picker
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: Math.round(Theme.menuPadding / 2)
+                spacing: 6
 
-                Rectangle {
-                    implicitWidth: Math.round(44 * Theme.fontScale)
-                    implicitHeight: Math.round(22 * Theme.fontScale)
-                    radius: Math.max(3, Math.round(Theme.badgeRadius / 2))
-                    color: root.preview
-                    border.width: 1
-                    border.color: Theme.textFaint
-                }
-                StyledText {
-                    text: root.hexOf(root.preview)
-                    font.pixelSize: Theme.menuFontSizeSmall
-                }
-                StyledText {
-                    dim: true
-                    text: "release to apply"
-                    horizontalAlignment: Text.AlignRight
-                    font.pixelSize: Theme.menuFontSizeSmall
-                    Layout.fillWidth: true
-                }
-            }
-
-            Repeater {
-                model: [
-                    { prop: "hue", label: "H" },
-                    { prop: "sat", label: "S" },
-                    { prop: "val", label: "V" }
-                ]
-
-                delegate: RowLayout {
-                    id: channel
-                    required property var modelData
-
+                RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.menuSpacing
 
+                    Rectangle {
+                        implicitWidth: Math.round(44 * Theme.fontScale)
+                        implicitHeight: Math.round(22 * Theme.fontScale)
+                        radius: Math.max(3, Math.round(Theme.badgeRadius / 2))
+                        color: root.preview
+                        border.width: 1
+                        border.color: Theme.textFaint
+                    }
+                    StyledText {
+                        text: root.hexOf(root.preview)
+                        font.pixelSize: Theme.menuFontSizeSmall
+                    }
                     StyledText {
                         dim: true
-                        text: channel.modelData.label
+                        text: "release to apply"
+                        horizontalAlignment: Text.AlignRight
                         font.pixelSize: Theme.menuFontSizeSmall
-                        font.weight: Font.Bold
-                        Layout.preferredWidth: Math.round(14 * Theme.fontScale)
+                        Layout.fillWidth: true
                     }
-                    ThemedSlider {
-                        from: 0
-                        to: 1
-                        value: root[channel.modelData.prop]
-                        fillColor: channel.modelData.prop === "hue" ? Qt.hsva(root.hue, 1, 1, 1) : root.preview
-                        onMoved: v => root[channel.modelData.prop] = v
-                        onReleased: root.apply(root.hexOf(root.preview))
+                }
+
+                Repeater {
+                    model: [
+                        { prop: "hue", label: "H" },
+                        { prop: "sat", label: "S" },
+                        { prop: "val", label: "V" }
+                    ]
+
+                    delegate: RowLayout {
+                        id: channel
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: Theme.menuSpacing
+
+                        StyledText {
+                            dim: true
+                            text: channel.modelData.label
+                            font.pixelSize: Theme.menuFontSizeSmall
+                            font.weight: Font.Bold
+                            Layout.preferredWidth: Math.round(14 * Theme.fontScale)
+                        }
+                        ThemedSlider {
+                            from: 0
+                            to: 1
+                            value: root[channel.modelData.prop]
+                            fillColor: channel.modelData.prop === "hue" ? Qt.hsva(root.hue, 1, 1, 1) : root.preview
+                            onMoved: v => root[channel.modelData.prop] = v
+                            onReleased: root.apply(root.hexOf(root.preview))
+                        }
                     }
                 }
             }

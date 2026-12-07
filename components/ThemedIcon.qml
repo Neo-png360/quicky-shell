@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 import "../services"
 
 // SVG icon from the active icon pack, recolored with MultiEffect.
@@ -27,7 +28,8 @@ Item {
         mipmap: true
         asynchronous: false
 
-        layer.enabled: true
+        // Release the offscreen FBO while hidden or inside a closed popup window.
+        layer.enabled: root.name !== "" && root.visible && (!Window.window || Window.window.visible)
         layer.effect: MultiEffect {
             colorization: 1.0
             colorizationColor: root.color

@@ -11,11 +11,14 @@ GridLayout {
     property int year: 2000
     property int month: 0
     property int todayKey: 0
+    property bool active: true
 
     readonly property real cellHeight: Math.round(Theme.menuRowHeight * 0.8)
 
     // Recomputed only when year/month change (todayKey is compared per cell).
     readonly property var cells: {
+        if (!root.active)
+            return [];
         const first = new Date(root.year, root.month, 1);
         const offset = (first.getDay() + 6) % 7;          // Monday = column 0
         const out = [];

@@ -11,12 +11,15 @@ DropdownPopup {
 
     property int shownYear: 0
     property int shownMonth: 0      // 0-based, like JS Date
-    // yyyymmdd; only changes at midnight, so the grid isn't touched every second.
-    readonly property int todayKey: TimeService.now.getFullYear() * 10000
-                                    + (TimeService.now.getMonth() + 1) * 100
-                                    + TimeService.now.getDate()
-    readonly property bool showingCurrent: shownYear === TimeService.now.getFullYear()
-                                           && shownMonth === TimeService.now.getMonth()
+    // yyyymmdd; only evaluated while visible so closed menus do zero work per second.
+    readonly property int todayKey: root.visible
+        ? TimeService.now.getFullYear() * 10000
+          + (TimeService.now.getMonth() + 1) * 100
+          + TimeService.now.getDate()
+        : 0
+    readonly property bool showingCurrent: root.visible
+        && shownYear === TimeService.now.getFullYear()
+        && shownMonth === TimeService.now.getMonth()
 
     function resetMonth() {
         const n = new Date();
@@ -77,7 +80,7 @@ DropdownPopup {
     StyledText {
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
-        text: Qt.formatDateTime(TimeService.now, "HH:mm:ss")
+        text: root.visible ? Qt.formatDateTime(TimeService.now, "HH:mm:ss") : ""
         font.pixelSize: Theme.menuFontSizeHuge
         font.weight: Font.Bold
     }
@@ -85,7 +88,7 @@ DropdownPopup {
     StyledText {
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
-        text: Qt.formatDateTime(TimeService.now, "dddd, d MMMM yyyy")
+        text: root.visible ? Qt.formatDateTime(TimeService.now, "dddd, d MMMM yyyy") : ""
         dim: true
     }
 
@@ -108,7 +111,7 @@ DropdownPopup {
         StyledText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy")
+            text: root.visible ? Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy") : ""
             font.weight: Font.Bold
             color: titleMouse.containsMouse && !root.showingCurrent ? Theme.accent : Theme.text
 
@@ -129,6 +132,7 @@ DropdownPopup {
 
     MonthGrid {
         Layout.fillWidth: true
+        active: root.isOpen || root.visible
         year: root.shownYear
         month: root.shownMonth
         todayKey: root.todayKey

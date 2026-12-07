@@ -9,7 +9,7 @@ DropdownPopup {
 
     // Swap for "secured" if no emoji font is installed.
     readonly property string lockGlyph: "🔒"
-    readonly property var shownNetworks: (NetworkService.networks ?? []).slice(0, 8)
+    readonly property var shownNetworks: (root.isOpen || root.visible) ? (NetworkService.networks ?? []).slice(0, 8) : []
 
     function iconFor(strength) {
         return strength >= 50 ? "wifi" : "wifi-low";
@@ -99,7 +99,7 @@ DropdownPopup {
 
                     // alwaysRunToEnd finishes the turn, so the icon always rests upright.
                     RotationAnimation on rotation {
-                        running: NetworkService.scanning && Theme.animEnabled
+                        running: root.visible && NetworkService.scanning && Theme.animEnabled
                         from: 0
                         to: 360
                         duration: Theme.durSlow * 3

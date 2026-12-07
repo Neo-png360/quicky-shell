@@ -17,9 +17,12 @@ Scope {
 
     property string _nmName: ""
     property string _link: ""           // kernel interface name, e.g. "enp3s0"
+    property bool _nmMissing: false
 
     onActiveChanged: {
-        if (!root.active)
+        if (root.active)
+            root._nmMissing = false;
+        else
             root._nmName = root._link = "";
     }
 
@@ -28,7 +31,7 @@ Scope {
             return;
         if (!sysProc.running)
             sysProc.running = true;
-        if (!nmProc.running)
+        if (!root._nmMissing && !nmProc.running)
             nmProc.running = true;
     }
 
@@ -51,25 +54,35 @@ Scope {
         root._link = first ?? "";
     }
 
-    // Physical (has /device), ethernet-type (type 1), not wireless, link up.
+    // Physical (has /device), ethernet-type (type 1), not wireless, link up. Uses shell `read`
+    // builtins so no `cat` subprocesses are forked per interface.
     Process {
         id: sysProc
         command: ["sh", "-c",
             "for i in /sys/class/net/*; do " +
             "[ -e \"$i/device\" ] || continue; " +
             "[ -d \"$i/wireless\" ] && continue; [ -e \"$i/phy80211\" ] && continue; " +
-            "[ \"$(cat \"$i/type\" 2>/dev/null)\" = 1 ] || continue; " +
-            "[ \"$(cat \"$i/operstate\" 2>/dev/null)\" = up ] && echo \"${i##*/}\"; " +
+            "read -r t < \"$i/type\" 2>/dev/null && [ \"$t\" = 1 ] || continue; " +
+            "read -r s < \"$i/operstate\" 2>/dev/null && [ \"$s\" = up ] && echo \"${i##*/}\"; " +
             "done; exit 0"]
         stdout: StdioCollector { onStreamFinished: root._parseSys(this.text) }
     }
 
-    // Missing nmcli simply yields no output (sysfs still works).
+    // Missing nmcli simply yields no output (sysfs still works); stop retrying if binary is absent.
     Process {
         id: nmProc
+        property bool began: false
         command: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
         environment: ({ LC_ALL: "C" })
         stdout: StdioCollector { onStreamFinished: root._parseNm(this.text) }
+        onStarted: nmProc.began = true
+        onRunningChanged: {
+            if (nmProc.running)
+                return;
+            if (!nmProc.began)
+                root._nmMissing = true;
+            nmProc.began = false;
+        }
     }
 
     Timer {

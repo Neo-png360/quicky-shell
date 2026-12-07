@@ -4,12 +4,13 @@ import "../services"
 import "../components"
 import "../menus"
 
-// Spotify island: logo (opens SpotifyMenu, anchored to the whole island),
-// previous, a light play/pause capsule, next. Dimmed and inert while Spotify isn't running.
+// Spotify island: logo + current song title (click opens SpotifyMenu, anchored to the whole
+// island), previous, a round play/pause button, next. Dimmed and inert while Spotify is closed.
 IslandContainer {
     id: root
 
     readonly property bool available: SpotifyService.available
+    readonly property string trackTitle: root.available ? SpotifyService.title : ""
 
     shown: !(ConfigService.options.spotifyHideWhenClosed && !SpotifyService.available)
 
@@ -80,6 +81,32 @@ IslandContainer {
             }
         }
 
+        StyledText {
+            visible: root.trackTitle !== ""
+            text: root.trackTitle
+            color: titleMouse.containsMouse ? Theme.accent : Theme.text
+            font.pixelSize: Theme.fontSize
+            font.weight: Theme.fontWeight
+            elide: Text.ElideRight
+            Layout.maximumWidth: Math.round(180 * Theme.fontScale)
+            Layout.rightMargin: Math.round(Theme.badgeSpacing * 0.5)
+
+            Behavior on color {
+                ColorAnimation { duration: Theme.durFast }
+            }
+
+            MouseArea {
+                id: titleMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: event => {
+                    if (event.button === Qt.LeftButton)
+                        menu.toggle();
+                }
+            }
+        }
+
         IconButton {
             icon: "prev"
             enabled: root.available && SpotifyService.canGoPrevious
@@ -90,10 +117,10 @@ IslandContainer {
         Rectangle {
             id: capsule
 
-            enabled: root.available && SpotifyService.canControl
-            implicitWidth: Math.round(Theme.badgeHeight * 0.72)
+            enabled: root.available && SpotifyService.canTogglePlaying
+            implicitWidth: Theme.badgeHeight
             implicitHeight: Theme.badgeHeight
-            radius: Math.min(width, height) / 2
+            radius: width / 2
             color: capsuleArea.pressed ? Qt.darker(Theme.capsule, 1.15)
                  : capsuleArea.containsMouse ? Qt.lighter(Theme.capsule, 1.1)
                  : Theme.capsule

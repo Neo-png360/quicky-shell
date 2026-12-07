@@ -8,7 +8,7 @@ import "../components"
 DropdownPopup {
     id: root
 
-    readonly property var shownDevices: BluetoothService.devices.slice(0, 10)
+    readonly property var shownDevices: (root.isOpen || root.visible) ? BluetoothService.devices.slice(0, 10) : []
 
     // Discovery only runs while the panel is open.
     Connections {
@@ -75,7 +75,7 @@ DropdownPopup {
                 color: scanMouse.containsMouse ? Theme.text : Theme.textDim
 
                 RotationAnimation on rotation {
-                    running: BluetoothService.discovering && Theme.animEnabled
+                    running: root.visible && BluetoothService.discovering && Theme.animEnabled
                     from: 0
                     to: 360
                     duration: Theme.durSlow * 3

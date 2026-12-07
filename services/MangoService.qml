@@ -32,14 +32,18 @@ Singleton {
         return (name && Object.prototype.hasOwnProperty.call(m, name)) ? m[name] : null;
     }
 
-    function tagsForMonitor(screenName) {
+    function _tagCount() {
         const raw = Math.round(Number(ConfigService.options.tagCount));
-        const count = Math.max(1, Math.min(9, isNaN(raw) ? 9 : raw));     // bar shows at most 9 tags
+        return Math.max(1, Math.min(9, isNaN(raw) ? 9 : raw));     // bar shows at most 9 tags
+    }
+
+    function tagsForMonitor(screenName) {
+        const count = root._tagCount();
         const mon = root.available ? root._monitor(screenName) : null;
         const fallback = Math.max(1, Math.min(count, root._fallbackActive));
         const out = [];
         for (let i = 1; i <= count; i++) {
-            const t = mon ? (mon.tags.find(x => x.index === i) ?? null) : null;
+            const t = mon ? (mon.tagsByIndex[i] ?? null) : null;
             const exists = mon ? i <= mon.tagNum : true;
             const active = mon ? exists && (!!t?.active || mon.activeTags.indexOf(i) >= 0) : i === fallback;
             const urgent = exists && !!t?.urgent;
@@ -57,36 +61,24 @@ Singleton {
 
     function switchTag(screenName, tagIndex) {
         const n = Math.round(Number(tagIndex));
-        const tag = root.tagsForMonitor(screenName).find(t => t.index === n);
-        if (!tag?.exists)
-            return;
-        if (!root.available || !root._monitor(screenName))
-            root._fallbackActive = n;      // keeps the fallback UI reactive
-        if (!screenName || screenName === root.focusedMonitor)
-            root.dispatch("view," + n + ",0");
-        else
-            root.dispatch("viewcrossmon," + n + ",^" + root._escapeRegex(screenName) + "$");
+        const mon = root.available ? root._monitor(screenName) : null;
+        if (!(n >= 1 && n <= root._tagCount() && (!mon || n <= mon.tagNum))) return;
+        if (!mon) root._fallbackActive = n;      // keeps the fallback UI reactive
+        root.dispatch(!screenName || screenName === root.focusedMonitor
+            ? "view," + n + ",0"
+            : "viewcrossmon," + n + ",^" + root._escapeRegex(screenName) + "$");
     }
 
     function dispatch(command) {
         const cmd = String(command ?? "").trim();
-        if (cmd === "")
-            return;
-        if (root.available)
-            Quickshell.execDetached(["mmsg", "dispatch", cmd]);
-        else
-            console.info("[MangoService] dry-run (mmsg unavailable): mmsg dispatch", cmd);
+        if (cmd === "") return;
+        if (root.available) Quickshell.execDetached(["mmsg", "dispatch", cmd]);
+        else console.info("[MangoService] dry-run (mmsg unavailable): mmsg dispatch", cmd);
     }
 
     function setOption(key, value) { root.dispatch("setoption," + key + "," + value); }
-
     function _escapeRegex(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-
-    function _warnParse(msg) {
-        if (!root._warnedParse)
-            console.warn("[MangoService]", msg);
-        root._warnedParse = true;
-    }
+    function _warnParse(msg) { if (!root._warnedParse) console.warn("[MangoService]", msg); root._warnedParse = true; }
 
     function _handleLine(line) {
         const s = String(line ?? "").trim();
@@ -112,16 +104,20 @@ Singleton {
         for (const m of list) {
             if (typeof m?.name !== "string" || m.name === "")
                 continue;
-            const tags = (Array.isArray(m.tags) ? m.tags : []).map(t => ({
-                index: Number(t?.index ?? 0), active: !!t?.is_active, urgent: !!t?.is_urgent,
-                clients: Math.max(0, Number(t?.client_count ?? 0) || 0), layout: String(t?.layout ?? "")
-            }));
+            const rawTags = Array.isArray(m.tags) ? m.tags : [];
+            const tagsByIndex = {};
+            for (const t of rawTags) {
+                const idx = Number(t?.index ?? 0);
+                if (idx > 0)
+                    tagsByIndex[idx] = { index: idx, active: !!t?.is_active, urgent: !!t?.is_urgent,
+                                         clients: Math.max(0, Number(t?.client_count ?? 0) || 0) };
+            }
             const client = m.active_client ?? {};     // its fields are null when nothing is focused
             map[m.name] = {
                 name: m.name, active: !!m.active,
-                tagNum: Number(m.tag_num ?? tags.length) || tags.length,
+                tagNum: Number(m.tag_num ?? rawTags.length) || rawTags.length,
                 activeTags: Array.isArray(m.active_tags) ? m.active_tags.map(Number) : [],
-                tags: tags, title: String(client.title ?? ""), appId: String(client.appid ?? ""),
+                tagsByIndex: tagsByIndex, title: String(client.title ?? ""), appId: String(client.appid ?? ""),
                 keyboardLayout: String(m.keyboardlayout ?? "")
             };
             if (m.active && focused === "")

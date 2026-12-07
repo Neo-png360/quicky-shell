@@ -244,20 +244,36 @@ else
     mkdir -p "$INSTALL_DIR"
   fi
 
-  # Carry over config.json if migrating from an older install directly in ~/.config/quickshell.
+  # Migrate from an older install placed directly in ~/.config/quickshell:
+  # Quickshell ignores named configs (`qs -c quicky`) while ~/.config/quickshell/shell.qml exists.
   old_root="$HOME/.config/quickshell"
-  if [[ ! -e "$INSTALL_DIR/config.json" && -e "$old_root/$MARKER" && -f "$old_root/config.json" ]]; then
-    echo "Migrating config.json from $old_root"
-    cp "$old_root/config.json" "$INSTALL_DIR/config.json"
+  real_old="$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")"
+  real_dst="$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")"
+  real_src="$(readlink -f "$SRC" 2>/dev/null || echo "$SRC")"
+  migrating_root=0
+  if [[ "$real_dst" != "$real_old" && -e "$old_root/$MARKER" ]]; then
+    migrating_root=1
+    if [[ ! -e "$INSTALL_DIR/config.json" && -f "$old_root/config.json" ]]; then
+      echo "Migrating config.json from $old_root"
+      cp "$old_root/config.json" "$INSTALL_DIR/config.json"
+    fi
   fi
 
   tar -C "$SRC" --exclude=./.git --exclude=./.claude --exclude=./config.json -cf - . \
     | tar -C "$INSTALL_DIR" -xf -
   touch "$INSTALL_DIR/$MARKER"
 
+  if (( migrating_root )); then
+    echo "Cleaning up old install in $old_root (keeping named configs)"
+    while IFS= read -r -d '' entry; do
+      real_entry="$(readlink -f "$entry" 2>/dev/null || echo "$entry")"
+      [[ "$real_entry" == "$real_dst" || "$real_entry" == "$real_src" ]] && continue
+      [[ -d "$entry" && -e "$entry/shell.qml" ]] && continue
+      rm -rf "$entry"
+    done < <(find "$old_root" -mindepth 1 -maxdepth 1 -print0)
+  fi
+
   if (( ! KEEP_SRC )); then
-    real_src="$(readlink -f "$SRC")"
-    real_dst="$(readlink -f "$INSTALL_DIR")"
     real_home="$(readlink -f "$HOME")"
     if [[ -n "$real_src" && "$real_src" != "/" && "$real_src" != "$real_home" \
           && "$real_src" != "$real_dst" && "$real_dst" != "$real_src"/* ]]; then
@@ -267,6 +283,14 @@ else
       removed_src=1
     fi
   fi
+fi
+
+old_root="$HOME/.config/quickshell"
+if [[ "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" != "$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")" \
+      && -e "$old_root/shell.qml" ]]; then
+  echo
+  echo "Warning: $old_root/shell.qml exists; Quickshell ignores 'qs -c quicky' while a root shell.qml is present."
+  echo "Move or remove $old_root/shell.qml, or run with: qs -p \"$INSTALL_DIR\""
 fi
 
 cat <<EOF

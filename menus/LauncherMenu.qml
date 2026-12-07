@@ -10,7 +10,7 @@ DropdownPopup {
 
     property string query: ""
     property int selected: 0
-    readonly property var results: AppService.search(root.query, 60)
+    readonly property var results: (root.isOpen || root.visible) ? AppService.search(root.query, 60) : []
     readonly property int visibleRows: 8
     readonly property real rowHeight: Math.round(Theme.menuRowHeight * 1.15)
 

@@ -2,8 +2,9 @@ import QtQuick
 import "../../services"
 
 // One MangoWM tag drawn as a dot, no number (delegate of modules/TagBar.qml).
-// The focused tag is a larger dot in the theme's "Active highlight" color; occupied tags use the
-// badge fill, empty tags a faint dot. `tag` is one entry of MangoService.tagsForMonitor():
+// The focused tag is a larger dot in the theme's badge fill (dark green on Mockup Green);
+// background tags use the lighter accent color (occupied slightly larger & fuller than empty).
+// `tag` is one entry of MangoService.tagsForMonitor():
 //   { index, label, state: "empty"|"occupied"|"active"|"urgent", active, urgent, occupied, clients, exists }
 Item {
     id: tile
@@ -18,12 +19,13 @@ Item {
     readonly property bool isEmpty: tile.tagState === "empty" && !tile.isActive
 
     readonly property real dotSize: Math.max(6, Math.round(Theme.badgeHeight * 0.32))
+    readonly property real occupiedDotSize: Math.round(dotSize * 1.2)
     readonly property real activeDotSize: Math.max(10, Math.round(Theme.badgeHeight * 0.62))
 
     readonly property color baseFill: tile.isUrgent ? Theme.urgent
-                                    : tile.isActive ? Theme.accent
-                                    : tile.isEmpty ? Theme.textFaint
-                                    : Theme.badgeFill
+                                    : tile.isActive ? Theme.badgeFill
+                                    : tile.isEmpty ? Qt.alpha(Theme.accent, 0.55)
+                                    : Theme.accent
 
     // Independent scale/opacity factors so press, pulse and fades never fight over one property.
     property real pressScale: area.pressed ? 0.85 : 1.0
@@ -40,7 +42,8 @@ Item {
         id: dot
 
         property real size: tile.isActive ? tile.activeDotSize
-                          : area.containsMouse ? Math.round(tile.dotSize * 1.3)
+                          : area.containsMouse ? Math.round(tile.dotSize * 1.35)
+                          : !tile.isEmpty ? tile.occupiedDotSize
                           : tile.dotSize
 
         anchors.centerIn: parent
@@ -49,7 +52,7 @@ Item {
         // 100% roundness = circle, 0% = square dot.
         radius: dot.size / 2 * Theme.tagRoundness
         color: area.pressed ? Qt.darker(tile.baseFill, 1.15)
-             : area.containsMouse && !tile.isActive ? Qt.lighter(tile.baseFill, 1.2)
+             : area.containsMouse && !tile.isActive ? Qt.lighter(tile.baseFill, 1.15)
              : tile.baseFill
         scale: tile.pressScale * tile.pulse
 

@@ -17,10 +17,12 @@ Singleton {
     readonly property int barOuterHeight: barHeight + edgeMargin * 2
     readonly property int islandSpacing: Math.max(0, o.islandSpacing)
     readonly property int islandPadding: Math.max(3, Math.round(barHeight * 0.11))
-    readonly property int islandRadius: Math.min(o.islandRadius, Math.floor(barHeight / 2))
     readonly property int badgeHeight: barHeight - 2 * islandPadding
     readonly property int badgeRadiusMax: 15
     readonly property int badgeRadius: Math.min(o.badgeRadius, badgeRadiusMax, Math.floor(badgeHeight / 2))
+    readonly property int islandRadius: Math.min(
+        Math.max(o.islandRadius, badgeRadius > 0 ? badgeRadius + islandPadding : 0),
+        Math.floor(barHeight / 2))
     readonly property real tagRoundness: Math.max(0, Math.min(100, o.tagRoundness)) / 100   // 0..1
     readonly property int badgeSpacing: Math.max(3, Math.round(barHeight * 0.08))
     readonly property int badgePadding: Math.max(4, Math.round(badgeHeight * 0.28))

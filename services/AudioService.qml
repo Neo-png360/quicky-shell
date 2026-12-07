@@ -37,6 +37,17 @@ Singleton {
     readonly property string inputName: inCh.deviceName
 
     property var _detected: []
+    property int _menuOpenCount: 0
+    readonly property bool _detailActive: _menuOpenCount > 0
+
+    function setMenuOpen(open) {
+        const prev = root._menuOpenCount;
+        root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
+        if (prev === 0 && root._menuOpenCount > 0) {
+            outCh.refreshName();
+            inCh.refresh();
+        }
+    }
 
     function setVolume(v) { outCh.setVolume(v); }
     function changeVolume(delta) { outCh.setVolume(outCh.volume + (Number(delta) || 0)); }
@@ -66,6 +77,8 @@ Singleton {
         id: outCh
         kind: "sink"
         backend: root.backend
+        pollState: true
+        pollName: root._detailActive
         placeholderName: !root.live ? "Audio control off" : root.backend === "none" ? "No audio tool found" : "No output device"
     }
 
@@ -73,6 +86,8 @@ Singleton {
         id: inCh
         kind: "source"
         backend: root.backend
+        pollState: root._detailActive
+        pollName: root._detailActive
         placeholderName: !root.live ? "Audio control off" : root.backend === "none" ? "No audio tool found" : "No input device"
     }
 

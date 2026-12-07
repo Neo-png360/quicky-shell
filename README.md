@@ -43,35 +43,35 @@ cd quicky-shell
 bash install.sh
 ```
 `install.sh` does three things:
-1. installs every dependency above, required and optional (paru / yay / pacman);
-2. copies the bar to `~/.config/quickshell`, Quickshell's default config folder, so a plain `qs` starts it.
-   An old symlink there is removed, a foreign config is moved to `~/.config/quickshell.bak-<date>`
-   (never deleted), and re-running the installer updates the files but keeps your `config.json`;
+1. installs every dependency above, required and optional (paru / yay / pacman), auto-detecting laptop vs desktop;
+2. installs the bar to `~/.config/quickshell/quicky` (start with `qs -c quicky`) and removes the downloaded source folder.
+   An old symlink there is removed, a foreign config is moved to `~/.config/quickshell/quicky.bak-<date>`
+   (never deleted), an older root install in `~/.config/quickshell` is migrated automatically, and re-running keeps your `config.json`;
 3. tells you how to start it.
 
-Options: `--required` (skip optional packages), `--deps-only`, `--check` (report only, change nothing),
-`--rebuild` (rebuild quickshell after a Qt update). `INSTALL_DIR=/other/path bash install.sh` installs elsewhere.
+Options: `--keep-source` (keep downloaded folder), `--required` (skip optional packages), `--deps-only`, `--check` (report only, change nothing),
+`--rebuild` (rebuild quickshell after a Qt update), `--laptop` / `--desktop`. `INSTALL_DIR=/other/path bash install.sh` installs elsewhere.
 
 ## Start / stop
 Foreground (errors print in the terminal, **Ctrl+C** closes it):
 ```bash
-qs
+qs -c quicky
 ```
 Background, logs, stop:
 ```bash
-qs -d
-qs log -f
-qs kill
+qs -c quicky -d
+qs -c quicky log -f
+qs -c quicky kill
 ```
 Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop
 Noctalia first with `pkill noctalia`, and bring it back later with `noctalia &`.
 To start it with MangoWM, in `~/.config/mango/cfg/autostart.conf` replace `exec_once = noctalia &` with
-`exec_once = qs` (running both gives you two bars).
+`exec_once = qs -c quicky` (running both gives you two bars).
 
 To run straight from a git checkout while developing: `qs -p /path/to/quicky-shell`.
 
 ## MangoWM notes
-- **Tags:** at most 9 tiles (mango's default `tag_num=9`). Fewer tiles: Settings → System.
+- **Tags:** at most 9 dots (mango's default `tag_num=9`). Fewer tags: Settings → System.
 - **Keyboard layouts:** switching only works for layouts mango knows about. Set
   `xkb_rules_layout = us,ro,ru` in `~/.config/mango/cfg/input.conf` (then reload mango), and keep
   the order of `keyboardLayouts` in `config.json` the same (label ↔ XKB name such as `"English (US)"`).
@@ -79,23 +79,23 @@ To run straight from a git checkout while developing: `qs -p /path/to/quicky-she
 - **Blur:** "Compositor blur" adds a frosted tint in QML. "Apply via MangoWM" also runs
   `mmsg dispatch setoption,blur_layer,1` (needs `blur=1`). It affects all layer surfaces,
   is lost on mango reload, and may blur the transparent gaps between islands too.
-- **Keybinds** (via `qs ipc`):
+- **Keybinds** (via `qs -c quicky ipc`):
   ```
-  bind=SUPER,comma,spawn,qs ipc call bar toggleMenu settings
-  bind=SUPER,Escape,spawn,qs ipc call bar closeMenus
-  bind=SUPER,F5,spawn,qs ipc call bar cyclePowerProfile
+  bind=SUPER,comma,spawn,qs -c quicky ipc call bar toggleMenu settings
+  bind=SUPER,Escape,spawn,qs -c quicky ipc call bar closeMenus
+  bind=SUPER,F5,spawn,qs -c quicky ipc call bar cyclePowerProfile
   ```
   Power profiles: `setPowerProfile power-saver|balanced|performance`, `cyclePowerProfile`.
   Menu names: `settings launcher spotify layout volume brightness network bluetooth battery cpu ram gpu calendar power`.
   Bluetooth power: `toggleBluetooth`. Notifications: `clearNotifications`.
   Media keys with the on-screen meter (replace the noctalia lines in keybinds.conf if you like):
   ```
-  bind=NONE,XF86AudioRaiseVolume,spawn,qs ipc call bar volumeUp
-  bind=NONE,XF86AudioLowerVolume,spawn,qs ipc call bar volumeDown
-  bind=NONE,XF86AudioMute,spawn,qs ipc call bar toggleMute
-  bind=NONE,XF86MonBrightnessUp,spawn,qs ipc call bar brightnessUp
-  bind=NONE,XF86MonBrightnessDown,spawn,qs ipc call bar brightnessDown
-  bind=SUPER,space,spawn,qs ipc call bar toggleMenu launcher
+  bind=NONE,XF86AudioRaiseVolume,spawn,qs -c quicky ipc call bar volumeUp
+  bind=NONE,XF86AudioLowerVolume,spawn,qs -c quicky ipc call bar volumeDown
+  bind=NONE,XF86AudioMute,spawn,qs -c quicky ipc call bar toggleMute
+  bind=NONE,XF86MonBrightnessUp,spawn,qs -c quicky ipc call bar brightnessUp
+  bind=NONE,XF86MonBrightnessDown,spawn,qs -c quicky ipc call bar brightnessDown
+  bind=SUPER,space,spawn,qs -c quicky ipc call bar toggleMenu launcher
   ```
   Menus opened from a keybind may close at once, because the compositor can refuse the
   input grab when it doesn't come from a click.

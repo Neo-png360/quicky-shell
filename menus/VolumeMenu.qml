@@ -8,11 +8,21 @@ import "../components"
 DropdownPopup {
     id: root
 
+    property bool _holding: false
     readonly property var backendIds: ["auto", "pipewire", "pulseaudio"]
     readonly property string speakerIcon: AudioService.muted ? "speaker-mute"
         : AudioService.volume < 0.34 ? "speaker-low" : "speaker"
 
+    function _hold(on) {
+        if (on === root._holding)
+            return;
+        root._holding = on;
+        AudioService.setMenuOpen(on);
+    }
+
     panelWidth: Math.round(320 * Theme.fontScale)
+    onIsOpenChanged: root._hold(root.isOpen)
+    Component.onDestruction: root._hold(false)
 
     // Icon + bold title + dim device name on the right.
     component DeviceHeader: RowLayout {

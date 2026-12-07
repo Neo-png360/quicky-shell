@@ -65,6 +65,7 @@ Singleton {
         blockLoading: true          // settings are available before the first frame
         printErrors: false
 
+        onLoaded: root._lastSaved = root.snapshot()
         onFileChanged: reload()
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {

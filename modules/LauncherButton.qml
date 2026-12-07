@@ -4,7 +4,7 @@ import "../components"
 import "../menus"
 
 // Center island: app launcher button. Click → searchable app list (LauncherMenu).
-// Keybind: `qs ipc call bar toggleMenu launcher`.
+// Keybind: `qs -c quicky ipc call bar toggleMenu launcher`.
 IslandContainer {
     id: root
 

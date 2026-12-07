@@ -71,7 +71,7 @@ Rectangle {
             Layout.preferredWidth: Math.round(Theme.menuIconSize * 2)
             Layout.preferredHeight: Layout.preferredWidth
             visible: ConfigService.options.notifShowIcons && card.iconSource !== "" && status !== Image.Error
-            source: card.iconSource
+            source: ConfigService.options.notifShowIcons ? card.iconSource : ""
             sourceSize.width: Layout.preferredWidth * 2
             sourceSize.height: Layout.preferredHeight * 2
             fillMode: Image.PreserveAspectFit

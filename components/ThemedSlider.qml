@@ -98,6 +98,8 @@ Item {
         }
         onReleased: root.released(root.dragValue)
         onWheel: event => {
+            if (event.angleDelta.y === 0)
+                return;
             const step = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20;
             const v = root.snap(root.value + (event.angleDelta.y > 0 ? step : -step));
             root.moved(v);

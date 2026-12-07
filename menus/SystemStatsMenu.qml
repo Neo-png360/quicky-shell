@@ -90,30 +90,32 @@ DropdownPopup {
     StatRow {
         icon: "cpu"
         label: "CPU"
-        value: Math.round(SystemStatsService.cpu) + "%"
-        detail: SystemStatsService.cpuThreads > 0 ? SystemStatsService.cpuThreads + " threads" : ""
-        fraction: SystemStatsService.cpu / 100
+        value: root.visible ? Math.round(SystemStatsService.cpu) + "%" : ""
+        detail: root.visible && SystemStatsService.cpuThreads > 0 ? SystemStatsService.cpuThreads + " threads" : ""
+        fraction: root.visible ? SystemStatsService.cpu / 100 : 0
     }
 
     StatRow {
         icon: "ram"
         label: "Memory"
-        value: Math.round(SystemStatsService.ram) + "%"
-        detail: SystemStatsService.ramUsedGiB.toFixed(1) + " / " + SystemStatsService.ramTotalGiB.toFixed(1) + " GiB"
-        fraction: SystemStatsService.ram / 100
+        value: root.visible ? Math.round(SystemStatsService.ram) + "%" : ""
+        detail: root.visible ? SystemStatsService.ramUsedGiB.toFixed(1) + " / " + SystemStatsService.ramTotalGiB.toFixed(1) + " GiB" : ""
+        fraction: root.visible ? SystemStatsService.ram / 100 : 0
     }
 
     StatRow {
         icon: "gpu"
         label: "GPU"
-        value: !SystemStatsService.gpuAvailable ? "N/A"
+        value: !root.visible ? ""
+             : !SystemStatsService.gpuAvailable ? "N/A"
              : SystemStatsService.gpuSleeping ? "off"
              : Math.round(SystemStatsService.gpu) + "%"
-        detail: !SystemStatsService.gpuAvailable ? "nvidia-smi not found (install nvidia-utils)"
+        detail: !root.visible ? ""
+              : !SystemStatsService.gpuAvailable ? "nvidia-smi not found (install nvidia-utils)"
               : SystemStatsService.gpuSleeping ? "NVIDIA GPU is powered down — not polled, saves battery"
               : [SystemStatsService.gpuName,
                  SystemStatsService.gpuMemUsedMiB + " / " + SystemStatsService.gpuMemTotalMiB + " MiB",
                  SystemStatsService.gpuTemp + " °C"].filter(s => s !== "").join(" · ")
-        fraction: SystemStatsService.gpu / 100
+        fraction: root.visible ? SystemStatsService.gpu / 100 : 0
     }
 }

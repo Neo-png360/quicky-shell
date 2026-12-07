@@ -68,7 +68,11 @@ ColumnLayout {
         stepSize: 1
         suffix: " px"
         value: tab.o.badgeRadius
-        onMoved: v => ConfigService.set("badgeRadius", Math.round(v))
+        onMoved: v => {
+            const r = Math.round(v);
+            ConfigService.set("badgeRadius", r);
+            ConfigService.set("islandRadius", r > 0 ? r + Theme.islandPadding : 0);
+        }
     }
 
     SliderRow {
