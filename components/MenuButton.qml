@@ -27,7 +27,7 @@ Rectangle {
     opacity: enabled ? 1.0 : 0.4
     color: highlighted ? (mouse.containsMouse ? Qt.lighter(fillColor, 1.1) : fillColor)
          : mouse.containsMouse ? Theme.surfaceHover : Theme.surface
-    scale: mouse.pressed ? 0.97 : 1.0
+    scale: mouse.pressed ? 0.97 : mouse.containsMouse ? 1.01 : 1.0
 
     Behavior on color {
         ColorAnimation { duration: Theme.durFast }

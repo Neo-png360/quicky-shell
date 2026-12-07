@@ -55,6 +55,11 @@ Item {
             height: parent.height
             radius: parent.radius
             color: root.fillColor
+
+            Behavior on width {
+                enabled: !mouse.pressed
+                NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
+            }
         }
     }
 
@@ -70,6 +75,10 @@ Item {
         border.color: root.fillColor
         scale: mouse.pressed ? 1.12 : mouse.containsMouse ? 1.05 : 1.0
 
+        Behavior on x {
+            enabled: !mouse.pressed
+            NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
+        }
         Behavior on scale {
             NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
         }

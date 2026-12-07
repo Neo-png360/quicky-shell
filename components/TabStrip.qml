@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 
-// Segmented tab selector. `model` is a list of labels; `currentIndex` is controlled.
+// Segmented tab selector with a sliding active pill. `model` is a list of labels;
+// `currentIndex` is controlled.
 Rectangle {
     id: root
 
@@ -10,17 +11,43 @@ Rectangle {
     property int currentIndex: 0
     signal selected(int index)
 
+    readonly property Item currentItem: root.currentIndex >= 0 && root.currentIndex < rep.count
+                                        ? rep.itemAt(root.currentIndex) : null
+
     implicitHeight: Math.round(30 * Theme.fontScale)
     Layout.fillWidth: true
     radius: Theme.badgeRadius
     color: Theme.surface
 
+    // Sliding active tab pill behind the tab labels.
+    Rectangle {
+        visible: root.currentItem !== null && root.currentItem.width > 0
+        x: (root.currentItem ? root.currentItem.x : 0) + row.anchors.margins
+        y: row.anchors.margins
+        width: root.currentItem ? root.currentItem.width : 0
+        height: root.height - row.anchors.margins * 2
+        radius: Math.max(2, Theme.badgeRadius - 2)
+        color: Theme.badgeFill
+
+        Behavior on x {
+            NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+        }
+        Behavior on width {
+            NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+        }
+        Behavior on color {
+            ColorAnimation { duration: Theme.durFast }
+        }
+    }
+
     RowLayout {
+        id: row
         anchors.fill: parent
         anchors.margins: 3
         spacing: 3
 
         Repeater {
+            id: rep
             model: root.model
 
             delegate: Rectangle {
@@ -32,7 +59,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Math.max(2, Theme.badgeRadius - 2)
-                color: current ? Theme.badgeFill : tabMouse.containsMouse ? Theme.surfaceHover : "transparent"
+                color: !current && tabMouse.containsMouse ? Theme.surfaceHover : "transparent"
 
                 Behavior on color {
                     ColorAnimation { duration: Theme.durFast }
@@ -46,6 +73,10 @@ Rectangle {
                     color: tab.current ? Theme.badgeFg : Theme.textDim
                     font.pixelSize: Theme.menuFontSizeSmall
                     font.weight: Font.Bold
+
+                    Behavior on color {
+                        ColorAnimation { duration: Theme.durFast }
+                    }
                 }
 
                 MouseArea {

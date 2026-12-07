@@ -107,6 +107,10 @@ Singleton {
 
     // Menus stay readable even when islands are very transparent.
     readonly property color menuBg: Qt.alpha(o.colorIslandBg, Math.max(0.94, islandOpacity))
+    // QML Rectangle borders replace `color` instead of painting over it; compositing the border
+    // over the background prevents a low `borderOpacity` from punching a see-through outline.
+    readonly property color islandBorder: compositeOver(islandBg, border)
+    readonly property color menuBorder: compositeOver(menuBg, border)
     readonly property color surface: Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.07))
     readonly property color surfaceHover: Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.13))
     readonly property color badgeHover: Qt.lighter(o.colorBadgeFill, 1.12)
@@ -123,6 +127,17 @@ Singleton {
     // Scale a base duration (ms) by the animation speed multiplier; 0 when disabled.
     function dur(ms) {
         return animEnabled ? Math.round(ms * o.animationSpeed) : 0;
+    }
+
+    // Porter-Duff source-over composite of `fg` on top of `bg`.
+    function compositeOver(bg, fg) {
+        const a = fg.a + bg.a * (1 - fg.a);
+        if (a <= 0)
+            return "transparent";
+        const k = bg.a * (1 - fg.a);
+        return Qt.rgba((fg.r * fg.a + bg.r * k) / a,
+                       (fg.g * fg.a + bg.g * k) / a,
+                       (fg.b * fg.a + bg.b * k) / a, a);
     }
 
     // Black or white, whichever reads better on `bg`.

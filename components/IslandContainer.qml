@@ -32,7 +32,7 @@ Item {
         radius: Theme.islandRadius
         color: Theme.islandBg
         border.width: Theme.borderWidth
-        border.color: Theme.border
+        border.color: Theme.islandBorder
 
         Behavior on color {
             ColorAnimation { duration: Theme.durNormal }

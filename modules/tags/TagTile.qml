@@ -2,8 +2,8 @@ import QtQuick
 import "../../services"
 
 // One MangoWM tag drawn as a dot, no number (delegate of modules/TagBar.qml).
-// The focused tag is a larger dot in the theme's badge fill (dark green on Mockup Green);
-// background tags use the lighter accent color (occupied slightly larger & fuller than empty).
+// Focused tag = larger dot in badge fill (dark green on Mockup Green); occupied tags (with open
+// windows) = accent (light green); empty tags = menu text (off-white).
 // `tag` is one entry of MangoService.tagsForMonitor():
 //   { index, label, state: "empty"|"occupied"|"active"|"urgent", active, urgent, occupied, clients, exists }
 Item {
@@ -24,7 +24,7 @@ Item {
 
     readonly property color baseFill: tile.isUrgent ? Theme.urgent
                                     : tile.isActive ? Theme.badgeFill
-                                    : tile.isEmpty ? Qt.alpha(Theme.accent, 0.55)
+                                    : tile.isEmpty ? Theme.text
                                     : Theme.accent
 
     // Independent scale/opacity factors so press, pulse and fades never fight over one property.

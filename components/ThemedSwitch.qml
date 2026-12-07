@@ -31,14 +31,22 @@ Item {
             y: inset
             x: root.checked ? parent.width - width - inset : inset
             color: root.checked ? Theme.badgeFg : Theme.text
+            scale: switchMouse.pressed ? 0.88 : 1.0
 
             Behavior on x {
                 NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+            }
+            Behavior on color {
+                ColorAnimation { duration: Theme.durFast }
+            }
+            Behavior on scale {
+                NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
             }
         }
     }
 
     MouseArea {
+        id: switchMouse
         anchors.fill: parent
         enabled: root.enabled
         cursorShape: Qt.PointingHandCursor

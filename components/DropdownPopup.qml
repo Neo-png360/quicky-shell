@@ -25,22 +25,16 @@ PanelWindow {
     property int align: Qt.AlignHCenter
     property bool centered: false                         // middle of the screen (launcher)
     property bool dim: false                              // darken everything behind the panel
-    property int panelBorderWidth: Theme.borderWidth      // per-menu override of the panel border
+    property int panelBorderWidth: Theme.thinBorderWidth  // 1 px max (0 when borders are off)
     default property alias content: column.data
 
     readonly property string menuId: PopupService.makeId(menuName, screenName)
     readonly property bool isOpen: PopupService.isOpen(menuId)
     readonly property real barBottom: Theme.barOuterHeight
 
-    function toggle() {
-        PopupService.toggle(menuId);
-    }
-    function open() {
-        PopupService.open(menuId);
-    }
-    function close() {
-        PopupService.closeIf(menuId);
-    }
+    function toggle() { PopupService.toggle(menuId); }
+    function open() { PopupService.open(menuId); }
+    function close() { PopupService.closeIf(menuId); }
 
     // Anchor position in screen coordinates (the bar spans the full screen width).
     property real _anchorLeft: 0
@@ -83,26 +77,40 @@ PanelWindow {
     onIsOpenChanged: {
         if (popup.isOpen) {
             popup._place();
-            closeTimer.stop();
+            closeAnim.stop();
             popup.visible = true;
-            panel.shown = true;
+            if (Theme.animEnabled) {
+                openAnim.restart();
+            } else {
+                openAnim.stop();
+                panel.openProgress = 1;
+            }
             panel.forceActiveFocus();
         } else {
-            panel.shown = false;
-            if (Theme.animEnabled)
-                closeTimer.restart();
-            else
+            openAnim.stop();
+            if (Theme.animEnabled && popup.visible) {
+                closeAnim.restart();
+            } else {
+                closeAnim.stop();
+                panel.openProgress = 0;
                 popup.visible = false;
+            }
         }
     }
 
-    Timer {
-        id: closeTimer
-        interval: Theme.durNormal + 20
-        onTriggered: {
-            if (!popup.isOpen)
-                popup.visible = false;
-        }
+    // Open with OutCubic, close with faster InCubic so content & background stay crisp together
+    // and vanish on the exact final frame without leaving an empty blurred ghost box behind.
+    NumberAnimation {
+        id: openAnim
+        target: panel; property: "openProgress"; to: 1
+        duration: Theme.durNormal; easing.type: Theme.easing
+    }
+
+    NumberAnimation {
+        id: closeAnim
+        target: panel; property: "openProgress"; to: 0
+        duration: Theme.durFast; easing.type: Easing.InCubic
+        onFinished: if (!popup.isOpen) popup.visible = false
     }
 
     // Everything below the bar: click outside the panel = close.
@@ -111,11 +119,7 @@ PanelWindow {
         anchors.fill: parent
         anchors.topMargin: popup.barBottom
         color: popup.dim ? Qt.alpha("#000000", 0.35) : "transparent"
-        opacity: panel.shown ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
-        }
+        opacity: panel.openProgress
 
         MouseArea {
             anchors.fill: parent
@@ -127,7 +131,7 @@ PanelWindow {
     Item {
         id: panel
 
-        property bool shown: false
+        property real openProgress: 0
 
         readonly property real naturalHeight: column.implicitHeight + Theme.menuPadding * 2
         x: popup._panelX
@@ -136,19 +140,17 @@ PanelWindow {
         width: popup.panelWidth
         height: popup.height > 0 ? Math.max(0, Math.min(naturalHeight, popup.height - y - Theme.menuGap * 2))
                                  : naturalHeight
-        opacity: shown ? 1 : 0
+        opacity: openProgress
+        scale: 0.96 + 0.04 * openProgress
+        transformOrigin: popup.centered ? Item.Center : Item.Top
+        // Flatten panel + contents into one temporary layer ONLY while animating so background
+        // and inner widgets fade at the exact same rate, using zero extra VRAM at rest.
+        layer.enabled: Theme.menuShadow === 0 && openProgress > 0 && openProgress < 1
         focus: true
         Keys.onEscapePressed: popup.close()
 
         transform: Translate {
-            y: panel.shown ? 0 : -10
-            Behavior on y {
-                NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
-            }
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+            y: (1 - panel.openProgress) * -10
         }
 
         // Swallow clicks on the panel background so they don't reach the catcher.
@@ -163,17 +165,16 @@ PanelWindow {
             radius: Theme.menuRadius
             color: Theme.menuBg
             border.width: popup.panelBorderWidth
-            border.color: Theme.border
+            border.color: Theme.menuBorder
 
-            // Soft drop shadow (Settings → Effects → Menu shadow; 0 = none). Disabled while
-            // hidden so closed menus don't keep offscreen FBO textures allocated.
+            // Soft drop shadow (disabled when Mango blur_layer is on or popup is hidden).
             layer.enabled: popup.visible && Theme.menuShadow > 0
             layer.effect: MultiEffect {
                 shadowEnabled: true
                 shadowColor: "#000000"
                 shadowOpacity: Theme.menuShadow
-                blurMax: 16
-                shadowBlur: 1.0
+                blurMax: 12
+                shadowBlur: 0.75
                 shadowVerticalOffset: 2
             }
         }

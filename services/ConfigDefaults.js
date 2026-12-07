@@ -37,7 +37,7 @@ var values = {
     blurViaMango: true,           // also run `mmsg dispatch setoption,blur_layer,1`
 
     // ── Animations ─────────────────────────────────────────────
-    animationsEnabled: false,
+    animationsEnabled: true,
     animationSpeed: 1.0,          // duration multiplier: 0 = instant, 2 = slow/smooth
 
     // ── Icons ──────────────────────────────────────────────────

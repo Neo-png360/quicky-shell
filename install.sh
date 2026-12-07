@@ -93,15 +93,32 @@ else
   PM=(sudo pacman -S --needed)
 fi
 
-if [[ "$MODE" == "rebuild" ]]; then
-  if command -v paru >/dev/null 2>&1; then
-    paru -S --rebuild quickshell
-  elif command -v yay >/dev/null 2>&1; then
-    yay -S --rebuild quickshell
+rebuild_quickshell() {
+  local pkg tmp
+  pkg="$(pacman -Qqo "$(command -v qs 2>/dev/null || true)" 2>/dev/null || echo quickshell)"
+  if pacman -Qm "$pkg" >/dev/null 2>&1; then
+    # AUR / foreign package (e.g. quickshell-git): rebuild via AUR helper.
+    if command -v paru >/dev/null 2>&1; then
+      paru -S --rebuild "$pkg"
+    elif command -v yay >/dev/null 2>&1; then
+      yay -S --rebuild --answerclean All "$pkg"
+    else
+      echo "Need paru or yay to rebuild AUR package $pkg." >&2
+      return 1
+    fi
   else
-    echo "Need paru or yay to rebuild quickshell." >&2
-    exit 1
+    # Official repo binary package (e.g. Arch extra/quickshell): paru --rebuild only
+    # re-downloads the same binary, so build Arch's official PKGBUILD from source.
+    echo "Building $pkg from Arch PKGBUILD against your current Qt..."
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' RETURN
+    git clone --depth 1 https://gitlab.archlinux.org/archlinux/packaging/packages/quickshell.git "$tmp/quickshell"
+    (cd "$tmp/quickshell" && makepkg -si --needed)
   fi
+}
+
+if [[ "$MODE" == "rebuild" ]]; then
+  rebuild_quickshell
   exit 0
 fi
 
@@ -203,6 +220,22 @@ fi
 if [[ "$MODE" == "install" ]] && command -v nmcli >/dev/null 2>&1 \
    && ! systemctl is-active --quiet NetworkManager 2>/dev/null; then
   echo "Note: NetworkManager is installed but not running (sudo systemctl enable --now NetworkManager)."
+fi
+
+# Detect Qt build/runtime mismatch ("Quickshell was built against Qt X ... updated to Qt Y").
+if command -v qs >/dev/null 2>&1; then
+  qs_ver_out="$(timeout 3 qs -V 2>&1 || true)"
+  if grep -qi "built against Qt" <<<"$qs_ver_out"; then
+    echo
+    echo "Warning: Quickshell was built against an older Qt version:"
+    grep -i "built against Qt" <<<"$qs_ver_out"
+    if [[ "$MODE" == "check" ]]; then
+      echo "Run 'bash install.sh --rebuild' to rebuild quickshell against your current Qt."
+    else
+      read -r -p "Rebuild quickshell against your current Qt now? [y/N] " ans
+      if [[ "$ans" =~ ^[Yy]$ ]]; then rebuild_quickshell; fi
+    fi
+  fi
 fi
 
 # ── 2. Files ────────────────────────────────────────────────────

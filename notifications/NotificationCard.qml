@@ -26,15 +26,19 @@ Rectangle {
     }
 
     // Own radius + minimum height: a rounded rectangle, never a pill (even for one-liners).
+    property real enterProgress: 0
     implicitHeight: Math.max(Theme.notifMinHeight, content.implicitHeight + Theme.menuPadding * 2)
     radius: Theme.notifRadius
     color: Theme.menuBg
-    border.width: Math.max(1, Theme.borderWidth)
-    border.color: card.critical ? Theme.urgent : Theme.border
-    opacity: 0
-    Component.onCompleted: card.opacity = 1
+    border.width: Math.max(1, Theme.thinBorderWidth)
+    border.color: card.critical ? Theme.urgent : Theme.menuBorder
+    opacity: enterProgress
+    scale: 0.96 + 0.04 * enterProgress
+    layer.enabled: enterProgress > 0 && enterProgress < 1
+    transform: Translate { y: (1 - card.enterProgress) * -8 }
+    Component.onCompleted: card.enterProgress = 1
 
-    Behavior on opacity {
+    Behavior on enterProgress {
         NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
     }
 

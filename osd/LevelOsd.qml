@@ -50,19 +50,43 @@ PanelWindow {
         if (osd.wanted) {
             osd._lastKind = OsdService.kind;
             osd._place();
-            fadeOut.stop();
+            closeAnim.stop();
             osd.visible = true;
-            card.shown = true;
+            if (Theme.animEnabled) {
+                openAnim.restart();
+            } else {
+                openAnim.stop();
+                card.openProgress = 1;
+            }
         } else {
-            card.shown = false;
-            fadeOut.restart();
+            openAnim.stop();
+            if (Theme.animEnabled && osd.visible) {
+                closeAnim.restart();
+            } else {
+                closeAnim.stop();
+                card.openProgress = 0;
+                osd.visible = false;
+            }
         }
     }
 
-    Timer {
-        id: fadeOut
-        interval: Theme.durNormal + 20
-        onTriggered: {
+    NumberAnimation {
+        id: openAnim
+        target: card
+        property: "openProgress"
+        to: 1
+        duration: Theme.durNormal
+        easing.type: Theme.easing
+    }
+
+    NumberAnimation {
+        id: closeAnim
+        target: card
+        property: "openProgress"
+        to: 0
+        duration: Theme.durFast
+        easing.type: Easing.InCubic
+        onFinished: {
             if (!osd.wanted)
                 osd.visible = false;
         }
@@ -71,24 +95,20 @@ PanelWindow {
     Rectangle {
         id: card
 
-        property bool shown: false
+        property real openProgress: 0
 
         anchors.fill: parent
         radius: Theme.menuRadius
         color: Theme.menuBg
-        border.width: Theme.borderWidth
-        border.color: Theme.border
-        opacity: shown ? 1 : 0
+        border.width: Theme.thinBorderWidth
+        border.color: Theme.menuBorder
+        opacity: openProgress
+        scale: 0.96 + 0.04 * openProgress
+        transformOrigin: Item.Top
+        layer.enabled: openProgress > 0 && openProgress < 1
 
         transform: Translate {
-            y: card.shown ? 0 : -8
-            Behavior on y {
-                NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
-            }
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+            y: (1 - card.openProgress) * -8
         }
 
         RowLayout {

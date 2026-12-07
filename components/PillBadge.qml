@@ -32,7 +32,7 @@ Rectangle {
          : pressed ? Qt.darker(fill, 1.15)
          : hovered ? Qt.lighter(fill, 1.12)
          : fill
-    scale: pressed ? 0.94 : 1.0
+    scale: !interactive ? 1.0 : pressed ? 0.93 : hovered ? 1.04 : 1.0
 
     Behavior on color {
         ColorAnimation { duration: Theme.durFast }
