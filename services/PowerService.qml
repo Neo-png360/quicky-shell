@@ -40,7 +40,7 @@ Singleton {
         }
         root._lastAction = id;
         if (root.live)
-            Quickshell.execDetached(["sh", "-c", cmd]);     // TODO: Replace command
+            Quickshell.execDetached(["sh", "-c", cmd]);
         else
             console.info("[PowerService] dry-run:", cmd);
     }

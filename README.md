@@ -13,7 +13,7 @@ pull-down menu.
 > without running Quickshell here; check `qs log -f` after updating.
 
 ## Requirements
-- `quickshell` ≥ 0.3.0 (needed for `PopupWindow.grabFocus`, which closes menus on outside clicks)
+- `quickshell` ≥ 0.3.0
 - `qt6-svg` (installed), `qt6-declarative` (installed)
 - `mangowm` with `mmsg` (installed, 0.19.9)
 - Audio: `wireplumber` (`wpctl`, PipeWire) **or** `libpulse` (`pactl`, PulseAudio / pipewire-pulse) — auto-detected
@@ -22,7 +22,7 @@ pull-down menu.
 - Notifications: built in (DBus). Only one notification daemon can run at a time, so either stop
   noctalia / mako / dunst, or turn "Show notifications" off in Settings → Features.
 - App launcher: built in (reads your installed `.desktop` apps). Terminal apps open in the `terminal`
-  setting (`alacritty` by default; change it in `config.json`).
+  setting (`alacritty` by default, optional package; change the setting in `config.json` to use another terminal).
 - GPU usage (optional): `nvidia-utils` (`nvidia-smi`). CPU and RAM come from `/proc`, so they need nothing.
   The GPU isn't queried while the driver has it powered down (it shows "off"), so the badge doesn't wake
   the dGPU. Once something else wakes it, polling every few seconds can keep it awake; raise the refresh

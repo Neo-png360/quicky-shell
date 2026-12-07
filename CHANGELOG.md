@@ -14,6 +14,17 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-07 — Antigravity: code audit, cleanup and small fixes
+- **Summary:** Static audit of the whole project against the rules in `CLAUDE.md` (no `root:/` imports, no `Process` in `modules/`/`menus/`/`components/`, `services/qmldir` lists every singleton, `ConfigDefaults.js` ↔ `ConfigService` properties match 1:1, both icon packs have identical files, every `.qml` < 200 lines, no tabs/trailing whitespace). No violations found. Changes made:
+  - **Fix:** `NetworkService.setWifiEnabled()` now only flips `wifiEnabled` if the `nmcli radio wifi` command was actually started. Before, toggling Wi-Fi while another nmcli action was running showed a state that was never applied (it self-corrected only at the next 10 s poll).
+  - **Cleanup:** removed leftover `// TODO: Replace command` comments in `services/NetworkService.qml` and `services/PowerService.qml` (the commands are real, not placeholders).
+  - **Docs:** `ARCHITECTURE.md` — the Theme token lines (menus/colors/motion/icons) were sitting under the `FontService` heading; moved back under `Theme`.
+  - **Docs:** removed stale `PopupWindow.grabFocus` references from `README.md` and `CLAUDE.md`, and the outdated "popups grab input" note in `bar/BarIpc.qml` (menus are overlay layer surfaces since the DropdownPopup rewrite).
+  - **Deps:** `alacritty` (default `terminal` setting, used by the launcher for `Terminal=true` apps) was used but not listed; added it as optional in `install-deps.sh` and README Requirements, as `CLAUDE.md` requires.
+- **Files:** `services/NetworkService.qml`, `services/PowerService.qml`, `bar/BarIpc.qml`, `install-deps.sh`, `README.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `CHANGELOG.md`
+- **Status:** UNVERIFIED (not run; reviewed statically on Windows without Quickshell). The only behavioural change is the Wi-Fi toggle ordering above.
+- **Known, left unchanged:** `ConfigDefaults.js` `maxTags` is unused (the cap of 9 is hard-coded in `MangoService`/settings slider); `DropdownPopup.qml` uses literal `#000000` for the scrim/shadow; `nmcli device wifi connect <ssid>` can't prompt for a password, so new secured networks without a saved profile fail.
+
 ### 2026-12-07 — Initial Changelog Setup
 - **Summary:** Added `CHANGELOG.md` to track all project changes for collaborators and AI assistants, and linked it from `CLAUDE.md`.
 - **Files:**

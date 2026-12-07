@@ -8,8 +8,9 @@ import "../services"
 //   bind=SUPER,comma,spawn,qs ipc call bar toggleMenu settings
 // Menu names: settings launcher spotify layout volume brightness network bluetooth battery
 // cpu ram gpu calendar power.
-// NOTE: popups grab input; a compositor may refuse a grab not triggered by a click,
-// so menus opened from a keybind might close immediately on some setups.
+// NOTE: menus are overlay layer surfaces that request exclusive keyboard focus; a compositor
+// may refuse focus that wasn't triggered by a click, so a menu opened from a keybind could
+// close immediately on some setups.
 IpcHandler {
     target: "bar"
 

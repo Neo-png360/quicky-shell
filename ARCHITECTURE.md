@@ -43,14 +43,14 @@ Geometry: `barHeight edgeMargin islandSpacing islandPadding islandRadius badgeHe
 Type: `fontFamily fontScale fontWeight fontSize menuFontSize menuFontSizeSmall menuFontSizeLarge menuFontSizeHuge`,
 `requestedFont` (= `fontFamily` setting) and `fontUsable`. A font is used only if `FontService.usable()` lists it and a
 `FontMetrics` probe finds sane sizes (line height, cap height, letter width at 100 px); otherwise `fontFamily` is the default font.
-
-### FontService
-`families` (sorted; from `fc-list :scalable=true:lang=en`, else `Qt.fontFamilies()` minus bitmap names), `verified`
-(list came from fontconfig), `loading`, `usable(family)`, `refresh()`.
 Menus: `menuPadding menuSpacing menuRadius menuRowHeight menuIconSize menuWidth menuGap`.
 Colors: `islandBg badgeFill badgeFg accent urgent capsule capsuleFg text textDim textFaint border frostTint menuBg surface surfaceHover badgeHover badgePressed badgeDisabled frosted`.
 Motion: `animEnabled durFast durNormal durSlow easing dur(ms)`.
 Icons: `iconPacks iconPack iconUrl(name) iconUrlFor(pack, name)`. Helper: `contrastOn(color)` → black/white.
+
+### FontService
+`families` (sorted; from `fc-list :scalable=true:lang=en`, else `Qt.fontFamilies()` minus bitmap names), `verified`
+(list came from fontconfig), `loading`, `usable(family)`, `refresh()`.
 
 ### ThemePresets
 `names` (ordered list), `presets` (name → color map), `get(name)`.

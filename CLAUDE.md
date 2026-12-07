@@ -37,7 +37,7 @@ Also read and update `CHANGELOG.md` on every change so other contributors and AI
 
 ## Quickshell facts (v0.3.x)
 - No `--check` flag exists. Run with `qs -p <dir>`; errors appear in `qs log -f` (hot reload on save).
-- `PopupWindow.grabFocus` needs Quickshell >= 0.3.0. `Quickshell.shellPath()` returns a plain path (use `Qt.resolvedUrl` for image sources).
+- Quickshell >= 0.3.0 is required. `Quickshell.shellPath()` returns a plain path (use `Qt.resolvedUrl` for image sources).
 - MPRIS `position`/`length` are seconds; `position` needs a periodic `positionChanged()` while playing.
 - MangoWM IPC: `mmsg watch all-monitors` = one compact JSON line per update (full snapshot, often repeated).
 

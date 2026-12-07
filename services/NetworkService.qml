@@ -39,15 +39,17 @@ Singleton {
     }
 
     function setWifiEnabled(b) {
+        // If another nmcli action is still running the command is refused: keep the old state
+        // instead of showing a radio state that was never applied.
+        if (root._polling && !root._run(["nmcli", "radio", "wifi", b ? "on" : "off"]))
+            return;
         root._wifiEnabled = !!b;
-        if (root._polling)
-            root._run(["nmcli", "radio", "wifi", b ? "on" : "off"]);        // TODO: Replace command
     }
     function toggleWifi() { root.setWifiEnabled(!root._wifiEnabled); }
 
     function scan() {
         if (root._scanning || !root._wifiEnabled) return;
-        if (root._polling && !root._run(["nmcli", "device", "wifi", "rescan"])) return;   // TODO: Replace command
+        if (root._polling && !root._run(["nmcli", "device", "wifi", "rescan"])) return;
         root._scanning = true;
         scanTimer.restart();
     }
@@ -56,7 +58,7 @@ Singleton {
         const name = String(ssid ?? "");
         if (name === "" || !root._wifiEnabled) return;
         if (root._polling)
-            root._run(["nmcli", "device", "wifi", "connect", name]);        // TODO: Replace command
+            root._run(["nmcli", "device", "wifi", "connect", name]);
         else
             root._networks = root._sorted(root._networks.map(n => Object.assign({}, n, { active: n.ssid === name })));
     }
@@ -65,7 +67,7 @@ Singleton {
         const name = root.ssid;
         if (name === "") return;
         if (root._polling)
-            root._run(["nmcli", "connection", "down", "id", name]);         // TODO: Replace command
+            root._run(["nmcli", "connection", "down", "id", name]);
         else
             root._networks = root._networks.map(n => Object.assign({}, n, { active: false }));
     }
@@ -145,7 +147,7 @@ Singleton {
         return list.slice().sort((a, b) => (b.active - a.active) || (b.strength - a.strength));
     }
 
-    // TODO: Replace command — Wi-Fi radio state ("enabled" / "disabled").
+    // Wi-Fi radio state ("enabled" / "disabled").
     Process {
         id: radioProc
         property bool began: false
@@ -156,7 +158,7 @@ Singleton {
         onRunningChanged: root._checkStart(radioProc)
     }
 
-    // TODO: Replace command — cached scan results (scan() triggers a real rescan first).
+    // Cached scan results (scan() triggers a real rescan first).
     Process {
         id: listProc
         property bool began: false
@@ -170,7 +172,7 @@ Singleton {
         onRunningChanged: root._checkStart(listProc)
     }
 
-    // TODO: Replace command — one-shot actions started by _run() (radio, rescan, connect, down).
+    // One-shot actions started by _run() (radio, rescan, connect, down).
     Process {
         id: actionProc
         property bool began: false
