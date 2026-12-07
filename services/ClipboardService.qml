@@ -18,6 +18,12 @@ Singleton {
 
     readonly property var entries: _entries
     readonly property int count: _entries.length
+    readonly property int totalBytes: {
+        let sum = 0;
+        for (const e of _entries)
+            sum += e.bytes;
+        return sum;
+    }
     readonly property bool available: !_missing
 
     property var _entries: []               // newest first; replaced, never mutated in place

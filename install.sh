@@ -28,7 +28,8 @@ INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell/quicky}"
 BIN_DIR="${BIN_DIR:-/usr/local/bin}"
 MARKER=".floating-islands"      # marks a folder created by this installer
 tmp_bin=""
-trap '[[ -n "$tmp_bin" ]] && rm -f "$tmp_bin"' EXIT
+stage_dir=""
+trap '[[ -n "$tmp_bin" ]] && rm -f "$tmp_bin"; [[ -n "$stage_dir" ]] && rm -rf "$stage_dir"' EXIT
 
 # kind | command to look for | package | what it is used for
 # kind: req = required, opt = optional, lap = laptop-only (skipped on desktops),
@@ -340,9 +341,9 @@ else
   fi
 
   if [[ -d "$INSTALL_DIR" ]]; then
-    # Previous install of this bar: refresh the files, keep the user's config.json.
+    # Previous install of this bar: update files atomically in place (never rm -rf before copy,
+    # so a live Quickshell hot-reload never sees missing bar/Bar.qml mid-install).
     echo "Updating $INSTALL_DIR (config.json is kept)"
-    find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 ! -name config.json -exec rm -rf {} +
   else
     echo "Installing to $INSTALL_DIR"
     mkdir -p "$INSTALL_DIR"
@@ -359,9 +360,37 @@ else
     fi
   fi
 
+  stage_dir="$(mktemp -d "$(dirname "$INSTALL_DIR")/.quicky-stage.XXXXXX")"
   tar -C "$SRC" --exclude=./.git --exclude=./.claude --exclude=./config.json -cf - . \
-    | tar -C "$INSTALL_DIR" -xf -
+    | tar -C "$stage_dir" -xf -
+
+  declare -A keep_files=()
+  while IFS= read -r -d '' rel; do
+    rel="${rel#./}"
+    [[ -n "$rel" ]] && mkdir -p "$INSTALL_DIR/$rel"
+  done < <(cd "$stage_dir" && find . -mindepth 1 -type d -print0)
+
+  while IFS= read -r -d '' rel; do
+    rel="${rel#./}"
+    keep_files["$rel"]=1
+    [[ "$rel" == "shell.qml" ]] && continue
+    mv -f "$stage_dir/$rel" "$INSTALL_DIR/$rel"
+  done < <(cd "$stage_dir" && find . -type f -print0)
+
+  # Move shell.qml last so Quickshell's file watcher sees all supporting files already in place.
+  if [[ -f "$stage_dir/shell.qml" ]]; then
+    mv -f "$stage_dir/shell.qml" "$INSTALL_DIR/shell.qml"
+  fi
   touch "$INSTALL_DIR/$MARKER"
+
+  while IFS= read -r -d '' rel; do
+    rel="${rel#./}"
+    [[ "$rel" == "config.json" || "$rel" == "$MARKER" ]] && continue
+    [[ -z "${keep_files[$rel]+x}" ]] && rm -f "$INSTALL_DIR/$rel"
+  done < <(cd "$INSTALL_DIR" && find . -type f -print0)
+  find "$INSTALL_DIR" -mindepth 1 -type d -empty -delete
+  rm -rf "$stage_dir"
+  stage_dir=""
 
   if (( migrating_root )); then
     echo "Cleaning up old install in $old_root (keeping named configs)"

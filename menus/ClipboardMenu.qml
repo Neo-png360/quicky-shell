@@ -82,7 +82,7 @@ DropdownPopup {
         StyledText {
             dim: true
             font.pixelSize: Theme.menuFontSizeSmall
-            text: ClipboardService.count + " in RAM"
+            text: ClipboardService.count + " in RAM · " + ClipboardService.formatBytes(ClipboardService.totalBytes)
         }
     }
 
