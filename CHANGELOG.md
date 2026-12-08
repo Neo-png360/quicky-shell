@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Auto-create MangoWM config in `install.sh`
+- **Summary:** `install.sh` now creates `~/.config/mango/cfg/quicky-quickshell.conf` (autostart + keybinds, preserved if already present) and appends `source = ./cfg/quicky-quickshell.conf` to `~/.config/mango/config.conf` once.
+- **Files:** `install.sh`.
+- **Status:** VERIFIED via sandbox install/re-run tests.
+
 ### 2026-12-08 — Antigravity: Universal login-free `quicky update`
 - **Summary:** Switched `quicky update` to prefer anonymous HTTPS tarball downloads (`curl` / `wget`) with non-interactive `git` fallback (`GIT_TERMINAL_PROMPT=0`), preserving repo/branch without `.git` and never prompting for credentials.
 - **Files:** `install.sh`, `README.md`.

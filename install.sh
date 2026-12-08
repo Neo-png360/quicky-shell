@@ -512,6 +512,38 @@ if [[ "$real_dst" != "$real_old" && -e "$old_root/shell.qml" ]]; then
   echo "Use 'quicky' (or move/remove $old_root/shell.qml)."
 fi
 
+# ── 4. MangoWM config ───────────────────────────────────────────
+mango_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mango"
+mango_cfg_dir="$mango_dir/cfg"
+mango_quicky="$mango_cfg_dir/quicky-quickshell.conf"
+mango_main="$mango_dir/config.conf"
+source_line="source = ./cfg/quicky-quickshell.conf"
+
+mkdir -p "$mango_cfg_dir"
+if [[ ! -f "$mango_quicky" ]]; then
+  cat >"$mango_quicky" <<'MANGO_CONF'
+exec_once = quicky
+bind=SUPER+SHIFT,s,spawn,quicky screenshot
+bind=SUPER,p,spawn,quicky ipc call bar togglePower
+bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
+bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
+bind=SUPER,d,spawn,quicky ipc call bar toggleMenu launcher
+MANGO_CONF
+  echo "Created MangoWM config: $mango_quicky"
+else
+  echo "MangoWM config already exists: $mango_quicky (kept)"
+fi
+
+if [[ -f "$mango_main" ]] && grep -Eq '^[[:space:]]*source[[:space:]]*=[[:space:]]*\./cfg/quicky-quickshell\.conf([[:space:]]|$)' "$mango_main"; then
+  echo "MangoWM config already sources $mango_quicky"
+else
+  if [[ -s "$mango_main" && "$(tail -c 1 "$mango_main" | wc -l)" -eq 0 ]]; then
+    printf '\n' >>"$mango_main"
+  fi
+  printf '%s\n' "$source_line" >>"$mango_main"
+  echo "Added '$source_line' to $mango_main"
+fi
+
 if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v qs >/dev/null 2>&1; then
   killed=0
   qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 && killed=1 || true
@@ -531,14 +563,8 @@ Done. Start the bar from anywhere with:
   quicky update           (pull updates, install, and restart in the background)
   quicky log -f           (follow logs)
   quicky screenshot       (frozen region screenshot; modes: region copy full all window edit)
-  quicky ipc call bar toggleMenu launcher
-  quicky ipc call bar toggleMenu settings
-  quicky ipc call bar toggleMenu clipboard
-  quicky ipc call bar togglePower
-Recommended MangoWM screenshot keybind (Windows-style Super+Shift+S):
-  bind=SUPER+SHIFT,s,spawn,quicky screenshot
-To start it with MangoWM, put this in ~/.config/mango/cfg/autostart.conf:
-  exec_once = quicky
+MangoWM autostart & keybinds written to: $mango_quicky
+  Super+D (launcher) · Super+Escape (settings) · Super+V (clipboard) · Super+P (power) · Super+Shift+S (screenshot)
 (Stop other bars or notification daemons such as noctalia, mako, dunst first, or you get two.)
 Settings live in $INSTALL_DIR/config.json and survive re-running this installer.
 EOF
