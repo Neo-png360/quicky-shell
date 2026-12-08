@@ -38,13 +38,17 @@ Singleton {
     readonly property string requestedFont: o.fontFamily
     readonly property bool _isDefaultFont: requestedFont === "" || requestedFont === Defaults.values.fontFamily
     readonly property bool _fontListed: !_isDefaultFont && FontService.usable(requestedFont)
-    readonly property real _fontLine: fontProbe.height
+    readonly property real _fontLine: _isDefaultFont ? 0 : fontProbe.height
     // Reading fontProbe.font makes these method calls re-run when the family changes.
     readonly property real _fontCap: {
+        if (_isDefaultFont)
+            return 0;
         void fontProbe.font;
         return fontProbe.tightBoundingRect("H").height;
     }
     readonly property real _fontWidth: {
+        if (_isDefaultFont)
+            return 0;
         void fontProbe.font;
         return fontProbe.advanceWidth("Hamburgefonstiv") / 15;
     }
@@ -55,11 +59,11 @@ Singleton {
             && _fontWidth >= 28 && _fontWidth <= 80)
     readonly property string fontFamily: fontUsable && !_isDefaultFont ? requestedFont : Defaults.values.fontFamily
 
-    // Never measures an unlisted font, so Qt doesn't load bitmap fallbacks just for the probe.
+    // Never measures an unlisted font or 100 px glyphs for the default font.
     FontMetrics {
         id: fontProbe
         font.family: root._fontListed ? root.requestedFont : Defaults.values.fontFamily
-        font.pixelSize: 100
+        font.pixelSize: root._isDefaultFont ? 12 : 100
     }
 
     readonly property real fontScale: Math.max(0.5, o.fontScale)

@@ -18,7 +18,7 @@ Singleton {
 
     readonly property bool live: ConfigService.options.liveLayout
     readonly property var layouts: root._normalize(ConfigService.options.keyboardLayouts)
-    readonly property bool fromMango: live && MangoService.available
+    readonly property bool fromMango: live && MangoService.available && ConfigService.statusBadgeShown("layout")
     // XKB name MangoWM reports right now, e.g. "Romanian" ("" when unknown).
     readonly property string reportedLayout: _reported !== "" ? _reported : MangoService.keyboardLayout
 

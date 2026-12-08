@@ -16,10 +16,11 @@ ColumnLayout {
     property bool expanded: false
     property string query: ""
     property int highlighted: 0
-    // Scalable fonts with Latin letters only (fontconfig via FontService).
-    readonly property var families: FontService.families
+    // Loaded only while expanded so opening Settings doesn't spawn fc-list unnecessarily.
+    readonly property var families: root.expanded ? FontService.families : []
     readonly property string previewFamily: root.matches[root.highlighted] ?? root.current
     readonly property var matches: {
+        if (!root.expanded) return [];
         const q = root.query.trim().toLowerCase();
         return q === "" ? root.families : root.families.filter(f => f.toLowerCase().includes(q));
     }
@@ -27,8 +28,7 @@ ColumnLayout {
 
     function choose(family) {
         const f = String(family ?? "").trim();
-        if (f !== "")
-            root.picked(f);
+        if (f !== "") root.picked(f);
         root.expanded = false;
     }
 
@@ -36,13 +36,17 @@ ColumnLayout {
     Layout.fillWidth: true
 
     onExpandedChanged: {
-        if (!root.expanded)
-            return;
+        if (!root.expanded) { FontService.releaseList(); return; }
+        FontService.ensureLoaded();
         search.clear();
         root.highlighted = Math.max(0, root.matches.indexOf(root.current));
-        list.positionViewAtIndex(root.highlighted, ListView.Center);
-        Qt.callLater(() => search.focusInput());
+        Qt.callLater(() => {
+            if (!root || !root.expanded) return;
+            list.positionViewAtIndex(root.highlighted, ListView.Center);
+            search.focusInput();
+        });
     }
+    Component.onDestruction: if (root.expanded) FontService.releaseList()
     onQueryChanged: root.highlighted = 0
 
     StyledText {
@@ -98,7 +102,7 @@ ColumnLayout {
         placeholder: "Search " + root.families.length + " fonts…"
         onTextChanged: root.query = text
         onMoveUp: root.highlighted = Math.max(0, root.highlighted - 1)
-        onMoveDown: root.highlighted = Math.min(root.matches.length - 1, root.highlighted + 1)
+        onMoveDown: root.highlighted = Math.max(0, Math.min(root.matches.length - 1, root.highlighted + 1))
         onAccepted: root.choose(root.matches[root.highlighted] ?? search.text)
     }
 

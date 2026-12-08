@@ -29,6 +29,14 @@ Singleton {
     property string _profile: ""
     property string _degraded: ""
     property bool _missing: false                       // powerprofilesctl could not be started
+    property int _menuOpenCount: 0
+
+    function setMenuOpen(open) {
+        const prev = root._menuOpenCount;
+        root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
+        if (prev === 0 && root._menuOpenCount > 0)
+            root.refresh();
+    }
 
     function set(id) {
         if (root._profiles.indexOf(id) < 0 || id === root._profile)
@@ -69,7 +77,9 @@ Singleton {
             if (deg && current === "performance")
                 degraded = deg[1].trim() || "yes";
         }
-        root._profiles = root._order.filter(p => found.indexOf(p) >= 0);
+        const next = root._order.filter(p => found.indexOf(p) >= 0);
+        if (next.join(",") !== root._profiles.join(","))
+            root._profiles = next;
         if (active !== "" && !settle.running)
             root._profile = active;
         root._degraded = degraded;
@@ -107,14 +117,13 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Probe once on startup; only poll in background while the daemon is actually available.
-    // PowerMenu and BatteryMenu also refresh immediately on open.
+    // Probe once on first use; only poll while PowerMenu or BatteryMenu is open.
     Component.onCompleted: root.refresh()
 
     Timer {
         interval: 15000
         repeat: true
-        running: root.available && !root._missing
+        running: root._menuOpenCount > 0 && root.available && !root._missing
         onTriggered: root.refresh()
     }
 }

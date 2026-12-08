@@ -3,7 +3,7 @@ import QtQuick.Effects
 import QtQuick.Window
 import "../services"
 
-// SVG icon from the active icon pack, recolored with MultiEffect.
+// SVG icon from the active icon pack, recolored via MultiEffect without offscreen FBO layers.
 // Pack SVGs are pure white (#FFFFFF), so colorization 1.0 yields exactly `color`.
 Item {
     id: root
@@ -20,6 +20,7 @@ Item {
         id: img
         readonly property real _dpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : 1)
         anchors.fill: parent
+        visible: false
         source: root.name === "" ? ""
               : Theme.iconUrlFor(root.pack !== "" ? root.pack : Theme.iconPack, root.name)
         sourceSize.width: Math.max(1, Math.ceil(root.size * _dpr))
@@ -28,12 +29,15 @@ Item {
         smooth: true
         mipmap: false
         asynchronous: false
+    }
 
-        // Release the offscreen FBO while hidden or inside a closed popup window.
-        layer.enabled: root.name !== "" && root.visible && (!Window.window || Window.window.visible)
-        layer.effect: MultiEffect {
-            colorization: 1.0
-            colorizationColor: root.color
-        }
+    // Image is already a texture provider: sampling it directly avoids per-icon FBO allocation.
+    MultiEffect {
+        anchors.fill: img
+        visible: root.name !== ""
+        source: root.name !== "" ? img : null
+        autoPaddingEnabled: false
+        colorization: 1.0
+        colorizationColor: root.color
     }
 }

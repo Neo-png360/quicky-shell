@@ -18,7 +18,13 @@ Singleton {
     property int _max: 0
     property string _device: ""
     property bool _missing: false
+    property bool _sysFailed: false
     property real _pending: -1
+    property real _pendingDelta: 0
+    readonly property bool _canSysfs: _max > 0 && !_sysFailed && /^[A-Za-z0-9._:-]+$/.test(_device)
+    readonly property bool polling: available && ConfigService.statusBadgeShown("brightness")
+
+    onPollingChanged: if (root.polling) root.refresh()
 
     function setBrightness(v) {
         if (!root.available)
@@ -32,11 +38,21 @@ Singleton {
         }
     }
     function changeBrightness(delta) {
-        root.setBrightness(root._value + delta);
+        const d = Number(delta) || 0;
+        if (!root.available) {
+            if (!root._missing)
+                root._pendingDelta += d;
+            return;
+        }
+        root.setBrightness(root._value + d);
     }
 
     function refresh() {
-        if (!root._missing && !getProc.running && !throttle.running && !settle.running)
+        if (root._missing || throttle.running || settle.running)
+            return;
+        if (root._canSysfs)
+            sysFile.reload();
+        else if (!getProc.running)
             getProc.running = true;
     }
 
@@ -46,6 +62,18 @@ Singleton {
         Quickshell.execDetached(["brightnessctl", "-q", "-c", "backlight", "set", Math.round(root._pending * 100) + "%"]);
         root._pending = -1;
         settle.restart();
+    }
+
+    function _applyCur(cur) {
+        if (isNaN(cur) || !(root._max > 0))
+            return;
+        if (!throttle.running && !settle.running)
+            root._value = Math.max(0, Math.min(1, cur / root._max));
+        if (root._pendingDelta !== 0) {
+            const d = root._pendingDelta;
+            root._pendingDelta = 0;
+            root.setBrightness(root._value + d);
+        }
     }
 
     // `brightnessctl -m -c backlight` → "amdgpu_bl1,backlight,120,47%,255"
@@ -58,8 +86,22 @@ Singleton {
             return;
         root._device = f[0];
         root._max = max;
-        if (!throttle.running && !settle.running)
-            root._value = cur / max;
+        root._applyCur(cur);
+    }
+
+    // In-process sysfs read avoids forking brightnessctl during background polling.
+    FileView {
+        id: sysFile
+        path: root._canSysfs ? "/sys/class/backlight/" + root._device + "/brightness" : ""
+        printErrors: false
+        onLoaded: root._applyCur(Number(String(sysFile.text() ?? "").trim()))
+        onLoadFailed: {
+            if (sysFile.path === "")
+                return;
+            root._sysFailed = true;
+            if (!root._missing && !getProc.running)
+                getProc.running = true;
+        }
     }
 
     Process {
@@ -96,13 +138,13 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Probe once on startup; only keep polling when a backlight device actually exists.
+    // Probe once on startup; only keep polling when the brightness badge is on the bar.
     Component.onCompleted: root.refresh()
 
     Timer {
         interval: 3000
         repeat: true
-        running: root.available
+        running: root.polling
         onTriggered: root.refresh()
     }
 }

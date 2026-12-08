@@ -52,6 +52,16 @@ Singleton {
         adapter.themePreset = name;
     }
 
+    readonly property bool hasStatusIsland:
+        (adapter.layoutLeft ?? []).indexOf("status") >= 0
+        || (adapter.layoutCenter ?? []).indexOf("status") >= 0
+        || (adapter.layoutRight ?? []).indexOf("status") >= 0
+
+    // True when the status island is on the bar and contains badge `id` (gates background polling).
+    function statusBadgeShown(id) {
+        return root.hasStatusIsland && (adapter.statusItems ?? []).indexOf(id) >= 0;
+    }
+
     function resetDefaults() {
         for (const key of Object.keys(Defaults.values))
             adapter[key] = Defaults.clone(Defaults.values[key]);

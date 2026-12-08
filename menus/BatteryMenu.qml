@@ -9,11 +9,17 @@ DropdownPopup {
 
     panelWidth: Math.round(300 * Theme.fontScale)
 
-    Component.onCompleted: if (root.isOpen) PowerProfileService.refresh()
-    onIsOpenChanged: {
-        if (root.isOpen)
-            PowerProfileService.refresh();
+    property bool _holding: false
+    function _hold(on) {
+        if (on === root._holding)
+            return;
+        root._holding = on;
+        PowerProfileService.setMenuOpen(on);
     }
+
+    Component.onCompleted: if (root.isOpen) root._hold(true)
+    onIsOpenChanged: root._hold(root.isOpen)
+    Component.onDestruction: root._hold(false)
 
     RowLayout {
         Layout.fillWidth: true

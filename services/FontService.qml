@@ -15,21 +15,37 @@ Singleton {
 
     readonly property var families: _verified ? _families : _fallback
     readonly property bool verified: _verified          // list came from fontconfig
-    readonly property bool loading: listProc.running
+    readonly property bool loading: _loading
 
     property var _families: []
     property var _familySet: ({})
     property var _fallback: []
     property bool _verified: false
+    property bool _loading: false
 
     // True when `family` may be used as the bar font (always true until fc-list answered).
     function usable(family) {
         return !root._verified || Object.prototype.hasOwnProperty.call(root._familySet, family);
     }
 
+    function ensureLoaded() {
+        if (root._verified) {
+            if (root._families.length === 0)
+                root._families = root._unique(Object.keys(root._familySet));
+            return;
+        }
+        if (root._fallback.length === 0)
+            root.refresh();
+    }
+
+    function releaseList() {
+        root._families = [];
+        root._fallback = [];
+    }
+
     function refresh() {
-        if (!listProc.running)
-            listProc.running = true;
+        if (!root._loading)
+            root._loading = true;
     }
 
     function _loadFallback() {
@@ -52,35 +68,54 @@ Singleton {
         return out.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
     }
 
-    Process {
-        id: listProc
-        property bool began: false
-        command: ["fc-list", "--format", "%{family[0]}\\n", ":scalable=true:lang=en"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                // fc-list may escape "-" and "," in names as "\-"/"\,".
-                const list = root._unique(this.text.split("\n").map(l => l.replace(/\\(.)/g, "$1")));
-                if (list.length > 0) {
-                    const set = {};
-                    for (const f of list)
-                        set[f] = true;
-                    root._familySet = set;
-                    root._families = list;
-                    root._verified = true;
-                } else {
-                    root._loadFallback();
+    function _onListText(text) {
+        // fc-list may escape "-" and "," in names as "\-"/"\,".
+        const list = root._unique(String(text ?? "").split("\n").map(l => l.replace(/\\(.)/g, "$1")));
+        if (list.length > 0) {
+            const set = {};
+            for (const f of list)
+                set[f] = true;
+            root._familySet = set;
+            root._families = list;
+            root._verified = true;
+        } else {
+            root._loadFallback();
+        }
+    }
+
+    // Destroyed immediately after parsing so StdioCollector doesn't pin fc-list output in RAM.
+    LazyLoader {
+        active: root._loading
+
+        Process {
+            id: listProc
+            property bool began: false
+            property bool done: false
+            property bool streamDone: false
+            command: ["fc-list", "--format", "%{family[0]}\\n", ":scalable=true:lang=en"]
+            running: true
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    root._onListText(this.text);
+                    listProc.streamDone = true;
+                    if (listProc.done)
+                        Qt.callLater(() => { root._loading = false; });
                 }
             }
-        }
-        onStarted: listProc.began = true
-        onRunningChanged: {
-            if (listProc.running)
-                return;
-            if (!listProc.began) {
-                console.warn("[FontService] fc-list not found; font list is unfiltered");
-                root._loadFallback();
+            onStarted: listProc.began = true
+            onRunningChanged: {
+                if (listProc.running)
+                    return;
+                if (!listProc.began) {
+                    console.warn("[FontService] fc-list not found; font list is unfiltered");
+                    root._loadFallback();
+                    Qt.callLater(() => { root._loading = false; });
+                    return;
+                }
+                listProc.done = true;
+                if (listProc.streamDone)
+                    Qt.callLater(() => { root._loading = false; });
             }
-            listProc.began = false;
         }
     }
 

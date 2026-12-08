@@ -45,7 +45,7 @@ Singleton {
     // kind: "cpu" | "ram" | "gpu" | "all"
     function acquire(kind) {
         root._count(kind, 1);
-        root._tick();
+        root._tick(kind);
     }
     function release(kind) {
         root._count(kind, -1);
@@ -60,12 +60,13 @@ Singleton {
             root._gpuUsers = Math.max(0, root._gpuUsers + d);
     }
 
-    function _tick() {
-        if (root._cpuUsers > 0)
+    function _tick(kind) {
+        const all = !kind || kind === "all";
+        if (root._cpuUsers > 0 && (all || kind === "cpu"))
             statFile.reload();
-        if (root._ramUsers > 0)
+        if (root._ramUsers > 0 && (all || kind === "ram"))
             memFile.reload();
-        if (root._gpuUsers > 0 && !root._gpuMissing && !gpuProc.running)
+        if (root._gpuUsers > 0 && (all || kind === "gpu") && !root._gpuMissing && !gpuProc.running)
             gpuProc.running = true;
     }
 
@@ -152,7 +153,7 @@ Singleton {
     Timer {
         interval: root.interval
         repeat: true
-        running: root._cpuUsers + root._ramUsers + root._gpuUsers > 0
+        running: root._cpuUsers > 0 || root._ramUsers > 0 || (root._gpuUsers > 0 && !root._gpuMissing)
         onTriggered: root._tick()
     }
 }

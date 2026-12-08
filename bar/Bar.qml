@@ -12,12 +12,7 @@ PanelWindow {
 
     required property var modelData            // ShellScreen from Variants
     readonly property string screenName: modelData ? modelData.name : ""
-    readonly property bool hasClipboardWidget: {
-        const o = ConfigService.options;
-        const hasStatus = [o.layoutLeft, o.layoutCenter, o.layoutRight]
-            .some(a => (a ?? []).indexOf("status") >= 0);
-        return hasStatus && (o.statusItems ?? []).indexOf("clipboard") >= 0;
-    }
+    readonly property bool hasClipboardWidget: ConfigService.statusBadgeShown("clipboard")
 
     screen: modelData
     color: "transparent"

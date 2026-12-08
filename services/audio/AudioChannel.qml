@@ -24,11 +24,14 @@ Scope {
     property bool failed: false                // last query failed (e.g. no default source)
 
     property real _pending: -1                 // latest slider value not yet sent
+    property string _lastDevicesSig: ""
 
+    onPollStateChanged: if (pollState) refreshState()
     onBackendChanged: {
         failed = false;
         deviceName = placeholderName;
         devices = [];
+        _lastDevicesSig = "";
         if (pollState)
             refreshState();
         if (pollName) {
@@ -68,6 +71,7 @@ Scope {
         if (picked) {
             ch.deviceName = picked.name;
             ch.devices = ch.devices.map(d => ({ id: d.id, name: d.name, active: d.id === targetId }));
+            ch._lastDevicesSig = "";
         }
         Quickshell.execDetached(Cmd.setDefault(backend, kind, targetId));
         settle.restart();
@@ -90,6 +94,7 @@ Scope {
 
     function clearDevices() {
         ch.devices = [];
+        ch._lastDevicesSig = "";
     }
 
     function refresh() {
@@ -136,7 +141,11 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 const list = Cmd.parseDevices(ch.backend, ch.kind, this.text);
-                ch.devices = list;
+                const sig = list.map(d => d.id + "\u0001" + d.name + "\u0001" + (d.active ? "1" : "0")).join("\u0002");
+                if (sig !== ch._lastDevicesSig) {
+                    ch._lastDevicesSig = sig;
+                    ch.devices = list;
+                }
                 const def = list.find(d => d.active);
                 if (def && def.name !== "")
                     ch.deviceName = def.name;

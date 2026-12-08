@@ -34,10 +34,21 @@ Scope {
     function refresh() {
         if (!root.active)
             return;
-        if (!sysProc.running)
+        if (root._link !== "")
+            linkFile.reload();
+        else if (!sysProc.running)
             sysProc.running = true;
         if (root.detailActive || !root._nmSynced)
             root._refreshNm();
+    }
+
+    function _onLinkDown() {
+        if (root._link === "")
+            return;
+        root._link = "";
+        root._refreshNm();
+        if (root.active && !sysProc.running)
+            sysProc.running = true;
     }
 
     function _refreshNm() {
@@ -66,6 +77,18 @@ Scope {
         root._link = first;
         if (changed)
             root._refreshNm();
+    }
+
+    // In-process operstate check while a wired interface is up (zero subprocess forks at rest).
+    FileView {
+        id: linkFile
+        path: root.active && root._link !== "" ? "/sys/class/net/" + root._link + "/operstate" : ""
+        printErrors: false
+        onLoaded: {
+            if (String(linkFile.text() ?? "").trim() !== "up")
+                root._onLinkDown();
+        }
+        onLoadFailed: if (linkFile.path !== "") root._onLinkDown()
     }
 
     // Physical (has /device), ethernet-type (type 1), not wireless, link up. Uses shell `read`

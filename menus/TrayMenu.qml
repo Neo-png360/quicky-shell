@@ -41,6 +41,7 @@ DropdownPopup {
         root.stack = root.stack.slice(0, root.stack.length - 1);
     }
 
+    Component.onCompleted: if (root.isOpen) loadGrace.restart()
     onTrayItemChanged: root.stack = []
     onIsOpenChanged: if (root.isOpen) loadGrace.restart()
     onClosed: root.stack = []

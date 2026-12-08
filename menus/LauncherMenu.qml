@@ -33,6 +33,7 @@ DropdownPopup {
     dim: true
 
     onQueryChanged: root.selected = 0
+    onResultsChanged: if (root.selected >= root.results.length) root.selected = Math.max(0, root.results.length - 1)
     onIsOpenChanged: {
         if (root.isOpen) {
             field.clear();

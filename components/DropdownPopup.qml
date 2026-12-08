@@ -27,7 +27,7 @@ PanelWindow {
     property int panelBorderWidth: Theme.thinBorderWidth  // 1 px max (0 when borders are off)
     default property alias content: column.data
 
-    readonly property string menuId: PopupService.makeId(menuName, screenName)
+    readonly property string menuId: menuName !== "" ? PopupService.makeId(menuName, screenName) : ""
     readonly property bool isOpen: PopupService.isOpen(menuId)
     readonly property real barBottom: Theme.barOuterHeight
 

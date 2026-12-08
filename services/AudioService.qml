@@ -46,10 +46,10 @@ Singleton {
         const prev = root._menuOpenCount;
         root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
         if (prev === 0 && root._menuOpenCount > 0) {
+            outCh.refreshState();
             outCh.refreshName();
             outCh.refreshDevices();
             inCh.refresh();
-            inCh.refreshDevices();
         } else if (prev > 0 && root._menuOpenCount === 0) {
             outCh.clearDevices();
             inCh.clearDevices();
@@ -86,7 +86,7 @@ Singleton {
         id: outCh
         kind: "sink"
         backend: root.backend
-        pollState: true
+        pollState: root._detailActive || ConfigService.statusBadgeShown("volume")
         pollName: root._detailActive
         placeholderName: !root.live ? "Audio control off" : root.backend === "none" ? "No audio tool found" : "No output device"
     }

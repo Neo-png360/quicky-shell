@@ -37,6 +37,7 @@ DropdownPopup {
 
     onQueryChanged: root.selected = 0
     onFilterIndexChanged: root.selected = 0
+    onItemsChanged: if (root.selected >= root.items.length) root.selected = Math.max(0, root.items.length - 1)
     onIsOpenChanged: {
         if (root.isOpen) {
             search.clear();

@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Memory/CPU optimizations and bug fixes
+- **Summary:** Removed per-icon GPU FBO layers (`ThemedIcon`), skipped 100 px default-font probe, unloaded `fc-list` buffer/list when `FontPicker` closes, gated audio/brightness/network/layout/power-profile polling on visible badges or open menus, replaced brightness/wired polling forks with in-process sysfs `FileView`, and fixed TrayMenu first-open grace timer, list selection clamping, FontPicker scroll/bounds, cold-start brightness IPC, and clipboard clear race.
+- **Files:** `components/ThemedIcon.qml`, `components/LazyMenu.qml`, `components/DropdownPopup.qml`, `bar/Bar.qml`, `services/{ConfigService,Theme,FontService,BrightnessService,PowerProfileService,AudioService,NetworkService,LayoutService,SystemStatsService,ClipboardService}.qml`, `services/{audio/AudioChannel,network/WiredStatus}.qml`, `menus/{PowerMenu,BatteryMenu,TrayMenu,ClipboardMenu,LauncherMenu,settings/FontPicker}.qml`.
+- **Status:** UNVERIFIED (live MangoWM); verified via QML/shell static audit.
+
 ### 2026-12-08 — Antigravity: Auto-create MangoWM config in `install.sh`
 - **Summary:** `install.sh` now creates `~/.config/mango/cfg/quicky-quickshell.conf` (autostart + keybinds, preserved if already present) and appends `source = ./cfg/quicky-quickshell.conf` to `~/.config/mango/config.conf` once.
 - **Files:** `install.sh`.

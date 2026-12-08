@@ -66,7 +66,7 @@ Singleton {
 
     function clear() {
         root._entries = [];
-        Quickshell.execDetached(["sh", "-c", "rm -rf \"$1\" && mkdir -p -m 700 \"$1\"", "_", root.ramDir]);
+        Quickshell.execDetached(["sh", "-c", "[ -d \"$1\" ] && find \"$1\" -mindepth 1 -delete", "_", root.ramDir]);
     }
 
     function formatBytes(b) {

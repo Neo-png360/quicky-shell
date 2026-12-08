@@ -12,7 +12,7 @@ Scope {
     property string screenName: ""
     property Component popup: null
 
-    readonly property string menuId: PopupService.makeId(menuName, screenName)
+    readonly property string menuId: menuName !== "" ? PopupService.makeId(menuName, screenName) : ""
     readonly property bool isOpen: PopupService.isOpen(menuId)
     property bool _alive: false
 

@@ -34,13 +34,21 @@ DropdownPopup {
         onTriggered: root.armedId = ""
     }
 
-    Component.onCompleted: if (root.isOpen) PowerProfileService.refresh()
+    property bool _holding: false
+    function _hold(on) {
+        if (on === root._holding)
+            return;
+        root._holding = on;
+        PowerProfileService.setMenuOpen(on);
+    }
+
+    Component.onCompleted: if (root.isOpen) root._hold(true)
     onIsOpenChanged: {
-        if (root.isOpen)
-            PowerProfileService.refresh();
-        else
+        root._hold(root.isOpen);
+        if (!root.isOpen)
             root.disarm();
     }
+    Component.onDestruction: root._hold(false)
 
     // ── Power profile (power-profiles-daemon; hidden if unavailable) ──
     ColumnLayout {

@@ -35,12 +35,14 @@ Singleton {
     property string _lastListText: ""
     readonly property bool _polling: live && !_broken
     readonly property bool _detailActive: _menuOpenCount > 0
+    readonly property bool _needed: _detailActive || ConfigService.statusBadgeShown("network")
 
     onLiveChanged: {
         root._broken = root._warned = false;
         root._lastListText = "";
         if (!root.live) root._networks = [];
     }
+    onWiredConnectedChanged: if (!root.wiredConnected && root._polling && root._needed) root.refresh()
 
     function setMenuOpen(open) {
         const prev = root._menuOpenCount;
@@ -77,12 +79,11 @@ Singleton {
 
     function _startList() {
         if (!root._wifiEnabled || listProc.running) return;
-        if (!root._detailActive && root.wiredConnected) return;
         listProc.outText = null; listProc.code = -1; listProc.running = true;
     }
 
     function refresh() {
-        if (!root._polling) return;
+        if (!root._polling || (!root._detailActive && root.wiredConnected)) return;
         if (!radioProc.running) radioProc.running = true;
         root._startList();
     }
@@ -190,6 +191,6 @@ Singleton {
     }
 
     Timer { id: scanTimer; interval: 2500; onTriggered: { root._scanning = false; root._lastListText = ""; root.refresh(); } }
-    Timer { interval: root._detailActive ? 10000 : 20000; repeat: true; triggeredOnStart: true; running: root._polling; onTriggered: root.refresh() }
-    WiredStatus { id: wired; active: root.live; detailActive: root._detailActive }
+    Timer { interval: root._detailActive ? 10000 : 20000; repeat: true; triggeredOnStart: true; running: root._polling && root._needed; onTriggered: root.refresh() }
+    WiredStatus { id: wired; active: root.live && root._needed; detailActive: root._detailActive }
 }
