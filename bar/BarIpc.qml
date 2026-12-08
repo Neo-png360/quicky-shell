@@ -7,8 +7,9 @@ import "../services"
 //   bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
 //   bind=SUPER,space,spawn,quicky ipc call bar toggleMenu launcher
 //   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
+//   bind=SUPER,p,spawn,quicky ipc call bar togglePower
 // Menu names: settings launcher spotify clipboard layout volume brightness network bluetooth
-// battery cpu ram gpu calendar power.
+// battery cpu ram gpu calendar power powerOverlay.
 // NOTE: menus are overlay layer surfaces that request exclusive keyboard focus; a compositor
 // may refuse focus that wasn't triggered by a click, so a menu opened from a keybind could
 // close immediately on some setups.
@@ -23,6 +24,10 @@ IpcHandler {
 
     function toggleMenu(name: string): void {
         PopupService.toggle(PopupService.makeId(name, focusedScreen()));
+    }
+
+    function togglePower(): void {
+        PopupService.toggle(PopupService.makeId("powerOverlay", focusedScreen()));
     }
 
     function closeMenus(): void {

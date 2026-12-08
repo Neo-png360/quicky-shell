@@ -83,10 +83,11 @@ To run straight from a git checkout while developing: `qs -p /path/to/quicky-she
   bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
   bind=SUPER,space,spawn,quicky ipc call bar toggleMenu launcher
   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
+  bind=SUPER,p,spawn,quicky ipc call bar togglePower
   bind=SUPER,F5,spawn,quicky ipc call bar cyclePowerProfile
   ```
   Power profiles: `setPowerProfile power-saver|balanced|performance`, `cyclePowerProfile`.
-  Menu names: `settings launcher spotify clipboard layout volume brightness network bluetooth battery cpu ram gpu calendar power`.
+  Menu names: `settings launcher spotify clipboard layout volume brightness network bluetooth battery cpu ram gpu calendar power powerOverlay`.
   Bluetooth power: `toggleBluetooth`. Notifications: `clearNotifications`. Clipboard: `clearClipboard`.
   Media keys with the on-screen meter (replace the noctalia lines in keybinds.conf if you like):
   ```

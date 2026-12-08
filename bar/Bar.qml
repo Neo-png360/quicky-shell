@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../services"
+import "../components"
+import "../menus"
 
 // One bar per screen. The window itself is fully transparent: only islands draw.
 // Its height/exclusive zone never changes when menus open (menus are separate popups).
@@ -54,6 +56,19 @@ PanelWindow {
             moduleIds: ConfigService.options.layoutRight
             screenName: bar.screenName
             barWindow: bar
+        }
+    }
+
+    // Centered floating power overlay (Super+P → `quicky ipc call bar togglePower`), loaded lazily.
+    LazyMenu {
+        menuName: "powerOverlay"
+        screenName: bar.screenName
+        popup: Component {
+            PowerOverlay {
+                menuName: "powerOverlay"
+                screenName: bar.screenName
+                barWindow: bar
+            }
         }
     }
 }

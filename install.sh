@@ -453,6 +453,7 @@ Done. Start the bar from anywhere with:
   quicky ipc call bar toggleMenu launcher
   quicky ipc call bar toggleMenu settings
   quicky ipc call bar toggleMenu clipboard
+  quicky ipc call bar togglePower
 To start it with MangoWM, put this in ~/.config/mango/cfg/autostart.conf:
   exec_once = quicky
 (Stop other bars or notification daemons such as noctalia, mako, dunst first, or you get two.)

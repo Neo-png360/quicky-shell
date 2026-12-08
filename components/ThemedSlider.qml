@@ -19,14 +19,14 @@ Item {
     signal moved(real value)                   // live, while dragging / scrolling
     signal released(real value)                // once, when the drag ends
 
-    implicitHeight: Math.round(22 * Theme.fontScale)
+    implicitHeight: Math.round(24 * Theme.fontScale)
     implicitWidth: 160
     Layout.fillWidth: true
     opacity: enabled ? 1.0 : 0.4
 
     readonly property real ratio: to > from ? Math.max(0, Math.min(1, (shownValue - from) / (to - from))) : 0
-    readonly property real trackHeight: Math.max(4, Math.round(height * 0.28))
     readonly property real handleSize: height
+    readonly property real trackHeight: Math.max(12, Math.round(height * 0.72))
 
     function snap(v) {
         let r = Math.max(from, Math.min(to, v));
@@ -41,25 +41,22 @@ Item {
         return snap(from + Math.max(0, Math.min(1, t)) * (to - from));
     }
 
+    // Thick horizontal Material-style pill track with full-height rounded fill capsule.
     Rectangle {
         id: track
         anchors.verticalCenter: parent.verticalCenter
-        x: root.handleSize / 2
-        width: root.width - root.handleSize
+        x: 0
+        width: root.width
         height: root.trackHeight
         radius: height / 2
         color: Theme.surfaceHover
 
         Rectangle {
-            width: parent.width * root.ratio
+            x: 0
+            width: Math.max(0, Math.min(parent.width, handle.x + handle.width / 2))
             height: parent.height
             radius: parent.radius
             color: root.fillColor
-
-            Behavior on width {
-                enabled: !mouse.pressed
-                NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
-            }
         }
     }
 

@@ -19,13 +19,15 @@ ColumnLayout {
     ]
     readonly property var badges: [
         { id: "clipboard", label: "Clipboard history", description: "RAM-only text and image history (wl-clipboard); wipes on reboot." },
-        { id: "battery", label: "Battery", description: "Laptops only (UPower); hidden without a battery." },
-        { id: "brightness", label: "Brightness", description: "Laptops only (brightnessctl); hidden on desktops without a backlight." },
         { id: "bluetooth", label: "Bluetooth", description: tab.bluetoothNote },
         { id: "network", label: "Network", description: "Wi-Fi (nmcli) and ethernet." },
         { id: "volume", label: "Volume & microphone", description: "Scroll it to show a volume meter under the window title." },
         { id: "layout", label: "Keyboard layout", description: "" },
         { id: "clock", label: "Clock & calendar", description: "" }
+    ]
+    readonly property var laptopBadges: [
+        { id: "battery", label: "Battery", description: "UPower; hidden automatically without a battery." },
+        { id: "brightness", label: "Brightness", description: "brightnessctl; hidden automatically on desktops without a backlight." }
     ]
     readonly property var islands: [
         { id: "tags", label: "Workspace tags", description: "" },
@@ -127,6 +129,23 @@ ColumnLayout {
 
     Repeater {
         model: tab.badges
+
+        delegate: SwitchRow {
+            required property var modelData
+            label: modelData.label
+            description: modelData.description
+            checked: tab.hasBadge(modelData.id)
+            onToggled: c => tab.setBadge(modelData.id, c)
+        }
+    }
+
+    SectionHeader {
+        text: "Laptop features"
+        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
+    }
+
+    Repeater {
+        model: tab.laptopBadges
 
         delegate: SwitchRow {
             required property var modelData
