@@ -19,11 +19,8 @@ Singleton {
     readonly property string backend: {
         if (!live)
             return "none";
-        if (backendSetting === "auto") {
-            if (_pwFallback && _detected.indexOf("pulseaudio") >= 0)
-                return "pulseaudio";
-            return _detected[0] ?? "none";
-        }
+        if (backendSetting === "auto")
+            return _detected[_autoIndex] ?? _detected[0] ?? "none";
         return _detected.indexOf(backendSetting) >= 0 ? backendSetting : "none";
     }
     readonly property string backendLabel: Cmd.labels[backend] ?? backend
@@ -42,16 +39,18 @@ Singleton {
     readonly property var inputs: inCh.devices
 
     property var _detected: []
-    property bool _pwFallback: false
+    property int _autoIndex: 0
     property int _menuOpenCount: 0
     readonly property bool _detailActive: _menuOpenCount > 0
 
-    onBackendSettingChanged: root._pwFallback = false
+    onBackendSettingChanged: root._autoIndex = 0
 
     function setMenuOpen(open) {
         const prev = root._menuOpenCount;
         root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
         if (prev === 0 && root._menuOpenCount > 0) {
+            if (outCh.failed && root.backendSetting === "auto")
+                root.redetect();
             outCh.refresh(true);
             inCh.refresh(true);
         } else if (prev > 0 && root._menuOpenCount === 0) {
@@ -80,9 +79,9 @@ Singleton {
         inCh.refresh();
     }
 
-    // Re-scan for installed audio tools (e.g. after installing one).
+    // Re-scan installed audio tools and active audio server.
     function redetect() {
-        root._pwFallback = false;
+        root._autoIndex = 0;
         if (!detectProc.running)
             detectProc.running = true;
     }
@@ -95,14 +94,11 @@ Singleton {
         pollName: root._detailActive
         placeholderName: !root.live ? "Audio control off" : root.backend === "none" ? "No audio tool found" : "No output device"
         onFailStreakChanged: {
-            if (root.backendSetting !== "auto" || outCh.failStreak < 2)
+            if (root.backendSetting !== "auto" || outCh.failStreak < 2 || root._detected.length < 2)
                 return;
-            if (root.backend === "pipewire" && root._detected.indexOf("pulseaudio") >= 0) {
-                console.warn("[AudioService] PipeWire failed; falling back to PulseAudio (pactl)");
-                root._pwFallback = true;
-            } else if (root._pwFallback && root.backend === "pulseaudio") {
-                root._pwFallback = false;
-            }
+            const next = (root._autoIndex + 1) % root._detected.length;
+            console.warn("[AudioService]", root.backend, "failed; trying", root._detected[next]);
+            root._autoIndex = next;
         }
     }
 
@@ -115,13 +111,15 @@ Singleton {
         placeholderName: !root.live ? "Audio control off" : root.backend === "none" ? "No audio tool found" : "No input device"
     }
 
-    // Which CLI tools exist? One backend id per output line, preferred first.
+    // Installed CLI tools ordered by active audio server (PulseAudio vs PipeWire).
     Process {
         id: detectProc
         command: Cmd.detectCommand
+        environment: ({ LC_ALL: "C.UTF-8" })
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
+                root._autoIndex = 0;
                 root._detected = String(this.text).split("\n").map(s => s.trim())
                     .filter(s => s === "pipewire" || s === "pulseaudio");
                 if (root._detected.length === 0)

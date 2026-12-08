@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Detect active PulseAudio vs PipeWire server in Auto mode
+- **Summary:** Probed `pactl info` + `wpctl get-volume` (with 1 s timeout) in `AudioCommands.detectCommand` so `Auto` picks PulseAudio immediately when native PulseAudio is running (or `wpctl` is inactive), counted exit-0 unparsed volume output as failure for runtime fallback rotation, re-detected on menu open if failed, and skipped installing `wireplumber` in `install.sh` when `pactl` is already present.
+- **Files:** `services/AudioCommands.js`, `services/audio/AudioChannel.qml`, `services/AudioService.qml`, `install.sh`.
+- **Status:** UNVERIFIED (live MangoWM); verified via 7 mocked live-detection scenarios and static audit.
+
 ### 2026-12-08 — Antigravity: Fix PipeWire (`wpctl`) audio device list & auto-fallback
 - **Summary:** Replaced `LC_ALL=C` with `LC_ALL=C.UTF-8` on `wpctl`/`nmcli` processes (GLib `g_print` turned `wpctl status` tree chars into `?`, causing `No devices found`), broadened `parseDevices`/`parseName` (including GLib `?` fallback, `Filters` audio sinks/sources, and fallback name keys), stopped `nameProc` from overwriting active device names, set `Process.command` explicitly on launch, added hung-process timeout + stderr logging, and added automatic `pulseaudio` fallback when `wpctl` fails in `auto` mode.
 - **Files:** `services/AudioCommands.js`, `services/audio/AudioChannel.qml`, `services/AudioService.qml`, `services/NetworkService.qml`, `services/network/WiredStatus.qml`.

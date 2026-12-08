@@ -193,6 +193,7 @@ else
 fi
 if detect_nvidia; then HAS_NVIDIA=1; else HAS_NVIDIA=0; fi
 if command -v wpctl >/dev/null 2>&1; then HAS_WPCTL=1; else HAS_WPCTL=0; fi
+if command -v pactl >/dev/null 2>&1; then HAS_PACTL=1; else HAS_PACTL=0; fi
 
 echo "Machine: $( (( IS_LAPTOP )) && echo laptop || echo desktop ) ($how; override with --laptop / --desktop)"
 echo
@@ -220,6 +221,7 @@ for entry in "${DEPS[@]}"; do
       lap) (( ! IS_LAPTOP )) && skip_reason="skipped: desktop" ;;
       nv)  (( ! HAS_NVIDIA )) && skip_reason="skipped: no NVIDIA GPU" ;;
       alt) (( HAS_WPCTL )) && skip_reason="skipped: wpctl present" ;;
+      req) [[ "$cmd" == "wpctl" ]] && (( HAS_PACTL )) && skip_reason="skipped: pactl present" ;;
     esac
   fi
 

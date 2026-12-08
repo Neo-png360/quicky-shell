@@ -77,7 +77,9 @@ Scope {
 
     function _run(proc, cmd) {
         if (!active || proc.running) return;
-        proc.gen = ch._gen; proc.command = cmd; proc.running = true;
+        proc.gen = ch._gen; proc.command = cmd;
+        if (proc === stateProc) { stateProc.code = -1; stateProc.outText = null; }
+        proc.running = true;
     }
 
     function refreshState() { _run(stateProc, Cmd.getState(backend, kind)); }
@@ -98,10 +100,15 @@ Scope {
         ch._warnOnce(reason);
     }
 
-    function _applyState(text) {
-        if (throttle.running || settle.running) return;
+    function _finishState() {
+        if (stateProc.gen !== ch._gen || stateProc.code < 0 || stateProc.outText === null) return;
+        const code = stateProc.code, text = stateProc.outText;
+        stateProc.code = -1; stateProc.outText = null;
+        if (code !== 0) { ch._noteFail("exit " + code); return; }
         const st = Cmd.parseState(backend, text);
-        if (!st) return;
+        if (!st) { ch._noteFail("unparsed output"); return; }
+        ch.failed = false; ch.failStreak = 0; ch._warned = false;
+        if (throttle.running || settle.running) return;
         volume = Math.max(0, Math.min(1, st.volume));
         muted = st.muted;
     }
@@ -123,14 +130,12 @@ Scope {
     Process {
         id: stateProc
         property int gen: 0
+        property int code: -1
+        property var outText: null
         environment: ch._env
-        stdout: StdioCollector { onStreamFinished: if (stateProc.gen === ch._gen) ch._applyState(this.text) }
+        stdout: StdioCollector { onStreamFinished: { stateProc.outText = this.text; ch._finishState(); } }
         stderr: StdioCollector { onStreamFinished: if (stateProc.gen === ch._gen) ch._warnOnce(String(this.text || "").trim()) }
-        onExited: (exitCode, exitStatus) => {
-            if (stateProc.gen !== ch._gen) return;
-            if (exitCode === 0) { ch.failed = false; ch.failStreak = 0; ch._warned = false; }
-            else ch._noteFail("exit " + exitCode);
-        }
+        onExited: (exitCode, exitStatus) => { stateProc.code = exitCode; ch._finishState(); }
     }
 
     Process {

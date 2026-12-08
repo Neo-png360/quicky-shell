@@ -5,10 +5,24 @@
 //   kind:    "sink" (default output) | "source" (default input / microphone)
 // Add a backend = add a branch to every function below + its id to `detectCommand`.
 
-// Prints one backend id per line for every CLI tool found, in order of preference.
+// Prints installed backends in live preference order (native PulseAudio or broken wpctl -> pulseaudio first).
 var detectCommand = ["sh", "-c",
-    "command -v wpctl >/dev/null 2>&1 && echo pipewire; "
-    + "command -v pactl >/dev/null 2>&1 && echo pulseaudio; true"];
+    "run() { if command -v timeout >/dev/null 2>&1; then timeout 1 \"$@\"; else \"$@\"; fi; }; "
+    + "has_pw=0; has_pa=0; pw_ok=0; pa_ok=0; pa_native=0; "
+    + "command -v wpctl >/dev/null 2>&1 && has_pw=1; "
+    + "command -v pactl >/dev/null 2>&1 && has_pa=1; "
+    + "if [ \"$has_pa\" = 1 ]; then "
+    +   "info=$(run pactl info 2>/dev/null); "
+    +   "if [ -n \"$info\" ]; then pa_ok=1; case \"$info\" in *[Pp]ipe[Ww]ire*) ;; *) pa_native=1 ;; esac; fi; "
+    + "fi; "
+    + "if [ \"$has_pw\" = 1 ] && [ \"$pa_native\" = 0 ]; then "
+    +   "case \"$(run wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)\" in *Volume:*) pw_ok=1 ;; esac; "
+    + "fi; "
+    + "if [ \"$pa_native\" = 1 ] || { [ \"$pa_ok\" = 1 ] && [ \"$pw_ok\" = 0 ]; }; then "
+    +   "[ \"$has_pa\" = 1 ] && echo pulseaudio; [ \"$has_pw\" = 1 ] && echo pipewire; "
+    + "else "
+    +   "[ \"$has_pw\" = 1 ] && echo pipewire; [ \"$has_pa\" = 1 ] && echo pulseaudio; "
+    + "fi; true"];
 
 var labels = {
     "pipewire": "PipeWire (wpctl)",
