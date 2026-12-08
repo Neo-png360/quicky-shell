@@ -14,6 +14,7 @@ modules/                   bar islands; modules/status/ = badges inside SystemSt
 menus/                     DropdownPopup-rooted panels; menus/settings/ = settings tabs, menus/launcher/ = AppRow
 osd/                       click-through overlay layer windows (LevelOsd: volume/brightness meter)
 notifications/             notification popup window + cards (NotificationService)
+scripts/                   standalone CLI helpers invoked via `quicky` (screenshot.sh)
 assets/icons/<pack>/       24×24 white SVGs, identical file names in every pack
 config.json                auto-created on first run (FileView + JsonAdapter)
 ```

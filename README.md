@@ -20,6 +20,7 @@ pull-down menu.
 - Wi-Fi + ethernet icon: `networkmanager` (`nmcli`)
 - Brightness & battery (optional, laptops only): `brightnessctl` and `upower` (UPower daemon, DBus). `install.sh` skips both (and `power-profiles-daemon`) on desktops.
 - Clipboard history (optional): `wl-clipboard` (`wl-paste` / `wl-copy`). Stores text and image history strictly in RAM (`tmpfs`, `$XDG_RUNTIME_DIR`), so everything wipes automatically on reboot.
+- Screenshots (optional, installed by `install.sh` from Arch's official `extra` repo — no AUR needed): `grim` (capture), `slurp` (region picker), and `hyprpicker` (screen freeze during region selection, official-repo alternative to `wayfreeze`), plus `wl-clipboard` & `libnotify` for clipboard copy and thumbnail notifications. Optional annotation editor for `quicky screenshot edit`: `satty` or `swappy` (also in Arch `extra`).
 - Notifications: built in (DBus). Only one notification daemon can run at a time, so either stop
   noctalia / mako / dunst, or turn "Show notifications" off in Settings → Features.
 - App launcher: built in (reads your installed `.desktop` apps). Terminal apps automatically use your
@@ -58,11 +59,12 @@ Foreground (errors print in the terminal, **Ctrl+C** closes it):
 ```bash
 quicky
 ```
-Background, logs, update, stop (works from any directory; `qs -c quicky` also works):
+Background, logs, update, screenshots, stop (works from any directory; `qs -c quicky` also works):
 ```bash
 quicky -d
 quicky log -f
 quicky update
+quicky screenshot          # frozen region (also: copy | full | all | window | edit)
 quicky kill
 ```
 Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop
@@ -79,14 +81,16 @@ To run straight from a git checkout while developing: `qs -p /path/to/quicky-she
   the order of `keyboardLayouts` in `config.json` the same (label ↔ XKB name such as `"English (US)"`).
   The layout menu shows what MangoWM currently reports.
 - **Blur:** "Compositor blur" adds a frosted glass tint on bar islands in QML.
-- **Keybinds** (via `quicky ipc`):
+- **Keybinds** (via `quicky` / `quicky ipc`):
   ```
   bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
   bind=SUPER,space,spawn,quicky ipc call bar toggleMenu launcher
   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
   bind=SUPER,p,spawn,quicky ipc call bar togglePower
+  bind=SUPER+SHIFT,s,spawn,quicky screenshot
   bind=SUPER,F5,spawn,quicky ipc call bar cyclePowerProfile
   ```
+  Screenshots (`quicky screenshot [region|copy|full|all|window|edit]`): `region` (default) freezes the screen with `hyprpicker`, lets you drag an area with `slurp`, copies the PNG to the clipboard (and Quicky's RAM clipboard history), and saves it to `~/Pictures/Screenshots/`. Press `Esc` or `Super+Shift+S` again to cancel. Override the save folder with `QUICKY_SCREENSHOT_DIR` or disable freezing with `QUICKY_SCREENSHOT_FREEZE=0`.
   Power profiles: `setPowerProfile power-saver|balanced|performance`, `cyclePowerProfile`.
   Menu names: `settings launcher spotify clipboard layout volume brightness network bluetooth battery cpu ram gpu calendar power powerOverlay`.
   Bluetooth power: `toggleBluetooth`. Notifications: `clearNotifications`. Clipboard: `clearClipboard`.

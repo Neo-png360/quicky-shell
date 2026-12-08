@@ -14,6 +14,12 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Built-in screenshot tool (`quicky screenshot`) with official-repo screen freeze (`hyprpicker`)
+- **Summary:** Added a built-in Wayland screenshot helper (`scripts/screenshot.sh`) dispatched directly via `quicky screenshot [region|copy|full|all|window|edit]` (and `quicky ipc call bar screenshot <mode>`). Uses `hyprpicker` (`extra/hyprpicker`, pure wlroots-compatible, official Arch `extra` repo — no AUR/`wayfreeze` required) to freeze all displays during region selection, polls `mmsg get all-layers` to eliminate the layer z-order race with `slurp`, supports pressing the hotkey again to cancel cleanly, copies captures to `wl-clipboard` (feeding Quicky's RAM clipboard history), saves to `~/Pictures/Screenshots/`, and sends themed notifications with thumbnails via `notify-send`. Falls back cleanly to `wayfreeze` if present without `hyprpicker`, or live selection if neither is installed.
+- **Files:** `scripts/screenshot.sh` (new), `install.sh`, `bar/BarIpc.qml`, `README.md`, `ARCHITECTURE.md`, `CHANGELOG.md`
+- **Status:** UNVERIFIED on live MangoWM session (verified with `bash -n` and mock Wayland CLI sandbox tests).
+- **Config / Migration notes:** Run `quicky update` to install `grim`, `slurp`, and `hyprpicker` from Arch `extra` and update the `quicky` launcher. Default MangoWM region-screenshot keybind (Windows-style): `bind=SUPER+SHIFT,s,spawn,quicky screenshot`.
+
 ### 2026-12-07 — Antigravity: `install-deps.sh` → `install.sh`, installs into `~/.config/quickshell`
 - **Summary:** The dependency script is now the one-shot installer (Arch-based systems only: Arch, CachyOS, ... — anything with `pacman`).
   - Renamed `install-deps.sh` → `install.sh` (`git mv`, executable bit kept). The `DEPS` table is unchanged.

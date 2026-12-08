@@ -8,6 +8,7 @@ import "../services"
 //   bind=SUPER,space,spawn,quicky ipc call bar toggleMenu launcher
 //   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
 //   bind=SUPER,p,spawn,quicky ipc call bar togglePower
+//   bind=SUPER+SHIFT,s,spawn,quicky screenshot
 // Menu names: settings launcher spotify clipboard layout volume brightness network bluetooth
 // battery monitor (or cpu/ram/gpu) calendar power powerOverlay.
 // NOTE: menus are overlay layer surfaces that request exclusive keyboard focus; a compositor
@@ -29,6 +30,11 @@ IpcHandler {
 
     function togglePower(): void {
         PopupService.toggle(PopupService.makeId("powerOverlay", focusedScreen()));
+    }
+
+    // mode: region | copy | full | all | window | edit
+    function screenshot(mode: string): void {
+        Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/screenshot.sh"), mode || "region"]);
     }
 
     function closeMenus(): void {

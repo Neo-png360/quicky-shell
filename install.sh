@@ -51,8 +51,11 @@ DEPS=(
   "lap|brightnessctl|brightnessctl|screen brightness badge/menu (laptops)"
   "lap|upower|upower|laptop battery badge (UPower daemon over DBus)"
   "nv|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
-  "opt|wl-paste|wl-clipboard|RAM-only clipboard manager (text + images)"
-  "opt|notify-send|libnotify|\"Send a test notification\" button (Settings → Notify)"
+  "opt|wl-paste|wl-clipboard|RAM-only clipboard manager + screenshot copy (text + images)"
+  "opt|notify-send|libnotify|screenshot notifications + \"Send a test notification\" button"
+  "opt|grim|grim|screenshots (quicky screenshot)"
+  "opt|slurp|slurp|region selection for screenshots (quicky screenshot)"
+  "opt|hyprpicker|hyprpicker|freeze screen during region screenshot (official Arch extra alternative to wayfreeze)"
   "opt|-|bluez|Bluetooth badge/menu (BlueZ daemon over DBus; needs bluetooth.service)"
   "opt|-|noto-fonts|default font (Noto Sans)"
   "opt|fc-list|fontconfig|font list in Settings → Size (hides bitmap and non-Latin fonts)"
@@ -430,6 +433,10 @@ printf -v branch_line 'BRANCH="${QUICKY_BRANCH:-%s}"' "$repo_branch"
   printf '#!/usr/bin/env bash\n'
   printf '%s\n' "$dir_line"
   cat <<'WRAPPER_HEAD'
+if [[ "${1:-}" == "screenshot" ]]; then
+  shift
+  exec bash "$DIR/scripts/screenshot.sh" "$@"
+fi
 if [[ "${1:-}" == "update" ]]; then
   set -euo pipefail
   shift
@@ -488,10 +495,13 @@ Done. Start the bar from anywhere with:
   quicky -d               (background; stop with: quicky kill)
   quicky update           (pull latest changes and install updates automatically)
   quicky log -f           (follow logs)
+  quicky screenshot       (frozen region screenshot; modes: region copy full all window edit)
   quicky ipc call bar toggleMenu launcher
   quicky ipc call bar toggleMenu settings
   quicky ipc call bar toggleMenu clipboard
   quicky ipc call bar togglePower
+Recommended MangoWM screenshot keybind (Windows-style Super+Shift+S):
+  bind=SUPER+SHIFT,s,spawn,quicky screenshot
 To start it with MangoWM, put this in ~/.config/mango/cfg/autostart.conf:
   exec_once = quicky
 (Stop other bars or notification daemons such as noctalia, mako, dunst first, or you get two.)
