@@ -26,6 +26,16 @@ ColumnLayout {
     }
 
     SliderRow {
+        label: "Window opacity"
+        from: 0.2
+        to: 1.0
+        stepSize: 0.01
+        formatter: v => Math.round(v * 100) + "%"
+        value: tab.o.windowOpacity
+        onMoved: v => ConfigService.set("windowOpacity", Math.round(v * 100) / 100)
+    }
+
+    SliderRow {
         label: "Border opacity"
         from: 0
         to: 1

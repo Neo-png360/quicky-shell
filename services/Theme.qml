@@ -88,7 +88,7 @@ Singleton {
     // ── Colors ──────────────────────────────────────────────────
     readonly property bool frosted: o.compositorBlur
     readonly property real islandOpacity: frosted ? o.islandOpacity * 0.72 : o.islandOpacity
-    readonly property real menuOpacity: frosted ? Math.max(0.40, islandOpacity) : Math.max(0.88, o.islandOpacity)
+    readonly property real menuOpacity: frosted ? o.windowOpacity * 0.72 : o.windowOpacity
 
     readonly property color islandBg: Qt.alpha(o.colorIslandBg, islandOpacity)
     readonly property color badgeFill: o.colorBadgeFill

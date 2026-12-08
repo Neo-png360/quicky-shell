@@ -28,6 +28,8 @@ import "notifications"
 ShellRoot {
     id: shell
 
+    Component.onCompleted: void ClipboardService.available
+
     Variants {
         model: Quickshell.screens
 

@@ -12,6 +12,12 @@ PanelWindow {
 
     required property var modelData            // ShellScreen from Variants
     readonly property string screenName: modelData ? modelData.name : ""
+    readonly property bool hasClipboardWidget: {
+        const o = ConfigService.options;
+        const hasStatus = [o.layoutLeft, o.layoutCenter, o.layoutRight]
+            .some(a => (a ?? []).indexOf("status") >= 0);
+        return hasStatus && (o.statusItems ?? []).indexOf("clipboard") >= 0;
+    }
 
     screen: modelData
     color: "transparent"
@@ -59,7 +65,7 @@ PanelWindow {
         }
     }
 
-    // Centered floating power overlay (Super+P → `quicky ipc call bar togglePower`), loaded lazily.
+    // Centered floating power overlay (Super+P).
     LazyMenu {
         menuName: "powerOverlay"
         screenName: bar.screenName
@@ -68,6 +74,22 @@ PanelWindow {
                 menuName: "powerOverlay"
                 screenName: bar.screenName
                 barWindow: bar
+            }
+        }
+    }
+
+    // Centered clipboard overlay (Super+V) when the bar clipboard widget is disabled.
+    LazyMenu {
+        menuName: bar.hasClipboardWidget ? "" : "clipboard"
+        screenName: bar.screenName
+        popup: Component {
+            ClipboardMenu {
+                menuName: "clipboard"
+                screenName: bar.screenName
+                barWindow: bar
+                panelWidth: Math.round(460 * Theme.fontScale)
+                centered: true
+                dim: true
             }
         }
     }

@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Tray v3 relocation, separate Window opacity, centered clipboard fallback
+- **Summary:** Added `schemaVersion: 3` migration moving `tray` out of `layoutRight`/`layoutCenter` to right after `tags` in `layoutLeft` (and persisting migrations on load); added separate `windowOpacity` setting/slider for floating windows; started `ClipboardService` at shell boot and added centered `ClipboardMenu` overlay when the clipboard bar widget is disabled.
+- **Files:** `services/ConfigDefaults.js`, `services/ConfigService.qml`, `services/Theme.qml`, `menus/settings/EffectsTab.qml`, `menus/settings/FeaturesTab.qml`, `shell.qml`, `bar/Bar.qml`.
+- **Status:** UNVERIFIED (live MangoWM); verified via QML static audit and JS migration tests.
+
 ### 2026-12-08 — Antigravity: All-window blur, bold text, empty window pill, auto-restart on update
 - **Summary:** Applied frosted blur + `BackgroundEffect` to all shell windows (menus, OSD, notifications); made all UI text bold; collapsed empty active-window island into a blank power-button-style square pill; hardened system tray sizing next to tags; made `quicky update` kill and restart the shell in the background.
 - **Files:** `components/FrostSheen.qml`, `services/Theme.qml`, `components/DropdownPopup.qml`, `components/IslandContainer.qml`, `osd/LevelOsd.qml`, `notifications/NotificationPopups.qml`, `notifications/NotificationCard.qml`, `modules/ActiveWindow.qml`, `modules/TrayGroup.qml`, `install.sh`, bold text in `components/` & `menus/`.

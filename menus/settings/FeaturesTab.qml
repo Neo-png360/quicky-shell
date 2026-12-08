@@ -18,7 +18,7 @@ ColumnLayout {
         { id: "gpu", label: "GPU usage (NVIDIA)", description: "nvidia-smi; shows \"off\" while the GPU sleeps. Polling can keep the dGPU awake once it is in use." }
     ]
     readonly property var badges: [
-        { id: "clipboard", label: "Clipboard history", description: "RAM-only text and image history (wl-clipboard); wipes on reboot." },
+        { id: "clipboard", label: "Clipboard history", description: "Bar icon; Super+V opens centered when hidden." },
         { id: "bluetooth", label: "Bluetooth", description: tab.bluetoothNote },
         { id: "network", label: "Network", description: "Wi-Fi (nmcli) and ethernet." },
         { id: "volume", label: "Volume & microphone", description: "Scroll it to show a volume meter under the window title." },

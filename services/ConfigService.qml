@@ -68,6 +68,8 @@ Singleton {
         onLoaded: {
             root._lastSaved = root.snapshot();
             Defaults.migrate(adapter);
+            if (root.snapshot() !== root._lastSaved)
+                saveTimer.restart();
         }
         onFileChanged: reload()
         onLoadFailed: error => {
@@ -113,6 +115,7 @@ Singleton {
 
             // Blur & transparency
             property real islandOpacity: Defaults.values.islandOpacity
+            property real windowOpacity: Defaults.values.windowOpacity
             property real borderOpacity: Defaults.values.borderOpacity
             property int borderWidth: Defaults.values.borderWidth
             property bool compositorBlur: Defaults.values.compositorBlur

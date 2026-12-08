@@ -7,7 +7,7 @@
 var maxTags = 9;                  // hard cap on workspace tags shown in the bar
 
 var values = {
-    schemaVersion: 2,             // bumped for one-time layout migrations without overriding manual toggles
+    schemaVersion: 3,             // one-time layout migrations
 
     // ── Dimensions ─────────────────────────────────────────────
     barHeight: 34,            // 30..42 px, island height
@@ -33,6 +33,7 @@ var values = {
 
     // ── Blur & transparency ────────────────────────────────────
     islandOpacity: 0.4,           // 0.2..1.0
+    windowOpacity: 0.75,          // 0.2..1.0, menus / OSD / notifications
     borderOpacity: 0.12,
     borderWidth: 2,
     compositorBlur: true,         // frosted blur on all shell windows
@@ -120,7 +121,7 @@ function migrate(adapter) {
         }
     }
 
-    // 2) v2: Add the System Tray island right after workspace tags once on upgrade.
+    // 2) v2: Add tray after tags once on upgrade.
     if ((Number(adapter.schemaVersion) || 0) < 2) {
         if (!hasIsland(adapter, "tray")) {
             var left = Array.from(adapter.layoutLeft || []);
@@ -128,6 +129,19 @@ function migrate(adapter) {
             if (tagsAt >= 0) left.splice(tagsAt + 1, 0, "tray");
             else left.push("tray");
             adapter.layoutLeft = left;
+        }
+    }
+
+    // 3) v3: Move tray out of layoutRight/layoutCenter into layoutLeft right after tags.
+    if ((Number(adapter.schemaVersion) || 0) < 3) {
+        if (hasIsland(adapter, "tray")) {
+            adapter.layoutCenter = Array.from(adapter.layoutCenter || []).filter(function(x) { return x !== "tray"; });
+            adapter.layoutRight = Array.from(adapter.layoutRight || []).filter(function(x) { return x !== "tray"; });
+            var l = Array.from(adapter.layoutLeft || []).filter(function(x) { return x !== "tray"; });
+            var tAt = l.indexOf("tags");
+            if (tAt >= 0) l.splice(tAt + 1, 0, "tray");
+            else l.push("tray");
+            adapter.layoutLeft = l;
         }
         adapter.schemaVersion = values.schemaVersion;
     }
