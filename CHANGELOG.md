@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Add `Stardust` theme preset
+- **Summary:** Added the `Stardust` color preset in `services/ThemePresets.qml` (deep pine-teal islands, warm desert sand-gold badges/focus borders, mint-cloud highlights, crimson star urgent color, and starlight yellow play capsule).
+- **Files:** `services/ThemePresets.qml`.
+- **Status:** UNVERIFIED (live MangoWM); verified preset key completeness and visual contrast preview over the wallpaper.
+
 ### 2026-12-08 — Antigravity: Center Spotify popup, default Wi-Fi off, distinct occupied workspace dots
 - **Summary:** Added `centerX` to `DropdownPopup` and enabled it on `SpotifyMenu` so it stays permanently horizontally centered below the bar; defaulted `liveNetwork` to `false` (and `_wifiEnabled` to `false`) while keeping the Network bar icon + sysfs Ethernet detection active and letting the `NetworkMenu` Wi-Fi switch enable live Wi-Fi in one click; added `Theme.tagOccupied` (deeper, richer shade of `badgeFill`) and `Theme.tagEmpty` (dimmed `text`) in `TagTile` so occupied workspaces stand out clearly across themes.
 - **Files:** `components/DropdownPopup.qml`, `menus/SpotifyMenu.qml`, `modules/SpotifyWidget.qml`, `services/ConfigDefaults.js`, `services/NetworkService.qml`, `services/network/WiredStatus.qml`, `menus/NetworkMenu.qml`, `menus/settings/SystemTab.qml`, `services/Theme.qml`, `modules/tags/TagTile.qml`.

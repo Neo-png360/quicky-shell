@@ -8,7 +8,7 @@ import Quickshell
 Singleton {
     id: root
 
-    readonly property var names: ["Mockup Green", "Nord Frost"]
+    readonly property var names: ["Mockup Green", "Nord Frost", "Stardust"]
 
     readonly property var presets: ({
         "Mockup Green": {
@@ -20,6 +20,11 @@ Singleton {
             colorIslandBg: "#2E3440", colorBadgeFill: "#88C0D0", colorForeground: "#2E3440",
             colorAccent: "#ECEFF4", colorBorder: "#4C566A", colorText: "#ECEFF4",
             colorUrgent: "#BF616A", colorCapsule: "#E5E9F0"
+        },
+        "Stardust": {
+            colorIslandBg: "#142923", colorBadgeFill: "#E8A355", colorForeground: "#18221D",
+            colorAccent: "#8EE4C4", colorBorder: "#3B5E52", colorText: "#EDF7F1",
+            colorUrgent: "#E9533A", colorCapsule: "#F2F6B6"
         }
     })
 
