@@ -20,3 +20,4 @@ singleton AppService 1.0 AppService.qml
 singleton NotificationService 1.0 NotificationService.qml
 singleton FontService 1.0 FontService.qml
 singleton ClipboardService 1.0 ClipboardService.qml
+singleton TrayService 1.0 TrayService.qml

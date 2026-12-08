@@ -57,29 +57,6 @@ Singleton {
             adapter[key] = Defaults.clone(Defaults.values[key]);
     }
 
-    // One-time migration: move legacy cpu/ram/gpu badges from statusItems into the
-    // dedicated `monitor` island right before `status`.
-    function _migrate() {
-        const monIds = ["cpu", "ram", "gpu"];
-        const curStatus = Array.from(adapter.statusItems ?? []);
-        const legacy = curStatus.filter(id => monIds.indexOf(id) >= 0);
-        if (legacy.length === 0)
-            return;
-        adapter.monitorItems = legacy;
-        adapter.statusItems = curStatus.filter(id => monIds.indexOf(id) < 0);
-        const inAny = [adapter.layoutLeft, adapter.layoutCenter, adapter.layoutRight]
-            .some(arr => Array.from(arr ?? []).indexOf("monitor") >= 0);
-        if (!inAny) {
-            const right = Array.from(adapter.layoutRight ?? []);
-            const at = right.indexOf("status");
-            if (at >= 0)
-                right.splice(at, 0, "monitor");
-            else
-                right.unshift("monitor");
-            adapter.layoutRight = right;
-        }
-    }
-
     FileView {
         id: file
 
@@ -90,12 +67,13 @@ Singleton {
 
         onLoaded: {
             root._lastSaved = root.snapshot();
-            root._migrate();
+            Defaults.migrate(adapter);
         }
         onFileChanged: reload()
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
                 console.info("[ConfigService] creating", path);
+                adapter.schemaVersion = Defaults.values.schemaVersion;
                 root._lastSaved = root.snapshot();
                 writeAdapter();
             } else {
@@ -107,6 +85,9 @@ Singleton {
 
         JsonAdapter {
             id: adapter
+
+            // 0 when missing from older config.json so Defaults.migrate() runs once on upgrade.
+            property int schemaVersion: 0
 
             // Dimensions
             property int barHeight: Defaults.values.barHeight

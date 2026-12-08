@@ -7,6 +7,8 @@
 var maxTags = 9;                  // hard cap on workspace tags shown in the bar
 
 var values = {
+    schemaVersion: 2,             // bumped for one-time layout migrations without overriding manual toggles
+
     // ── Dimensions ─────────────────────────────────────────────
     barHeight: 34,            // 30..42 px, island height
     barMargin: 4,             // 0..18 px, gap between islands and the screen edges
@@ -43,7 +45,7 @@ var values = {
     iconPack: "minimal",          // folder name under assets/icons/
 
     // ── Bar content (ids from ModuleRegistry) ──────────────────
-    layoutLeft: ["settings", "tags"],
+    layoutLeft: ["settings", "tags", "tray"],
     layoutCenter: ["launcher", "window", "spotify"],
     layoutRight: ["monitor", "status", "power"],
     monitorItems: ["cpu", "ram", "gpu"],
@@ -93,4 +95,40 @@ var colorKeys = [
 
 function clone(v) {
     return JSON.parse(JSON.stringify(v));
+}
+
+function hasIsland(adapter, id) {
+    return [adapter.layoutLeft, adapter.layoutCenter, adapter.layoutRight]
+        .some(function(arr) { return Array.from(arr || []).indexOf(id) >= 0; });
+}
+
+// One-time safe upgrades for existing config.json files.
+function migrate(adapter) {
+    // 1) Move legacy cpu/ram/gpu badges from statusItems into the dedicated `monitor` island.
+    var monIds = ["cpu", "ram", "gpu"];
+    var curStatus = Array.from(adapter.statusItems || []);
+    var legacy = curStatus.filter(function(id) { return monIds.indexOf(id) >= 0; });
+    if (legacy.length > 0) {
+        adapter.monitorItems = legacy;
+        adapter.statusItems = curStatus.filter(function(id) { return monIds.indexOf(id) < 0; });
+        if (!hasIsland(adapter, "monitor")) {
+            var right = Array.from(adapter.layoutRight || []);
+            var at = right.indexOf("status");
+            if (at >= 0) right.splice(at, 0, "monitor");
+            else right.unshift("monitor");
+            adapter.layoutRight = right;
+        }
+    }
+
+    // 2) v2: Add the System Tray island right after workspace tags once on upgrade.
+    if ((Number(adapter.schemaVersion) || 0) < 2) {
+        if (!hasIsland(adapter, "tray")) {
+            var left = Array.from(adapter.layoutLeft || []);
+            var tagsAt = left.indexOf("tags");
+            if (tagsAt >= 0) left.splice(tagsAt + 1, 0, "tray");
+            else left.push("tray");
+            adapter.layoutLeft = left;
+        }
+        adapter.schemaVersion = values.schemaVersion;
+    }
 }

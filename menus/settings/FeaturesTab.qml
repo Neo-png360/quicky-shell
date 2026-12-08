@@ -31,6 +31,7 @@ ColumnLayout {
     ]
     readonly property var islands: [
         { id: "tags", label: "Workspace tags", description: "" },
+        { id: "tray", label: "System tray", description: "Background app icons next to workspace tags (auto-hides when empty)." },
         { id: "launcher", label: "App launcher", description: "Center island; type to search, Enter to launch." },
         { id: "window", label: "Active window title", description: "Also hosts the volume / brightness meter." },
         { id: "spotify", label: "Spotify controls", description: "" },

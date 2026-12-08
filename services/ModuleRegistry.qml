@@ -13,6 +13,7 @@ Singleton {
         "settings": "SettingsButton.qml",
         "launcher": "LauncherButton.qml",
         "tags": "TagBar.qml",
+        "tray": "TrayGroup.qml",
         "window": "ActiveWindow.qml",
         "spotify": "SpotifyWidget.qml",
         "monitor": "MonitorGroup.qml",

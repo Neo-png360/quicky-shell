@@ -10,8 +10,9 @@ bar/BarSection.qml         Row of islands loaded by id from ModuleRegistry
 services/                  pragma Singleton state + IPC (qmldir lists every singleton)
 components/                theme-aware primitives (no service IPC, no Process)
 modules/                   bar islands; modules/status/ = badges inside SystemStatusGroup;
-                           modules/tags/ = TagTile delegate
-menus/                     DropdownPopup-rooted panels; menus/settings/ = settings tabs, menus/launcher/ = AppRow
+                           modules/tags/ = TagTile delegate; modules/tray/ = TrayItemTile delegate
+menus/                     DropdownPopup-rooted panels; menus/settings/ = settings tabs, menus/launcher/ = AppRow,
+                           menus/tray/ = TrayMenuRow (QsMenuOpener DBusMenu entries)
 osd/                       click-through overlay layer windows (LevelOsd: volume/brightness meter)
 notifications/             notification popup window + cards (NotificationService)
 scripts/                   standalone CLI helpers invoked via `quicky` (screenshot.sh)
@@ -64,7 +65,7 @@ Every bar button/badge hosts its `DropdownPopup` inside `components/LazyMenu.qml
 `now` (date via `SystemClock`, minute precision at rest and 1 s precision only while `CalendarMenu` is open or `clockFormat` includes `s`), `setSecondsActive(on)`, `format(fmt)`.
 
 ### ModuleRegistry
-`islands` (id → file, including `monitor` → `MonitorGroup.qml`), `monitorBadges` (`cpu`/`ram`/`gpu`), `statusBadges` (id → file), `islandUrl(id)`, `monitorBadgeUrl(id)`, `statusBadgeUrl(id)`.
+`islands` (id → file, including `tray` → `TrayGroup.qml` and `monitor` → `MonitorGroup.qml`), `monitorBadges` (`cpu`/`ram`/`gpu`), `statusBadges` (id → file), `islandUrl(id)`, `monitorBadgeUrl(id)`, `statusBadgeUrl(id)`.
 
 ### MangoService — `mmsg watch all-monitors` (one JSON line per update)
 - `available: bool` — stream connected and a snapshot parsed.
@@ -117,6 +118,10 @@ Server lives in a `LazyLoader` active only while `notificationsEnabled` (one dae
 DBus name). `enabled popups` (newest first, max 5) `count maxPopups` · `dismiss(n) expire(n) clearAll() timeoutMs(n) iconSource(n)`.
 Window `notifications/NotificationPopups.qml` (top-right of the focused monitor) + `NotificationCard.qml`
 (hover pauses the timeout, critical = no timeout + urgent border, actions as buttons, click = default action).
+
+### TrayService — `Quickshell.Services.SystemTray` (StatusNotifierItem over DBus, no CLI)
+`items` (`SystemTray.items.values`) `count` `hasItems` · `labelFor(item)` `subtitleFor(item)` `needsAttention(item)` `contains(item)`.
+Island `modules/TrayGroup.qml` (id `tray`, placed in `layoutLeft` right after `tags`, `shown: TrayService.hasItems`), tiles `modules/tray/TrayItemTile.qml`, and one shared lazy `menus/TrayMenu.qml` (+ `menus/tray/TrayMenuRow.qml`) rendering DBusMenu entries & nested submenus via `QsMenuOpener`.
 
 ### SystemStatsService — /proc (FileView) + `nvidia-smi`
 `cpu ram gpu` (0..100) `cpuThreads ramUsedGiB ramTotalGiB gpuAvailable gpuSleeping gpuMemUsedMiB gpuMemTotalMiB gpuTemp gpuName interval`

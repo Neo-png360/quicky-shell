@@ -44,6 +44,7 @@ PanelWindow {
         popup._anchorLeft = popup.anchorItem.mapToItem(null, 0, 0).x;
         popup._anchorWidth = popup.anchorItem.width;
     }
+    onAnchorItemChanged: if (popup.isOpen) popup._place()
     readonly property real _panelX: {
         const w = popup.width, pw = popup.panelWidth, m = Theme.edgeMargin;
         let x;
