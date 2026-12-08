@@ -26,7 +26,7 @@ Item {
 
     readonly property real ratio: to > from ? Math.max(0, Math.min(1, (shownValue - from) / (to - from))) : 0
     readonly property real handleSize: height
-    readonly property real trackHeight: Math.max(12, Math.round(height * 0.72))
+    readonly property real trackHeight: handleSize
 
     function snap(v) {
         let r = Math.max(from, Math.min(to, v));
@@ -41,7 +41,7 @@ Item {
         return snap(from + Math.max(0, Math.min(1, t)) * (to - from));
     }
 
-    // Thick horizontal Material-style pill track with full-height rounded fill capsule.
+    // Full-height horizontal Material-style pill track (same height as the handle ball).
     Rectangle {
         id: track
         anchors.verticalCenter: parent.verticalCenter
@@ -53,7 +53,7 @@ Item {
 
         Rectangle {
             x: 0
-            width: Math.max(0, Math.min(parent.width, handle.x + handle.width / 2))
+            width: Math.max(0, Math.min(parent.width, handle.x + handle.width))
             height: parent.height
             radius: parent.radius
             color: root.fillColor
