@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Map MangoWM `focus_color` to badge fill & drop `maximized_screen_color`
+- **Summary:** Changed `MangoThemeService` to pass `colorBadgeFill` as MangoWM's `focus_color` (instead of `colorAccent`) and removed `maximized_screen_color` from `scripts/sync-mango-theme.sh` so only `focus_color`, `border_color`, and `urgent_color` are written.
+- **Files:** `services/MangoThemeService.qml`, `scripts/sync-mango-theme.sh`.
+- **Status:** UNVERIFIED (live MangoWM); verified via sandbox script tests and QML static check.
+
 ### 2026-12-08 — Antigravity: Fix MangoWM border color keywords (`snake_case`)
 - **Summary:** Updated `scripts/sync-mango-theme.sh` to emit MangoWM's current snake_case appearance keys (`focus_color`, `border_color`, `urgent_color`, `maximized_screen_color`) instead of the removed pre-0.18 names (`focuscolor`, `bordercolor`, `urgentcolor`, `maximizescreencolor`) that triggered `Unknown keyword: focuscolor`.
 - **Files:** `scripts/sync-mango-theme.sh`.

@@ -12,7 +12,7 @@ Singleton {
     readonly property bool enabled: o.syncMangoBorders
     readonly property string scriptPath: Quickshell.shellPath("scripts/sync-mango-theme.sh")
     readonly property string syncKey: enabled
-        ? [o.colorAccent, o.colorBorder, o.colorUrgent, o.colorBadgeFill].join("|")
+        ? [o.colorBadgeFill, o.colorBorder, o.colorUrgent].join("|")
         : "off"
 
     property bool _ready: false
@@ -46,7 +46,7 @@ Singleton {
             return;
         root._pendingKey = key;
         syncProc.command = root.enabled
-            ? ["bash", root.scriptPath, "apply", o.colorAccent, o.colorBorder, o.colorUrgent, o.colorBadgeFill]
+            ? ["bash", root.scriptPath, "apply", o.colorBadgeFill, o.colorBorder, o.colorUrgent]
             : ["bash", root.scriptPath, "clear"];
         syncProc.running = true;
     }
