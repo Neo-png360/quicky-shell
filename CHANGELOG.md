@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Fix PipeWire (`wpctl`) audio device list & auto-fallback
+- **Summary:** Replaced `LC_ALL=C` with `LC_ALL=C.UTF-8` on `wpctl`/`nmcli` processes (GLib `g_print` turned `wpctl status` tree chars into `?`, causing `No devices found`), broadened `parseDevices`/`parseName` (including GLib `?` fallback, `Filters` audio sinks/sources, and fallback name keys), stopped `nameProc` from overwriting active device names, set `Process.command` explicitly on launch, added hung-process timeout + stderr logging, and added automatic `pulseaudio` fallback when `wpctl` fails in `auto` mode.
+- **Files:** `services/AudioCommands.js`, `services/audio/AudioChannel.qml`, `services/AudioService.qml`, `services/NetworkService.qml`, `services/network/WiredStatus.qml`.
+- **Status:** UNVERIFIED (live MangoWM); verified via Node.js parser/pipeline tests and QML static audit.
+
 ### 2026-12-08 — Antigravity: Memory/CPU optimizations and bug fixes
 - **Summary:** Removed per-icon GPU FBO layers (`ThemedIcon`), skipped 100 px default-font probe, unloaded `fc-list` buffer/list when `FontPicker` closes, gated audio/brightness/network/layout/power-profile polling on visible badges or open menus, replaced brightness/wired polling forks with in-process sysfs `FileView`, and fixed TrayMenu first-open grace timer, list selection clamping, FontPicker scroll/bounds, cold-start brightness IPC, and clipboard clear race.
 - **Files:** `components/ThemedIcon.qml`, `components/LazyMenu.qml`, `components/DropdownPopup.qml`, `bar/Bar.qml`, `services/{ConfigService,Theme,FontService,BrightnessService,PowerProfileService,AudioService,NetworkService,LayoutService,SystemStatsService,ClipboardService}.qml`, `services/{audio/AudioChannel,network/WiredStatus}.qml`, `menus/{PowerMenu,BatteryMenu,TrayMenu,ClipboardMenu,LauncherMenu,settings/FontPicker}.qml`.

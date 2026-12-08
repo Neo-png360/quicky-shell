@@ -27,15 +27,15 @@ function getState(backend, kind) {
     const t = target(backend, kind);
     if (backend === "pipewire")
         return ["wpctl", "get-volume", t];
-    return ["sh", "-c", "pactl get-" + kind + "-volume " + t + "; pactl get-" + kind + "-mute " + t];
+    return ["sh", "-c", "pactl get-" + kind + "-volume " + t + " && pactl get-" + kind + "-mute " + t];
 }
 
 // -> { volume: 0..1, muted: bool } or null when the output is not understood.
 function parseState(backend, text) {
     const s = String(text || "");
     if (backend === "pipewire") {
-        const m = /Volume:\s*([0-9]*\.?[0-9]+)/.exec(s);
-        return m ? { volume: parseFloat(m[1]), muted: s.indexOf("[MUTED]") >= 0 } : null;
+        const m = /Volume:\s*([0-9]+(?:[.,][0-9]+)?|\.[0-9]+)/.exec(s);
+        return m ? { volume: parseFloat(m[1].replace(",", ".")), muted: s.indexOf("[MUTED]") >= 0 } : null;
     }
     const v = /\/\s*(\d+)%/.exec(s);          // "Volume: front-left: 29491 /  45% / ..."
     return v ? { volume: parseInt(v[1], 10) / 100, muted: /Mute:\s*yes/i.test(s) } : null;
@@ -48,14 +48,20 @@ function getName(backend, kind) {
     return ["sh", "-c",
         "d=$(pactl get-default-" + kind + "); pactl list " + kind + "s | "
         + "awk -v d=\"$d\" '$1==\"Name:\"{f=($2==d)} "
-        + "f && $1==\"Description:\"{sub(/^[ \\t]*Description: /,\"\"); print; exit}'"];
+        + "f && $1==\"Description:\"{sub(/^[ \\t]*Description:[ \\t]*/,\"\"); print; exit}'"];
 }
 
 function parseName(backend, text) {
     const s = String(text || "");
     if (backend === "pipewire") {
-        const m = /node\.description\s*=\s*"([^"]*)"/.exec(s) || /node\.nick\s*=\s*"([^"]*)"/.exec(s);
-        return m ? m[1] : "";
+        const keys = ["node.description", "device.description", "node.nick", "media.name", "node.name"];
+        for (const k of keys) {
+            const re = new RegExp("(?:^|[\\s*])" + k.replace(/\./g, "\\.") + "\\s*=\\s*\"?([^\"\\r\\n]+?)\"?\\s*$", "m");
+            const m = re.exec(s);
+            if (m && m[1].trim() !== "")
+                return m[1].trim();
+        }
+        return "";
     }
     return s.split("\n")[0].trim();
 }
@@ -80,9 +86,10 @@ function listDevices(backend, kind) {
         return ["wpctl", "status"];
     return ["sh", "-c",
         "d=$(pactl get-default-" + kind + "); pactl list " + kind + "s | "
-        + "awk -v d=\"$d\" '$1==\"Name:\"{id=$2; next} "
-        + "$1==\"Description:\"{sub(/^[ \\t]*Description: /,\"\"); "
-        + "if (id!=\"\" && id !~ /\\.monitor$/) printf \"%d\\t%s\\t%s\\n\", (id==d), id, $0}'"];
+        + "awk -v d=\"$d\" '/^(Sink|Source) #/{id=\"\"; next} "
+        + "$1==\"Name:\"{id=$2; next} "
+        + "$1==\"Description:\"{sub(/^[ \\t]*Description:[ \\t]*/,\"\"); "
+        + "if (id!=\"\" && id !~ /\\.monitor$/) printf \"%d\\t%s\\t%s\\n\", (id==d), id, $0; id=\"\"}'"];
 }
 
 // -> [{ id: string, name: string, active: bool }]
@@ -91,18 +98,26 @@ function parseDevices(backend, kind, text) {
     const lines = String(text || "").split("\n");
     if (backend === "pipewire") {
         const want = kind === "source" ? "Sources" : "Sinks";
-        let inAudio = false, inSection = false;
+        const filterTag = kind === "source" ? "[Audio/Source]" : "[Audio/Sink]";
+        let inAudio = false, section = "";
         for (const raw of lines) {
             const line = raw.replace(/\r$/, "");
-            if (/^Audio\b/.test(line)) { inAudio = true; inSection = false; continue; }
-            if (inAudio && /^[A-Z]/.test(line)) { inAudio = false; inSection = false; continue; }
+            if (/^\s*Audio\s*$/.test(line)) { inAudio = true; section = ""; continue; }
+            if (inAudio && /^[A-Z]/.test(line)) { inAudio = false; section = ""; continue; }
             if (!inAudio) continue;
-            const hdr = /^[ │|]*[├└+|\\][─-]+\s*(.+?):\s*$/.exec(line);
-            if (hdr) { inSection = hdr[1].trim() === want; continue; }
-            if (!inSection) continue;
-            const m = /^[ │|]*(\*)?\s*(\d+)\.\s+(.+?)(?:\s+\[vol:[^\]]*\])?\s*$/.exec(line);
-            if (m)
-                out.push({ id: m[2], name: m[3].trim(), active: m[1] === "*" });
+            // Match UTF-8 (├─/└─), ASCII (|-/+-/\-), and GLib C-locale fallback (??) headers.
+            const hdr = /^[\s│|?]*[├└+|\\?][─?-]+\s*([A-Za-z][A-Za-z ]*?):\s*$/.exec(line);
+            if (hdr) { section = hdr[1].trim(); continue; }
+            if (section !== want && section !== "Filters") continue;
+            const m = /^[\s│|?]*(\*)?\s*(\d+)\.\s+(.+?)\s*$/.exec(line);
+            if (!m) continue;
+            let name = m[3].replace(/\s*\[vol:[^\]]*\]/g, "").trim();
+            if (section === "Filters") {
+                if (name.indexOf(filterTag) < 0) continue;
+                name = name.replace(filterTag, "").trim();
+            }
+            if (name !== "")
+                out.push({ id: m[2], name: name, active: m[1] === "*" });
         }
         return out;
     }
@@ -120,4 +135,8 @@ function setDefault(backend, kind, id) {
     if (backend === "pipewire")
         return ["wpctl", "set-default", String(id)];
     return ["pactl", "set-default-" + kind, String(id)];
+}
+
+function deviceSig(list) {
+    return list.map(d => d.id + "\u0001" + d.name + "\u0001" + (d.active ? "1" : "0")).join("\u0002");
 }

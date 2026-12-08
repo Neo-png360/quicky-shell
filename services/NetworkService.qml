@@ -155,7 +155,7 @@ Singleton {
         id: radioProc
         property bool began: false
         command: ["nmcli", "-t", "-f", "WIFI", "radio"]
-        environment: ({ LC_ALL: "C" })
+        environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: root._parseRadio(this.text) }
         onStarted: radioProc.began = true
         onRunningChanged: root._checkStart(radioProc)
@@ -167,7 +167,7 @@ Singleton {
         property var outText: null
         property int code: -1
         command: ["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no"]
-        environment: ({ LC_ALL: "C" })
+        environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: { listProc.outText = this.text; root._applyList(); } }
         onStarted: listProc.began = true
         onExited: (exitCode, exitStatus) => { listProc.code = exitCode; root._applyList(); }
@@ -177,7 +177,7 @@ Singleton {
     Process {
         id: actionProc
         property bool began: false
-        environment: ({ LC_ALL: "C" })
+        environment: ({ LC_ALL: "C.UTF-8" })
         onStarted: actionProc.began = true
         onExited: (exitCode, exitStatus) => {
             if (exitCode !== 0) console.warn("[NetworkService]", root._actionText, "exited with code", exitCode);

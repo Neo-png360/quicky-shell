@@ -110,7 +110,7 @@ Scope {
         id: nmProc
         property bool began: false
         command: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
-        environment: ({ LC_ALL: "C" })
+        environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: root._parseNm(this.text) }
         onStarted: nmProc.began = true
         onRunningChanged: {

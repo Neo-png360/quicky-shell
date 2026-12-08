@@ -19,8 +19,11 @@ Singleton {
     readonly property string backend: {
         if (!live)
             return "none";
-        if (backendSetting === "auto")
+        if (backendSetting === "auto") {
+            if (_pwFallback && _detected.indexOf("pulseaudio") >= 0)
+                return "pulseaudio";
             return _detected[0] ?? "none";
+        }
         return _detected.indexOf(backendSetting) >= 0 ? backendSetting : "none";
     }
     readonly property string backendLabel: Cmd.labels[backend] ?? backend
@@ -39,17 +42,18 @@ Singleton {
     readonly property var inputs: inCh.devices
 
     property var _detected: []
+    property bool _pwFallback: false
     property int _menuOpenCount: 0
     readonly property bool _detailActive: _menuOpenCount > 0
+
+    onBackendSettingChanged: root._pwFallback = false
 
     function setMenuOpen(open) {
         const prev = root._menuOpenCount;
         root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
         if (prev === 0 && root._menuOpenCount > 0) {
-            outCh.refreshState();
-            outCh.refreshName();
-            outCh.refreshDevices();
-            inCh.refresh();
+            outCh.refresh(true);
+            inCh.refresh(true);
         } else if (prev > 0 && root._menuOpenCount === 0) {
             outCh.clearDevices();
             inCh.clearDevices();
@@ -78,6 +82,7 @@ Singleton {
 
     // Re-scan for installed audio tools (e.g. after installing one).
     function redetect() {
+        root._pwFallback = false;
         if (!detectProc.running)
             detectProc.running = true;
     }
@@ -89,6 +94,16 @@ Singleton {
         pollState: root._detailActive || ConfigService.statusBadgeShown("volume")
         pollName: root._detailActive
         placeholderName: !root.live ? "Audio control off" : root.backend === "none" ? "No audio tool found" : "No output device"
+        onFailStreakChanged: {
+            if (root.backendSetting !== "auto" || outCh.failStreak < 2)
+                return;
+            if (root.backend === "pipewire" && root._detected.indexOf("pulseaudio") >= 0) {
+                console.warn("[AudioService] PipeWire failed; falling back to PulseAudio (pactl)");
+                root._pwFallback = true;
+            } else if (root._pwFallback && root.backend === "pulseaudio") {
+                root._pwFallback = false;
+            }
+        }
     }
 
     AudioChannel {
