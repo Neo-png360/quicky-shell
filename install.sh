@@ -407,6 +407,11 @@ else
     done < <(find "$old_root" -mindepth 1 -maxdepth 1 -print0)
   fi
 
+  repo_url="${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell}"
+  repo_url="${repo_url%.git}"
+  repo_branch="${QUICKY_BRANCH:-$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)}"
+  [[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
+
   if (( ! KEEP_SRC )); then
     real_home="$(readlink -f "$HOME")"
     if [[ -n "$real_src" && "$real_src" != "/" && "$real_src" != "$real_home" \
@@ -420,8 +425,12 @@ else
 fi
 
 # ── 3. Launcher command on PATH (`quicky`) ──────────────────────
-repo_branch="$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-[[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
+repo_url="${repo_url:-${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell}}"
+repo_url="${repo_url%.git}"
+if [[ -z "${repo_branch:-}" ]]; then
+  repo_branch="${QUICKY_BRANCH:-$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)}"
+  [[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
+fi
 
 tmp_bin="$(mktemp)"
 if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
@@ -429,6 +438,7 @@ if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
 else
   printf -v dir_line 'DIR=%q' "$INSTALL_DIR"
 fi
+printf -v repo_line 'REPO="${QUICKY_REPO:-%s}"' "$repo_url"
 printf -v branch_line 'BRANCH="${QUICKY_BRANCH:-%s}"' "$repo_branch"
 
 {
@@ -442,20 +452,32 @@ fi
 if [[ "${1:-}" == "update" ]]; then
   set -euo pipefail
   shift
-  REPO="${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell.git}"
 WRAPPER_HEAD
+  printf '  %s\n' "$repo_line"
+  printf '  REPO="${REPO%%.git}"\n'
   printf '  %s\n' "$branch_line"
   cat <<'WRAPPER_TAIL'
+  ARCHIVE="$REPO/archive/refs/heads/$BRANCH.tar.gz"
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/quicky-update.XXXXXX")"
   trap 'rm -rf "$tmp"' EXIT INT TERM
+  mkdir -p "$tmp/src"
   echo "Updating quicky-shell ($BRANCH)..."
-  if command -v git >/dev/null 2>&1; then
-    git clone --depth 1 --branch "$BRANCH" "$REPO" "$tmp/src"
+  if command -v curl >/dev/null 2>&1 && curl -fsSL "$ARCHIVE" -o "$tmp/src.tar.gz" 2>/dev/null; then
+    tar -xz --strip-components=1 -C "$tmp/src" -f "$tmp/src.tar.gz"
+  elif command -v wget >/dev/null 2>&1 && wget -qO "$tmp/src.tar.gz" "$ARCHIVE" 2>/dev/null; then
+    tar -xz --strip-components=1 -C "$tmp/src" -f "$tmp/src.tar.gz"
+  elif command -v git >/dev/null 2>&1 && rm -rf "$tmp/src" && {
+    GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --depth 1 --branch "$BRANCH" "$REPO.git" "$tmp/src" 2>/dev/null ||
+    { rm -rf "$tmp/src" && GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch "$BRANCH" "$REPO.git" "$tmp/src" 2>/dev/null; };
+  }; then
+    :
   else
-    mkdir -p "$tmp/src"
-    curl -fsSL "${REPO%.git}/archive/refs/heads/$BRANCH.tar.gz" | tar -xz --strip-components=1 -C "$tmp/src"
+    echo "Error: failed to download quicky-shell ($BRANCH) without login." >&2
+    echo "Check your internet connection, or make sure $REPO is public on GitHub." >&2
+    exit 1
   fi
-  INSTALL_DIR="$DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" bash "$tmp/src/install.sh" --keep-source --restart "$@"
+  INSTALL_DIR="$DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" QUICKY_REPO="$REPO" QUICKY_BRANCH="$BRANCH" \
+    bash "$tmp/src/install.sh" --keep-source --restart "$@"
   exit 0
 fi
 exec qs -p "$DIR" "$@"

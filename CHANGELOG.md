@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Universal login-free `quicky update`
+- **Summary:** Switched `quicky update` to prefer anonymous HTTPS tarball downloads (`curl` / `wget`) with non-interactive `git` fallback (`GIT_TERMINAL_PROMPT=0`), preserving repo/branch without `.git` and never prompting for credentials.
+- **Files:** `install.sh`, `README.md`.
+- **Status:** VERIFIED via sandbox HTTP + fallback tests.
+
 ### 2026-12-08 — Antigravity: Stronger frosted blur range (100% solid → 20% almost invisible)
 - **Summary:** Mapped frosted opacity with a quadratic curve (`100%` = solid `1.0` with no blur/sheen, `20%` = `0.03` almost invisible), scaled `FrostSheen` and frosted `surface` alpha accordingly, and disabled `BackgroundEffect.blurRegion` at `100%`.
 - **Files:** `services/Theme.qml`, `components/FrostSheen.qml`, `components/IslandContainer.qml`, `components/DropdownPopup.qml`, `osd/LevelOsd.qml`, `notifications/NotificationPopups.qml`, `notifications/NotificationCard.qml`.

@@ -40,6 +40,11 @@ pull-down menu.
   falls back to Noto Sans.
 
 ## Install (Arch, CachyOS and other Arch-based systems)
+No GitHub account or `git` required:
+```bash
+tmp=$(mktemp -d) && curl -fsSL https://github.com/Neo-png360/quicky-shell/archive/refs/heads/experimental.tar.gz | tar -xz --strip-components=1 -C "$tmp" && bash "$tmp/install.sh"
+```
+Or via `git`:
 ```bash
 git clone -b experimental https://github.com/Neo-png360/quicky-shell.git
 cd quicky-shell
