@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Fix MangoWM border color keywords (`snake_case`)
+- **Summary:** Updated `scripts/sync-mango-theme.sh` to emit MangoWM's current snake_case appearance keys (`focus_color`, `border_color`, `urgent_color`, `maximized_screen_color`) instead of the removed pre-0.18 names (`focuscolor`, `bordercolor`, `urgentcolor`, `maximizescreencolor`) that triggered `Unknown keyword: focuscolor`.
+- **Files:** `scripts/sync-mango-theme.sh`.
+- **Status:** UNVERIFIED (live MangoWM); verified against upstream `mangowm/mango` (`src/config/option_defs.c`, `docs/visuals/theming.md`, `assets/config.conf`) and sandbox script tests.
+
 ### 2026-12-08 — Antigravity: Sync MangoWM window border colors with Quicky theme
 - **Summary:** Added `scripts/sync-mango-theme.sh` and `MangoThemeService` to sync `focuscolor`, `bordercolor`, `urgentcolor`, and `maximizescreencolor` into `~/.config/mango/cfg/quicky-theme.conf` (sourced by `quicky-quickshell.conf`) and hot-reload MangoWM via `mmsg dispatch reload_config`, with a `Sync window borders` toggle (`syncMangoBorders`) in Settings → Theme.
 - **Files:** `scripts/sync-mango-theme.sh`, `services/MangoThemeService.qml`, `services/qmldir`, `services/ConfigDefaults.js`, `services/ConfigService.qml`, `shell.qml`, `menus/settings/ThemeTab.qml`, `install.sh`.
