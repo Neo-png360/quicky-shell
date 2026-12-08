@@ -45,7 +45,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-osd"
-    BackgroundEffect.blurRegion: Theme.frosted && osd.visible ? blurRegion : null
+    BackgroundEffect.blurRegion: Theme.menuFrosted && osd.visible ? blurRegion : null
 
     Region {
         id: blurRegion
@@ -125,7 +125,7 @@ PanelWindow {
             y: (1 - card.openProgress) * -8
         }
 
-        FrostSheen {}
+        FrostSheen { strength: Theme.menuFrostStrength }
 
         RowLayout {
             anchors.fill: parent

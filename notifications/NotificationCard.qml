@@ -39,7 +39,7 @@ Rectangle {
         NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
     }
 
-    FrostSheen {}
+    FrostSheen { strength: Theme.menuFrostStrength }
 
     NumberAnimation on remaining {
         id: countdown

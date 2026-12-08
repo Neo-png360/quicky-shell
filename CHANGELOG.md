@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Stronger frosted blur range (100% solid → 20% almost invisible)
+- **Summary:** Mapped frosted opacity with a quadratic curve (`100%` = solid `1.0` with no blur/sheen, `20%` = `0.03` almost invisible), scaled `FrostSheen` and frosted `surface` alpha accordingly, and disabled `BackgroundEffect.blurRegion` at `100%`.
+- **Files:** `services/Theme.qml`, `components/FrostSheen.qml`, `components/IslandContainer.qml`, `components/DropdownPopup.qml`, `osd/LevelOsd.qml`, `notifications/NotificationPopups.qml`, `notifications/NotificationCard.qml`.
+- **Status:** UNVERIFIED (live MangoWM); verified via QML static audit.
+
 ### 2026-12-08 — Antigravity: Tray v3 relocation, separate Window opacity, centered clipboard fallback
 - **Summary:** Added `schemaVersion: 3` migration moving `tray` out of `layoutRight`/`layoutCenter` to right after `tags` in `layoutLeft` (and persisting migrations on load); added separate `windowOpacity` setting/slider for floating windows; started `ClipboardService` at shell boot and added centered `ClipboardMenu` overlay when the clipboard bar widget is disabled.
 - **Files:** `services/ConfigDefaults.js`, `services/ConfigService.qml`, `services/Theme.qml`, `menus/settings/EffectsTab.qml`, `menus/settings/FeaturesTab.qml`, `shell.qml`, `bar/Bar.qml`.

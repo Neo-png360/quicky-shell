@@ -87,8 +87,12 @@ Singleton {
 
     // ── Colors ──────────────────────────────────────────────────
     readonly property bool frosted: o.compositorBlur
-    readonly property real islandOpacity: frosted ? o.islandOpacity * 0.72 : o.islandOpacity
-    readonly property real menuOpacity: frosted ? o.windowOpacity * 0.72 : o.windowOpacity
+    readonly property real islandOpacity: frosted ? frostedAlpha(o.islandOpacity) : o.islandOpacity
+    readonly property real menuOpacity: frosted ? frostedAlpha(o.windowOpacity) : o.windowOpacity
+    readonly property bool islandFrosted: frosted && islandOpacity < 0.995
+    readonly property bool menuFrosted: frosted && menuOpacity < 0.995
+    readonly property real islandFrostStrength: islandFrosted ? Math.min(1, islandOpacity * 2.5) * (1 - islandOpacity) : 0
+    readonly property real menuFrostStrength: menuFrosted ? Math.min(1, menuOpacity * 2.5) * (1 - menuOpacity) : 0
 
     readonly property color islandBg: Qt.alpha(o.colorIslandBg, islandOpacity)
     readonly property color badgeFill: o.colorBadgeFill
@@ -101,15 +105,15 @@ Singleton {
     readonly property color textDim: Qt.alpha(o.colorText, 0.6)
     readonly property color textFaint: Qt.alpha(o.colorText, 0.35)
     readonly property color border: Qt.alpha(o.colorBorder, o.borderOpacity)
-    readonly property color frostTint: Qt.alpha(o.colorText, 0.06)
+    readonly property color frostTint: Qt.alpha(o.colorText, 0.12)
 
     readonly property color menuBg: Qt.alpha(o.colorIslandBg, menuOpacity)
     readonly property color islandBorder: compositeOver(islandBg, border)
     readonly property color menuBorder: compositeOver(menuBg, border)
-    readonly property color surface: frosted ? Qt.alpha(o.colorText, 0.08)
-                                             : Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.07))
-    readonly property color surfaceHover: frosted ? Qt.alpha(o.colorText, 0.16)
-                                                  : Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.13))
+    readonly property color surface: menuFrosted ? Qt.alpha(o.colorText, 0.03 + 0.07 * menuOpacity)
+                                                 : Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.07))
+    readonly property color surfaceHover: menuFrosted ? Qt.alpha(o.colorText, 0.09 + 0.09 * menuOpacity)
+                                                      : Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.13))
     readonly property color badgeHover: Qt.lighter(o.colorBadgeFill, 1.12)
     readonly property color badgePressed: Qt.darker(o.colorBadgeFill, 1.15)
     readonly property color badgeDisabled: Qt.alpha(o.colorBadgeFill, 0.28)
@@ -124,6 +128,12 @@ Singleton {
     // Scale a base duration (ms) by the animation speed multiplier; 0 when disabled.
     function dur(ms) {
         return animEnabled ? Math.round(ms * o.animationSpeed) : 0;
+    }
+
+    // 20% slider -> 0.03 (almost invisible), 100% -> 1.0 (solid, no blur).
+    function frostedAlpha(v) {
+        const t = Math.max(0, Math.min(1, (v - 0.2) / 0.8));
+        return 0.03 + 0.97 * t * t;
     }
 
     // Porter-Duff source-over composite of `fg` on top of `bg`.

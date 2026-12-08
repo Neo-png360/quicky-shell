@@ -73,7 +73,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-menu"
     WlrLayershell.keyboardFocus: popup.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    BackgroundEffect.blurRegion: Theme.frosted && popup.visible ? blurRegion : null
+    BackgroundEffect.blurRegion: Theme.menuFrosted && popup.visible ? blurRegion : null
 
     Region {
         id: blurRegion
@@ -180,7 +180,7 @@ PanelWindow {
 
             Behavior on color { ColorAnimation { duration: Theme.durNormal } }
 
-            FrostSheen {}
+            FrostSheen { strength: Theme.menuFrostStrength }
         }
 
         ColumnLayout {

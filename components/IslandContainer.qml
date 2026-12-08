@@ -38,7 +38,7 @@ Item {
             ColorAnimation { duration: Theme.durNormal }
         }
 
-        FrostSheen {}
+        FrostSheen { strength: Theme.islandFrostStrength }
     }
 
     RowLayout {

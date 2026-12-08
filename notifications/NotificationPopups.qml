@@ -38,7 +38,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-notifications"
-    BackgroundEffect.blurRegion: Theme.frosted && win.visible ? blurRegion : null
+    BackgroundEffect.blurRegion: Theme.menuFrosted && win.visible ? blurRegion : null
 
     Region {
         id: blurRegion
