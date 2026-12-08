@@ -12,16 +12,28 @@ Singleton {
         .filter(e => e && !e.noDisplay && String(e.name ?? "") !== "")
         .sort((a, b) => String(a.name).localeCompare(String(b.name)))
 
-    // Pre-lowercased search index built once per apps change, avoiding regex/split churn per keystroke.
-    readonly property var _index: root.apps.map(e => {
-        const name = String(e.name).toLowerCase();
-        const extra = [e.genericName, e.comment, e.id].concat(Array.from(e.keywords ?? []))
-                          .join(" ").toLowerCase();
-        return { e: e, name: name, words: name.split(/[\s\-_.]+/), extra: extra };
-    })
-
+    // Search index and icon path cache are built lazily while LauncherMenu is open and
+    // cleared on close via releaseCache() so closed launcher state takes minimal RAM.
+    property var _index: null
     property var _iconCache: ({})
-    onAppsChanged: root._iconCache = ({})
+    onAppsChanged: root.releaseCache()
+
+    function releaseCache() {
+        root._index = null;
+        root._iconCache = ({});
+    }
+
+    function _ensureIndex() {
+        if (root._index !== null)
+            return root._index;
+        root._index = root.apps.map(e => {
+            const name = String(e.name).toLowerCase();
+            const extra = [e.genericName, e.comment, e.id].concat(Array.from(e.keywords ?? []))
+                              .join(" ").toLowerCase();
+            return { e: e, name: name, words: name.split(/[\s\-_.]+/), extra: extra };
+        });
+        return root._index;
+    }
 
     // Ranked matches: name starts with → word in name starts with → name contains →
     // generic name / keywords / comment contain. Empty query = every app.
@@ -31,7 +43,7 @@ Singleton {
         if (q === "")
             return root.apps.slice(0, max);
         const buckets = [[], [], [], []];
-        for (const item of root._index) {
+        for (const item of root._ensureIndex()) {
             if (item.name.startsWith(q))
                 buckets[0].push(item.e);
             else if (item.words.some(w => w.startsWith(q)))

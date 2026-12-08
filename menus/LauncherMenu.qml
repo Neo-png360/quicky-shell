@@ -44,6 +44,7 @@ DropdownPopup {
         if (root.visible)
             Qt.callLater(() => field.focusInput());
     }
+    Component.onDestruction: AppService.releaseCache()
 
     Timer {
         // Second attempt once the surface has its keyboard focus (first open after start).

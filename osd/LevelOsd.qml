@@ -136,7 +136,7 @@ PanelWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: Math.max(10, Math.round(12 * Theme.fontScale))
+                implicitHeight: Math.max(6, Math.min(Math.round(16 * Theme.fontScale), Math.round(Theme.sliderThickness * 0.72 * Theme.fontScale)))
                 radius: height / 2
                 color: Theme.surfaceHover
 

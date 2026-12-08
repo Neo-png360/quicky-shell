@@ -9,7 +9,7 @@ import "../services"
 //   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
 //   bind=SUPER,p,spawn,quicky ipc call bar togglePower
 // Menu names: settings launcher spotify clipboard layout volume brightness network bluetooth
-// battery cpu ram gpu calendar power powerOverlay.
+// battery monitor (or cpu/ram/gpu) calendar power powerOverlay.
 // NOTE: menus are overlay layer surfaces that request exclusive keyboard focus; a compositor
 // may refuse focus that wasn't triggered by a click, so a menu opened from a keybind could
 // close immediately on some setups.
@@ -23,7 +23,8 @@ IpcHandler {
     }
 
     function toggleMenu(name: string): void {
-        PopupService.toggle(PopupService.makeId(name, focusedScreen()));
+        const target = (name === "cpu" || name === "ram" || name === "gpu") ? "monitor" : name;
+        PopupService.toggle(PopupService.makeId(target, focusedScreen()));
     }
 
     function togglePower(): void {

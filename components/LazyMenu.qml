@@ -22,10 +22,15 @@ Scope {
 
     Component.onCompleted: if (root.isOpen) root._alive = true
     onIsOpenChanged: {
-        if (root.isOpen)
+        if (root.isOpen) {
+            unloadGuard.stop();
             root._alive = true;
-        else if (!loader.item || !loader.item.visible)
+        } else if (!loader.item || !loader.item.visible) {
+            unloadGuard.stop();
             root._alive = false;
+        } else {
+            unloadGuard.restart();
+        }
     }
 
     LazyLoader {
@@ -39,10 +44,18 @@ Scope {
         target: loader.item
         ignoreUnknownSignals: true
         function onClosed() {
+            unloadGuard.stop();
             Qt.callLater(() => {
                 if (root && !root.isOpen)
                     root._alive = false;
             });
         }
+    }
+
+    // Failsafe: guarantees the PanelWindow unloads even if a close animation is interrupted.
+    Timer {
+        id: unloadGuard
+        interval: Theme.durFast + 180
+        onTriggered: if (!root.isOpen) root._alive = false
     }
 }

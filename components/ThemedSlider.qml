@@ -26,7 +26,8 @@ Item {
 
     readonly property real ratio: to > from ? Math.max(0, Math.min(1, (shownValue - from) / (to - from))) : 0
     readonly property real handleSize: height
-    readonly property real trackHeight: handleSize
+    readonly property real trackHeight: Math.max(4, Math.min(handleSize, Math.round(Theme.sliderThickness * Theme.fontScale)))
+    readonly property real _trackInset: (handleSize - trackHeight) / 2
 
     function snap(v) {
         let r = Math.max(from, Math.min(to, v));
@@ -41,19 +42,20 @@ Item {
         return snap(from + Math.max(0, Math.min(1, t)) * (to - from));
     }
 
-    // Full-height horizontal Material-style pill track (same height as the handle ball).
+    // Horizontal Material-style pill track whose thickness follows Theme.sliderThickness (6..24 px).
+    // At any thickness, fill stays centered behind the ball at 0% and flush at 100%.
     Rectangle {
         id: track
         anchors.verticalCenter: parent.verticalCenter
-        x: 0
-        width: root.width
+        x: root._trackInset
+        width: Math.max(0, root.width - root._trackInset * 2)
         height: root.trackHeight
         radius: height / 2
         color: Theme.surfaceHover
 
         Rectangle {
             x: 0
-            width: Math.max(0, Math.min(parent.width, handle.x + handle.width))
+            width: Math.max(0, Math.min(parent.width, handle.x + root.trackHeight))
             height: parent.height
             radius: parent.radius
             color: root.fillColor

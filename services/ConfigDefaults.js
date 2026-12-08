@@ -11,6 +11,7 @@ var values = {
     barHeight: 34,            // 30..42 px, island height
     barMargin: 4,             // 0..18 px, gap between islands and the screen edges
     islandSpacing: 6,         // transparent gap between islands
+    sliderThickness: 24,      // 6..24 px, slider pill track height (24 = matches ball height)
     islandRadius: 11,
     badgeRadius: 12,
     tagRoundness: 100,        // workspace tag corners, 0 = square .. 100 = fully round

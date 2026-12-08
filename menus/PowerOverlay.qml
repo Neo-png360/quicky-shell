@@ -4,15 +4,15 @@ import "../services"
 import "../components"
 
 // Centered floating power overlay matching LauncherMenu's style and position (Super+P).
-// Actions: Log Out, Reboot, Shut Down. ←/→ (or ↑/↓) to pick, Enter/click to arm & confirm,
+// Actions: Shut Down, Reboot, Log Out. ←/→ (or ↑/↓) to pick, Enter/click to arm & confirm,
 // Escape to disarm or close.
 DropdownPopup {
     id: root
 
     readonly property var actions: [
-        { id: "logout", label: "Log Out", icon: "logout" },
+        { id: "shutdown", label: "Shut Down", icon: "power" },
         { id: "reboot", label: "Reboot", icon: "reboot" },
-        { id: "shutdown", label: "Shut Down", icon: "power" }
+        { id: "logout", label: "Log Out", icon: "logout" }
     ]
     property int selected: 0
     property string armedId: ""

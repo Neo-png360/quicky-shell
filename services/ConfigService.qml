@@ -112,6 +112,7 @@ Singleton {
             property int barHeight: Defaults.values.barHeight
             property int barMargin: Defaults.values.barMargin
             property int islandSpacing: Defaults.values.islandSpacing
+            property int sliderThickness: Defaults.values.sliderThickness
             property int islandRadius: Defaults.values.islandRadius
             property int badgeRadius: Defaults.values.badgeRadius
             property int tagRoundness: Defaults.values.tagRoundness

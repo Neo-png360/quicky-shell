@@ -46,6 +46,16 @@ ColumnLayout {
         onMoved: v => ConfigService.set("islandSpacing", Math.round(v))
     }
 
+    SliderRow {
+        label: "Slider thickness"
+        from: 6
+        to: 24
+        stepSize: 1
+        suffix: " px"
+        value: tab.o.sliderThickness
+        onMoved: v => ConfigService.set("sliderThickness", Math.round(v))
+    }
+
     SectionHeader {
         text: "Corners"
         Layout.topMargin: Math.round(Theme.menuSpacing / 2)

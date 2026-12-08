@@ -16,6 +16,7 @@ Singleton {
     readonly property int edgeMargin: Math.max(0, Math.min(18, o.barMargin))
     readonly property int barOuterHeight: barHeight + edgeMargin * 2
     readonly property int islandSpacing: Math.max(0, o.islandSpacing)
+    readonly property int sliderThickness: Math.max(6, Math.min(24, o.sliderThickness))
     readonly property int islandPadding: Math.max(3, Math.round(barHeight * 0.11))
     readonly property int badgeHeight: barHeight - 2 * islandPadding
     readonly property int badgeRadiusMax: 15
@@ -31,13 +32,12 @@ Singleton {
     readonly property int thinBorderWidth: Math.min(1, borderWidth)   // menu & OSD panels
 
     // ── Typography ──────────────────────────────────────────────
-    // A font is used only if (1) fontconfig lists it as scalable with Latin letters
+    // A custom font is used only if (1) fontconfig lists it as scalable with Latin letters
     // (FontService) and (2) its measured sizes at 100 px look like a normal UI font.
-    // Otherwise the default font is used. Bitmap fonts ("Arabic Newspaper") and Latin-less sets
-    // ("Noto Sans Anatolian Hieroglyphs", whose letters Qt borrowed from a bitmap font) broke rows.
-    // Normal UI fonts: line height ≈ 110–140, cap height ≈ 65–75, letter width ≈ 45–60.
+    // The default font skips FontService so fc-list isn't spawned until Settings → FontPicker opens.
     readonly property string requestedFont: o.fontFamily
-    readonly property bool _fontListed: requestedFont !== "" && FontService.usable(requestedFont)
+    readonly property bool _isDefaultFont: requestedFont === "" || requestedFont === Defaults.values.fontFamily
+    readonly property bool _fontListed: !_isDefaultFont && FontService.usable(requestedFont)
     readonly property real _fontLine: fontProbe.height
     // Reading fontProbe.font makes these method calls re-run when the family changes.
     readonly property real _fontCap: {
@@ -48,11 +48,12 @@ Singleton {
         void fontProbe.font;
         return fontProbe.advanceWidth("Hamburgefonstiv") / 15;
     }
-    readonly property bool fontUsable: _fontListed
-        && _fontLine >= 90 && _fontLine <= 165
-        && _fontCap >= 50 && _fontCap <= 85
-        && _fontWidth >= 28 && _fontWidth <= 80
-    readonly property string fontFamily: fontUsable ? requestedFont : Defaults.values.fontFamily
+    readonly property bool fontUsable: _isDefaultFont
+        || (_fontListed
+            && _fontLine >= 90 && _fontLine <= 165
+            && _fontCap >= 50 && _fontCap <= 85
+            && _fontWidth >= 28 && _fontWidth <= 80)
+    readonly property string fontFamily: fontUsable && !_isDefaultFont ? requestedFont : Defaults.values.fontFamily
 
     // Never measures an unlisted font, so Qt doesn't load bitmap fallbacks just for the probe.
     FontMetrics {
