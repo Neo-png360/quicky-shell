@@ -58,10 +58,11 @@ Foreground (errors print in the terminal, **Ctrl+C** closes it):
 ```bash
 quicky
 ```
-Background, logs, stop (works from any directory; `qs -c quicky` also works):
+Background, logs, update, stop (works from any directory; `qs -c quicky` also works):
 ```bash
 quicky -d
 quicky log -f
+quicky update
 quicky kill
 ```
 Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop

@@ -415,28 +415,65 @@ else
 fi
 
 # ── 3. Launcher command on PATH (`quicky`) ──────────────────────
+repo_branch="$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+[[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
+
 tmp_bin="$(mktemp)"
 if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
-  cat >"$tmp_bin" <<'WRAPPER'
-#!/bin/sh
-exec qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky" "$@"
-WRAPPER
+  dir_line='DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky"'
 else
-  printf '#!/usr/bin/env bash\nexec qs -p %q "$@"\n' "$INSTALL_DIR" >"$tmp_bin"
+  printf -v dir_line 'DIR=%q' "$INSTALL_DIR"
 fi
+printf -v branch_line 'BRANCH="${QUICKY_BRANCH:-%s}"' "$repo_branch"
+
+{
+  printf '#!/usr/bin/env bash\n'
+  printf '%s\n' "$dir_line"
+  cat <<'WRAPPER_HEAD'
+if [[ "${1:-}" == "update" ]]; then
+  set -euo pipefail
+  shift
+  REPO="${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell.git}"
+WRAPPER_HEAD
+  printf '  %s\n' "$branch_line"
+  cat <<'WRAPPER_TAIL'
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/quicky-update.XXXXXX")"
+  trap 'rm -rf "$tmp"' EXIT INT TERM
+  echo "Updating quicky-shell ($BRANCH)..."
+  if command -v git >/dev/null 2>&1; then
+    git clone --depth 1 --branch "$BRANCH" "$REPO" "$tmp/src"
+  else
+    mkdir -p "$tmp/src"
+    curl -fsSL "${REPO%.git}/archive/refs/heads/$BRANCH.tar.gz" | tar -xz --strip-components=1 -C "$tmp/src"
+  fi
+  INSTALL_DIR="$DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" bash "$tmp/src/install.sh" --keep-source "$@"
+  exit 0
+fi
+exec qs -p "$DIR" "$@"
+WRAPPER_TAIL
+} >"$tmp_bin"
+
 installed_bin=""
-if [[ -w "$BIN_DIR" ]] || ([[ ! -e "$BIN_DIR" ]] && [[ -w "$(dirname "$BIN_DIR")" ]]); then
+if [[ -f "$BIN_DIR/quicky" ]] && cmp -s "$tmp_bin" "$BIN_DIR/quicky"; then
+  installed_bin="$BIN_DIR/quicky"
+  echo "Launcher command already up to date: $installed_bin"
+elif [[ ! -e "$BIN_DIR/quicky" && -f "$HOME/.local/bin/quicky" ]] && cmp -s "$tmp_bin" "$HOME/.local/bin/quicky"; then
+  installed_bin="$HOME/.local/bin/quicky"
+  echo "Launcher command already up to date: $installed_bin"
+elif [[ -w "$BIN_DIR" ]] || ([[ ! -e "$BIN_DIR" ]] && [[ -w "$(dirname "$BIN_DIR")" ]]); then
   install -Dm755 "$tmp_bin" "$BIN_DIR/quicky"
   installed_bin="$BIN_DIR/quicky"
+  echo "Installed launcher command: $installed_bin"
 elif sudo install -Dm755 "$tmp_bin" "$BIN_DIR/quicky" 2>/dev/null; then
   installed_bin="$BIN_DIR/quicky"
+  echo "Installed launcher command: $installed_bin"
 else
   install -Dm755 "$tmp_bin" "$HOME/.local/bin/quicky"
   installed_bin="$HOME/.local/bin/quicky"
+  echo "Installed launcher command: $installed_bin"
 fi
 rm -f "$tmp_bin"
 tmp_bin=""
-echo "Installed launcher command: $installed_bin"
 
 if [[ "$real_dst" != "$real_old" && -e "$old_root/shell.qml" ]]; then
   echo
@@ -449,6 +486,7 @@ cat <<EOF
 Done. Start the bar from anywhere with:
   quicky                  (foreground, Ctrl+C stops it)
   quicky -d               (background; stop with: quicky kill)
+  quicky update           (pull latest changes and install updates automatically)
   quicky log -f           (follow logs)
   quicky ipc call bar toggleMenu launcher
   quicky ipc call bar toggleMenu settings
