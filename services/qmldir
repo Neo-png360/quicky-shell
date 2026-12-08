@@ -21,3 +21,4 @@ singleton NotificationService 1.0 NotificationService.qml
 singleton FontService 1.0 FontService.qml
 singleton ClipboardService 1.0 ClipboardService.qml
 singleton TrayService 1.0 TrayService.qml
+singleton MangoThemeService 1.0 MangoThemeService.qml

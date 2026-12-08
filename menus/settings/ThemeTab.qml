@@ -108,4 +108,16 @@ ColumnLayout {
         font.pixelSize: Theme.menuFontSizeSmall
         Layout.fillWidth: true
     }
+
+    SectionHeader {
+        text: "MangoWM"
+        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
+    }
+
+    SwitchRow {
+        label: "Sync window borders"
+        description: "Match MangoWM focus, border & urgent colors to this theme"
+        checked: ConfigService.options.syncMangoBorders
+        onToggled: c => ConfigService.set("syncMangoBorders", c)
+    }
 }

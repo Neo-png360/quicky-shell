@@ -28,7 +28,10 @@ import "notifications"
 ShellRoot {
     id: shell
 
-    Component.onCompleted: void ClipboardService.available
+    Component.onCompleted: {
+        void ClipboardService.available;
+        void MangoThemeService.enabled;
+    }
 
     Variants {
         model: Quickshell.screens

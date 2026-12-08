@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-08 — Antigravity: Sync MangoWM window border colors with Quicky theme
+- **Summary:** Added `scripts/sync-mango-theme.sh` and `MangoThemeService` to sync `focuscolor`, `bordercolor`, `urgentcolor`, and `maximizescreencolor` into `~/.config/mango/cfg/quicky-theme.conf` (sourced by `quicky-quickshell.conf`) and hot-reload MangoWM via `mmsg dispatch reload_config`, with a `Sync window borders` toggle (`syncMangoBorders`) in Settings → Theme.
+- **Files:** `scripts/sync-mango-theme.sh`, `services/MangoThemeService.qml`, `services/qmldir`, `services/ConfigDefaults.js`, `services/ConfigService.qml`, `shell.qml`, `menus/settings/ThemeTab.qml`, `install.sh`.
+- **Status:** UNVERIFIED (live MangoWM); verified via sandbox script/reload tests and QML/config static audit.
+
 ### 2026-12-08 — Antigravity: Detect active PulseAudio vs PipeWire server in Auto mode
 - **Summary:** Probed `pactl info` + `wpctl get-volume` (with 1 s timeout) in `AudioCommands.detectCommand` so `Auto` picks PulseAudio immediately when native PulseAudio is running (or `wpctl` is inactive), counted exit-0 unparsed volume output as failure for runtime fallback rotation, re-detected on menu open if failed, and skipped installing `wireplumber` in `install.sh` when `pactl` is already present.
 - **Files:** `services/AudioCommands.js`, `services/audio/AudioChannel.qml`, `services/AudioService.qml`, `install.sh`.

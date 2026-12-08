@@ -122,6 +122,7 @@ Singleton {
             property string colorText: Defaults.values.colorText
             property string colorUrgent: Defaults.values.colorUrgent
             property string colorCapsule: Defaults.values.colorCapsule
+            property bool syncMangoBorders: Defaults.values.syncMangoBorders
 
             // Blur & transparency
             property real islandOpacity: Defaults.values.islandOpacity

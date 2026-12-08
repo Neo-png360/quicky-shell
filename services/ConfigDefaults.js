@@ -30,6 +30,7 @@ var values = {
     colorText: "#ECEFF4",         // text/icons drawn on islands & menus
     colorUrgent: "#BF616A",
     colorCapsule: "#E5E9F0",      // Spotify play/pause capsule
+    syncMangoBorders: true,       // sync MangoWM window border colors via scripts/sync-mango-theme.sh
 
     // ── Blur & transparency ────────────────────────────────────
     islandOpacity: 0.4,           // 0.2..1.0
