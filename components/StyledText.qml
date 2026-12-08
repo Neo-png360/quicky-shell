@@ -8,7 +8,7 @@ Text {
     color: dim ? Theme.textDim : Theme.text
     font.family: Theme.fontFamily
     font.pixelSize: Theme.menuFontSize
-    font.weight: Font.Medium
+    font.weight: Theme.fontWeight
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
 }

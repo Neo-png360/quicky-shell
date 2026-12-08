@@ -48,7 +48,7 @@ Rectangle {
         mipmap: true
         asynchronous: true
         visible: !tile.iconMissing
-        Component.onCompleted: if (backer) backer.cache = false
+        Component.onCompleted: if (appIcon.backer) appIcon.backer.cache = false
     }
 
     // Fallback monogram when an app registers a tray item without a resolvable icon.

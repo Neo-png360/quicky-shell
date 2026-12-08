@@ -112,7 +112,7 @@ Item {
             StyledText {
                 text: root.entry ? String(root.entry.text ?? "") : ""
                 color: Theme.text
-                font.weight: Font.Medium
+                font.weight: Theme.fontWeight
                 Layout.fillWidth: true
             }
 

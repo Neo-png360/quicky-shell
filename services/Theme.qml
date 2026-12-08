@@ -88,6 +88,7 @@ Singleton {
     // ── Colors ──────────────────────────────────────────────────
     readonly property bool frosted: o.compositorBlur
     readonly property real islandOpacity: frosted ? o.islandOpacity * 0.72 : o.islandOpacity
+    readonly property real menuOpacity: frosted ? Math.max(0.40, islandOpacity) : Math.max(0.88, o.islandOpacity)
 
     readonly property color islandBg: Qt.alpha(o.colorIslandBg, islandOpacity)
     readonly property color badgeFill: o.colorBadgeFill
@@ -102,14 +103,13 @@ Singleton {
     readonly property color border: Qt.alpha(o.colorBorder, o.borderOpacity)
     readonly property color frostTint: Qt.alpha(o.colorText, 0.06)
 
-    // Menus stay readable even when islands are very transparent.
-    readonly property color menuBg: Qt.alpha(o.colorIslandBg, Math.max(0.94, islandOpacity))
-    // QML Rectangle borders replace `color` instead of painting over it; compositing the border
-    // over the background prevents a low `borderOpacity` from punching a see-through outline.
+    readonly property color menuBg: Qt.alpha(o.colorIslandBg, menuOpacity)
     readonly property color islandBorder: compositeOver(islandBg, border)
     readonly property color menuBorder: compositeOver(menuBg, border)
-    readonly property color surface: Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.07))
-    readonly property color surfaceHover: Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.13))
+    readonly property color surface: frosted ? Qt.alpha(o.colorText, 0.08)
+                                             : Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.07))
+    readonly property color surfaceHover: frosted ? Qt.alpha(o.colorText, 0.16)
+                                                  : Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.13))
     readonly property color badgeHover: Qt.lighter(o.colorBadgeFill, 1.12)
     readonly property color badgePressed: Qt.darker(o.colorBadgeFill, 1.15)
     readonly property color badgeDisabled: Qt.alpha(o.colorBadgeFill, 0.28)

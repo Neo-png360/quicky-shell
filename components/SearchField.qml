@@ -59,6 +59,7 @@ Rectangle {
         selectedTextColor: Theme.badgeFg
         font.family: Theme.fontFamily
         font.pixelSize: Theme.menuFontSize
+        font.weight: Theme.fontWeight
 
         Keys.onUpPressed: root.moveUp()
         Keys.onDownPressed: root.moveDown()

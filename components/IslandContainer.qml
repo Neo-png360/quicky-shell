@@ -37,17 +37,8 @@ Item {
         Behavior on color {
             ColorAnimation { duration: Theme.durNormal }
         }
-    }
 
-    // Frosted-glass sheen when "Compositor Blur" is on.
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.islandRadius
-        visible: Theme.frosted
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.frostTint }
-            GradientStop { position: 1.0; color: "transparent" }
-        }
+        FrostSheen {}
     }
 
     RowLayout {

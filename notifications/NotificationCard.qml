@@ -3,9 +3,7 @@ import QtQuick.Layouts
 import "../services"
 import "../components"
 
-// One notification: icon, app name, summary, body, action buttons, close button.
-// Times out after NotificationService.timeoutMs (paused while hovered); critical ones stay
-// and get an urgent border. Click the card = default action (or dismiss).
+// Single notification card. Click runs default action or dismisses.
 Rectangle {
     id: card
 
@@ -15,7 +13,7 @@ Rectangle {
     readonly property bool critical: card.timeout === 0
     readonly property var buttons: Array.from(card.notification?.actions ?? [])
                                        .filter(a => a.identifier !== "default" && a.text !== "")
-    property real remaining: 1                     // 1 → 0 while the timer runs
+    property real remaining: 1
 
     function defaultAction() {
         const def = Array.from(card.notification?.actions ?? []).find(a => a.identifier === "default");
@@ -25,7 +23,6 @@ Rectangle {
             NotificationService.dismiss(card.notification);
     }
 
-    // Own radius + minimum height: a rounded rectangle, never a pill (even for one-liners).
     property real enterProgress: 0
     implicitHeight: Math.max(Theme.notifMinHeight, content.implicitHeight + Theme.menuPadding * 2)
     radius: Theme.notifRadius
@@ -42,7 +39,8 @@ Rectangle {
         NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
     }
 
-    // Countdown (paused while the pointer is over the card).
+    FrostSheen {}
+
     NumberAnimation on remaining {
         id: countdown
         running: card.timeout > 0

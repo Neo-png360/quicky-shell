@@ -46,7 +46,7 @@ Type: `fontFamily fontScale fontWeight fontSize menuFontSize menuFontSizeSmall m
 `requestedFont` (= `fontFamily` setting) and `fontUsable`. A font is used only if `FontService.usable()` lists it and a
 `FontMetrics` probe finds sane sizes (line height, cap height, letter width at 100 px); otherwise `fontFamily` is the default font.
 Menus: `menuPadding menuSpacing menuRadius menuRowHeight menuIconSize menuWidth menuGap`.
-Colors: `islandBg badgeFill badgeFg accent urgent capsule capsuleFg text textDim textFaint border frostTint menuBg surface surfaceHover badgeHover badgePressed badgeDisabled frosted`.
+Colors: `islandBg menuOpacity badgeFill badgeFg accent urgent capsule capsuleFg text textDim textFaint border frostTint menuBg surface surfaceHover badgeHover badgePressed badgeDisabled frosted`.
 Motion: `animEnabled durFast durNormal durSlow easing dur(ms)`.
 Icons: `iconPacks iconPack iconUrl(name) iconUrlFor(pack, name)`. Helper: `contrastOn(color)` → black/white.
 
@@ -186,7 +186,7 @@ IPC: `qs ipc call bar setPowerProfile <id>` / `cyclePowerProfile`.
 - `StyledText` (`dim`), `MenuButton` (`text icon trailingText highlighted danger`, `clicked()`),
   `ThemedSlider` / `SliderRow` (controlled: `value`, signals `moved(v) released(v)`; SliderRow adds `label suffix decimals formatter`),
   `ThemedSwitch` / `SwitchRow` (controlled: `checked`, `toggled(bool)`; SwitchRow adds `label description`),
-  `SectionHeader` (`text`), `TabStrip` (`model currentIndex`, `selected(index)`).
+  `SectionHeader` (`text`), `TabStrip` (`model currentIndex`, `selected(index)`), `FrostSheen` (frosted top sheen when `Theme.frosted`).
 
 ## Module contract
 ```qml

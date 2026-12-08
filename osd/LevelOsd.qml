@@ -45,6 +45,12 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-osd"
+    BackgroundEffect.blurRegion: Theme.frosted && osd.visible ? blurRegion : null
+
+    Region {
+        id: blurRegion
+        item: card
+    }
 
     signal closed()
 
@@ -73,10 +79,7 @@ PanelWindow {
         }
     }
 
-    Component.onCompleted: {
-        if (osd.wanted)
-            osd._syncWanted();
-    }
+    Component.onCompleted: if (osd.wanted) osd._syncWanted()
     onWantedChanged: osd._syncWanted()
 
     NumberAnimation {
@@ -121,6 +124,8 @@ PanelWindow {
         transform: Translate {
             y: (1 - card.openProgress) * -8
         }
+
+        FrostSheen {}
 
         RowLayout {
             anchors.fill: parent

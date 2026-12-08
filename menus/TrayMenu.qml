@@ -69,7 +69,7 @@ DropdownPopup {
             source: root.trayItem ? String(root.trayItem.icon ?? "") : ""
             mipmap: true
             asynchronous: true
-            Component.onCompleted: if (backer) backer.cache = false
+            Component.onCompleted: if (headerIcon.backer) headerIcon.backer.cache = false
         }
 
         ColumnLayout {

@@ -63,6 +63,7 @@ ColumnLayout {
             selectedTextColor: Theme.badgeFg
             font.family: Theme.fontFamily
             font.pixelSize: Theme.menuFontSize
+            font.weight: Theme.fontWeight
 
             // Fires on Enter and on focus loss (only while the validator accepts the text).
             onEditingFinished: {

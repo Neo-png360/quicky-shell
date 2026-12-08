@@ -58,7 +58,7 @@ Rectangle {
         StyledText {
             text: root.text
             color: root.fgColor
-            font.weight: root.highlighted ? Font.Bold : Font.Medium
+            font.weight: Theme.fontWeight
             Layout.fillWidth: root.horizontalAlignment === Qt.AlignLeft
         }
 

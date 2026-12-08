@@ -65,14 +65,16 @@ MODE="install"       # install | check | rebuild
 WITH_OPT=1
 COPY_FILES=1
 KEEP_SRC=0
+RESTART=0
 IS_LAPTOP=""         # "" = auto-detect, 1 = laptop, 0 = desktop
 for arg in "$@"; do
   case "$arg" in
     --check) MODE="check" ;;
     --required) WITH_OPT=0 ;;
-    --all) WITH_OPT=1 ;;            # kept for old habits: optional packages are the default now
+    --all) WITH_OPT=1 ;;
     --deps-only) COPY_FILES=0 ;;
     --keep-source) KEEP_SRC=1 ;;
+    --restart) RESTART=1 ;;
     --rebuild) MODE="rebuild" ;;
     --laptop) IS_LAPTOP=1 ;;
     --desktop) IS_LAPTOP=0 ;;
@@ -453,7 +455,7 @@ WRAPPER_HEAD
     mkdir -p "$tmp/src"
     curl -fsSL "${REPO%.git}/archive/refs/heads/$BRANCH.tar.gz" | tar -xz --strip-components=1 -C "$tmp/src"
   fi
-  INSTALL_DIR="$DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" bash "$tmp/src/install.sh" --keep-source "$@"
+  INSTALL_DIR="$DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" bash "$tmp/src/install.sh" --keep-source --restart "$@"
   exit 0
 fi
 exec qs -p "$DIR" "$@"
@@ -488,12 +490,23 @@ if [[ "$real_dst" != "$real_old" && -e "$old_root/shell.qml" ]]; then
   echo "Use 'quicky' (or move/remove $old_root/shell.qml)."
 fi
 
+if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v qs >/dev/null 2>&1; then
+  killed=0
+  qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 && killed=1 || true
+  qs -c quicky kill >/dev/null 2>&1 && killed=1 || true
+  if (( RESTART || killed )); then
+    (( killed )) && sleep 0.5
+    echo "Restarting quicky in the background..."
+    (cd "$INSTALL_DIR" && qs -p "$INSTALL_DIR" -d </dev/null >/dev/null 2>&1)
+  fi
+fi
+
 cat <<EOF
 
 Done. Start the bar from anywhere with:
   quicky                  (foreground, Ctrl+C stops it)
   quicky -d               (background; stop with: quicky kill)
-  quicky update           (pull latest changes and install updates automatically)
+  quicky update           (pull updates, install, and restart in the background)
   quicky log -f           (follow logs)
   quicky screenshot       (frozen region screenshot; modes: region copy full all window edit)
   quicky ipc call bar toggleMenu launcher

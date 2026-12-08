@@ -61,7 +61,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: root.entry?.name ?? ""
                 elide: Text.ElideRight
-                font.weight: root.selected ? Font.Bold : Font.Normal
+                font.weight: Theme.fontWeight
             }
             StyledText {
                 Layout.fillWidth: true

@@ -73,6 +73,12 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-menu"
     WlrLayershell.keyboardFocus: popup.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    BackgroundEffect.blurRegion: Theme.frosted && popup.visible ? blurRegion : null
+
+    Region {
+        id: blurRegion
+        item: bg
+    }
 
     signal closed()
 
@@ -101,14 +107,9 @@ PanelWindow {
         }
     }
 
-    Component.onCompleted: {
-        if (popup.isOpen)
-            popup._syncOpen();
-    }
+    Component.onCompleted: if (popup.isOpen) popup._syncOpen()
     onIsOpenChanged: popup._syncOpen()
 
-    // Open with OutCubic, close with faster InCubic so content & background stay crisp together
-    // and vanish on the exact final frame without leaving an empty blurred ghost box behind.
     NumberAnimation {
         id: openAnim
         target: panel; property: "openProgress"; to: 1
@@ -127,7 +128,6 @@ PanelWindow {
         }
     }
 
-    // Everything below the bar: click outside the panel = close.
     Rectangle {
         id: catcher
         anchors.fill: parent
@@ -157,8 +157,6 @@ PanelWindow {
         opacity: openProgress
         scale: 0.96 + 0.04 * openProgress
         transformOrigin: popup.centered ? Item.Center : Item.Top
-        // Flatten panel + contents into one temporary layer ONLY while animating so background
-        // and inner widgets fade at the exact same rate, using zero extra VRAM at rest.
         layer.enabled: openProgress > 0 && openProgress < 1
         focus: true
         Keys.onEscapePressed: popup.close()
@@ -167,7 +165,6 @@ PanelWindow {
             y: (1 - panel.openProgress) * -10
         }
 
-        // Swallow clicks on the panel background so they don't reach the catcher.
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
@@ -180,6 +177,10 @@ PanelWindow {
             color: Theme.menuBg
             border.width: popup.panelBorderWidth
             border.color: Theme.menuBorder
+
+            Behavior on color { ColorAnimation { duration: Theme.durNormal } }
+
+            FrostSheen {}
         }
 
         ColumnLayout {

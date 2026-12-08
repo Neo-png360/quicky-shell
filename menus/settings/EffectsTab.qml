@@ -47,7 +47,7 @@ ColumnLayout {
 
     SwitchRow {
         label: "Compositor blur"
-        description: "Frosted tint on islands"
+        description: "Frosted glass blur on all windows"
         checked: tab.o.compositorBlur
         onToggled: c => ConfigService.set("compositorBlur", c)
     }

@@ -56,7 +56,7 @@ ColumnLayout {
                     StyledText {
                         text: card.modelData
                         color: card.fg
-                        font.weight: card.active ? Font.Bold : Font.Medium
+                        font.weight: Theme.fontWeight
                         Layout.fillWidth: true
                     }
                     ThemedIcon {

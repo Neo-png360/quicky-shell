@@ -79,7 +79,7 @@ GridLayout {
                      : !cell.modelData.inMonth ? Theme.textFaint
                      : cell.modelData.weekend ? Qt.alpha(Theme.text, 0.75)
                      : Theme.text
-                font.weight: cell.isToday ? Font.Bold : Font.Medium
+                font.weight: Theme.fontWeight
             }
         }
     }

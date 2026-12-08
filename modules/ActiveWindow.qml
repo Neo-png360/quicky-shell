@@ -4,14 +4,16 @@ import "../services"
 import "../components"
 import "../osd"
 
-// Title of the focused client on THIS bar's monitor (placeholder when nothing is focused).
-// Also hosts the volume / brightness meter lazily underneath it (osd/LevelOsd.qml).
+// Active window title on this monitor (empty square pill when no window is open) + lazy OSD host.
 IslandContainer {
     id: root
 
-    readonly property string title: MangoService.activeTitleForMonitor(root.screenName) ?? ""
+    readonly property string title: (MangoService.activeTitleForMonitor(root.screenName) ?? "").trim()
+    readonly property bool hasTitle: root.title !== ""
     readonly property bool osdWanted: OsdService.active && OsdService.screenName === root.screenName && root.visible
     property bool _osdAlive: false
+
+    square: !root.hasTitle
 
     onOsdWantedChanged: {
         if (root.osdWanted)
@@ -22,7 +24,8 @@ IslandContainer {
 
     PillBadge {
         interactive: false
-        text: root.title !== "" ? root.title : ConfigService.options.windowPlaceholder
+        square: !root.hasTitle
+        text: root.title
         maxTextWidth: ConfigService.options.windowTitleMaxWidth * Theme.fontScale
     }
 

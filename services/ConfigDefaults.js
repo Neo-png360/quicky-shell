@@ -35,7 +35,7 @@ var values = {
     islandOpacity: 0.4,           // 0.2..1.0
     borderOpacity: 0.12,
     borderWidth: 2,
-    compositorBlur: true,         // frosted tint on islands
+    compositorBlur: true,         // frosted blur on all shell windows
 
     // ── Animations ─────────────────────────────────────────────
     animationsEnabled: true,
@@ -61,7 +61,7 @@ var values = {
     notifShowIcons: true,         // app icon / image on the card
     tagCount: 9,                  // 1..9; tags above MangoWM's tag_num are disabled
     clockFormat: "HH:mm - dd/MM/yyyy",
-    windowPlaceholder: "WINDOW NAME",
+    windowPlaceholder: "",
     windowTitleMaxWidth: 360,
     spotifyHideWhenClosed: true,
     // label shown in the bar  <->  XKB layout name reported by MangoWM.

@@ -5,16 +5,14 @@ import "../components"
 import "../menus"
 import "tray"
 
-// System tray island for background applications (StatusNotifierItem over DBus).
-// Sits next to workspace tags and auto-hides cleanly when no tray apps are running.
-// Shares ONE lazy TrayMenu popup so closed tray menus take zero RAM.
+// System tray island next to workspace tags (hides when empty).
 IslandContainer {
     id: root
 
     property var activeItem: null
     property Item activeAnchor: null
 
-    shown: TrayService.hasItems
+    shown: trayRepeater.count > 0 || TrayService.hasItems
     spacing: Math.max(2, Math.round(Theme.badgeSpacing * 0.6))
 
     function toggleItemMenu(item, anchor) {
@@ -41,6 +39,7 @@ IslandContainer {
     }
 
     Repeater {
+        id: trayRepeater
         model: TrayService.model
 
         delegate: TrayItemTile {
@@ -48,6 +47,8 @@ IslandContainer {
             required property var modelData
             item: tile.modelData
             menuOpen: trayMenu.isOpen && root.activeItem === tile.modelData
+            Layout.preferredWidth: tile.implicitWidth
+            Layout.preferredHeight: tile.implicitHeight
             Layout.alignment: Qt.AlignVCenter
             onMenuRequested: (trayItem, anchor) => root.toggleItemMenu(trayItem, anchor)
         }

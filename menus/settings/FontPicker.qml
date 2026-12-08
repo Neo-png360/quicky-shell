@@ -133,7 +133,7 @@ ColumnLayout {
                 anchors.leftMargin: Math.round(Theme.menuSpacing * 0.8)
                 text: row.modelData
                 elide: Text.ElideRight
-                font.weight: row.active ? Font.Bold : Font.Normal
+                font.weight: Theme.fontWeight
             }
             ThemedIcon {
                 id: check

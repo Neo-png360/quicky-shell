@@ -81,7 +81,7 @@ Rectangle {
             StyledText {
                 Layout.fillWidth: true
                 text: root.isImage ? "Image" : (root.entry?.preview ?? "")
-                font.weight: root.selected ? Font.Bold : Font.Medium
+                font.weight: Theme.fontWeight
                 wrapMode: root.isImage ? Text.NoWrap : Text.WrapAnywhere
                 maximumLineCount: root.isImage ? 1 : 2
                 elide: Text.ElideRight
