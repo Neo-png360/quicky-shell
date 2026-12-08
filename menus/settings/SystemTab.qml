@@ -32,6 +32,7 @@ ColumnLayout {
 
     SwitchRow {
         label: "Use nmcli for Wi-Fi"
+        description: "Off by default; Ethernet is still detected automatically."
         checked: tab.o.liveNetwork
         onToggled: c => ConfigService.set("liveNetwork", c)
     }

@@ -28,6 +28,7 @@ DropdownPopup {
     }
 
     panelWidth: Math.round(320 * Theme.fontScale)
+    centerX: true
     Component.onCompleted: if (root.isOpen) root._hold(true)
     onIsOpenChanged: root._hold(root.isOpen)
     Component.onDestruction: root._hold(false)

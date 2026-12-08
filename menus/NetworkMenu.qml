@@ -172,7 +172,7 @@ DropdownPopup {
     StyledText {
         visible: !NetworkService.live
         Layout.fillWidth: true
-        text: "Wi-Fi control is off — enable it in Settings → System"
+        text: "Wi-Fi is off by default — toggle Wi-Fi above or enable in Settings → System"
         dim: true
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.menuFontSizeSmall

@@ -4,8 +4,8 @@ import "../services"
 import "../components"
 import "../menus"
 
-// Spotify island: logo + current song title (click opens SpotifyMenu, anchored to the whole
-// island), previous, a round play/pause button, next. Dimmed and inert while Spotify is closed.
+// Spotify island: logo + current song title (click opens SpotifyMenu centered below the bar),
+// previous, a round play/pause button, next. Dimmed and inert while Spotify is closed.
 IslandContainer {
     id: root
 
@@ -168,9 +168,8 @@ IslandContainer {
             SpotifyMenu {
                 menuName: menu.menuName
                 screenName: root.screenName
-                anchorItem: root
                 barWindow: root.barWindow
-                topOffset: Theme.menuGap        // anchored to the whole island, not a badge
+                topOffset: Theme.menuGap
             }
         }
     }

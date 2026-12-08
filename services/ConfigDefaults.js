@@ -79,7 +79,7 @@ var values = {
     // ── Backends: true = run real commands, false = inert placeholder ──
     liveAudio: true,
     audioBackend: "auto",         // "auto" | "pipewire" (wpctl) | "pulseaudio" (pactl)
-    liveNetwork: true,            // nmcli
+    liveNetwork: false,           // nmcli Wi-Fi control (Ethernet still detected via sysfs)
     liveLayout: true,             // mmsg dispatch switch_keyboard_layout
     livePower: true,              // commands below
     cmdLock: "loginctl lock-session",

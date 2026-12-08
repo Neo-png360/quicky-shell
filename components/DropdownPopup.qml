@@ -19,9 +19,9 @@ PanelWindow {
     property var barWindow: null
     property real panelWidth: Theme.menuWidth
     property real topOffset: Theme.menuGap                // gap between the bar and the panel
-    // Qt.AlignHCenter (under the anchor), Qt.AlignLeft (flush with the anchor's island, left),
-    // Qt.AlignRight (flush with its island, right).
+    // Qt.AlignHCenter (under anchor), Qt.AlignLeft / Qt.AlignRight (flush with island edge).
     property int align: Qt.AlignHCenter
+    property bool centerX: false                          // horizontally centered below the bar
     property bool centered: false                         // middle of the screen (launcher)
     property bool dim: false                              // darken everything behind the panel
     property int panelBorderWidth: Theme.thinBorderWidth  // 1 px max (0 when borders are off)
@@ -48,7 +48,7 @@ PanelWindow {
     readonly property real _panelX: {
         const w = popup.width, pw = popup.panelWidth, m = Theme.edgeMargin;
         let x;
-        if (popup.centered)
+        if (popup.centered || popup.centerX)
             x = (w - pw) / 2;
         else if (popup.align === Qt.AlignLeft)
             x = popup._anchorLeft - Theme.islandPadding;

@@ -5,9 +5,8 @@ import Quickshell
 import Quickshell.Io
 import "network"
 
-// Wi-Fi + wired state. Empty/off unless ConfigService.options.liveNetwork is true,
-// then nmcli (NetworkManager) is polled (Wi-Fi 10 s) and driven by the methods below.
-// Ethernet (WiredStatus, 3 s) reads the kernel link state too, so it works without nmcli.
+// Wi-Fi + wired state. Wi-Fi is off until ConfigService.options.liveNetwork is true (or toggled
+// on from NetworkMenu), then nmcli polls Wi-Fi; Ethernet (WiredStatus) stays active via sysfs.
 Singleton {
     id: root
 
@@ -23,9 +22,9 @@ Singleton {
     readonly property bool scanning: _scanning
     readonly property bool busy: _busy
 
-    // No fake networks: without liveNetwork the list is simply empty.
+    // No fake networks: without liveNetwork Wi-Fi stays off and the list is empty.
     property var _networks: []                 // always replaced, never mutated in place
-    property bool _wifiEnabled: true
+    property bool _wifiEnabled: false
     property bool _scanning: false
     property bool _busy: false
     property string _actionText: ""
@@ -40,7 +39,7 @@ Singleton {
     onLiveChanged: {
         root._broken = root._warned = false;
         root._lastListText = "";
-        if (!root.live) root._networks = [];
+        if (!root.live) { root._networks = []; root._wifiEnabled = false; }
     }
     onWiredConnectedChanged: if (!root.wiredConnected && root._polling && root._needed) root.refresh()
 
@@ -51,6 +50,7 @@ Singleton {
     }
 
     function setWifiEnabled(b) {
+        if (b && !root.live) ConfigService.set("liveNetwork", true);
         if (root._polling && !root._run(["nmcli", "radio", "wifi", b ? "on" : "off"])) return;
         root._wifiEnabled = !!b;
     }
@@ -103,7 +103,7 @@ Singleton {
     // Process.started never fires when the binary is missing: detect that and stop polling.
     function _checkStart(proc) {
         if (proc.running) return;
-        if (!proc.began) { root._warnOnce("could not start nmcli (is NetworkManager installed?)"); root._broken = true; }
+        if (!proc.began) { root._warnOnce("could not start nmcli (is NetworkManager installed?)"); root._broken = true; root._wifiEnabled = false; }
         proc.began = false;
     }
 
@@ -192,5 +192,5 @@ Singleton {
 
     Timer { id: scanTimer; interval: 2500; onTriggered: { root._scanning = false; root._lastListText = ""; root.refresh(); } }
     Timer { interval: root._detailActive ? 10000 : 20000; repeat: true; triggeredOnStart: true; running: root._polling && root._needed; onTriggered: root.refresh() }
-    WiredStatus { id: wired; active: root.live && root._needed; detailActive: root._detailActive }
+    WiredStatus { id: wired; active: root._needed; useNm: root.live; detailActive: root._detailActive }
 }

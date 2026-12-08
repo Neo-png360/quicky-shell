@@ -12,6 +12,7 @@ Scope {
     id: root
 
     property bool active: false
+    property bool useNm: true           // query nmcli for friendly connection name when true
     property bool detailActive: false   // true while NetworkMenu is open
     readonly property bool connected: _nmName !== "" || _link !== ""
     readonly property string connection: _nmName !== "" ? _nmName : _link   // "" = no wired link
@@ -27,6 +28,15 @@ Scope {
             root._nmSynced = false;
         } else {
             root._nmName = root._link = "";
+        }
+    }
+    onUseNmChanged: {
+        if (root.useNm) {
+            root._nmMissing = false;
+            root._nmSynced = false;
+            if (root.active) root._refreshNm();
+        } else {
+            root._nmName = "";
         }
     }
     onDetailActiveChanged: if (root.detailActive && root.active) root._refreshNm()
@@ -52,7 +62,7 @@ Scope {
     }
 
     function _refreshNm() {
-        if (root.active && !root._nmMissing && !nmProc.running)
+        if (root.active && root.useNm && !root._nmMissing && !nmProc.running)
             nmProc.running = true;
     }
 

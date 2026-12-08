@@ -3,8 +3,8 @@ import "../../services"
 
 // One MangoWM tag drawn as a dot, no number (delegate of modules/TagBar.qml).
 // The primary focused tag is drawn by TagBar's walking ball; secondary simultaneously-viewed
-// tags use badge fill, occupied tags (with open windows) use accent (light green), and empty
-// tags use Menu text (off-white).
+// tags use badge fill, occupied tags (with open windows) use tagOccupied, and empty tags use
+// tagEmpty.
 // `tag` is one entry of MangoService.tagsForMonitor():
 //   { index, label, state: "empty"|"occupied"|"active"|"urgent", active, urgent, occupied, clients, exists }
 Item {
@@ -28,8 +28,8 @@ Item {
 
     readonly property color baseFill: tile.isUrgent ? Theme.urgent
                                     : tile.isSecondaryActive ? Theme.badgeFill
-                                    : tile.isOccupied ? Theme.accent
-                                    : Theme.text
+                                    : tile.isOccupied ? Theme.tagOccupied
+                                    : Theme.tagEmpty
 
     // Independent scale/opacity factors so press, ripple and fades never fight over one property.
     property real pressScale: area.pressed ? 0.85 : 1.0
@@ -55,7 +55,8 @@ Item {
         // 100% roundness = circle, 0% = square dot.
         radius: dot.size / 2 * Theme.tagRoundness
         color: area.pressed ? Qt.darker(tile.baseFill, 1.15)
-             : area.containsMouse && !tile.isSecondaryActive ? Qt.lighter(tile.baseFill, 1.15)
+             : area.containsMouse && !tile.isSecondaryActive
+               ? (tile.isOccupied || tile.isUrgent ? Qt.lighter(tile.baseFill, 1.15) : Theme.text)
              : tile.baseFill
         scale: tile.pressScale * (1 + 0.25 * tile.ballProximity)
 

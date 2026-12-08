@@ -121,6 +121,8 @@ Singleton {
     readonly property color badgeHover: Qt.lighter(o.colorBadgeFill, 1.12)
     readonly property color badgePressed: Qt.darker(o.colorBadgeFill, 1.15)
     readonly property color badgeDisabled: Qt.alpha(o.colorBadgeFill, 0.28)
+    readonly property color tagOccupied: occupiedShade(o.colorBadgeFill)
+    readonly property color tagEmpty: Qt.alpha(o.colorText, 0.45)
 
     // ── Animations ──────────────────────────────────────────────
     readonly property bool animEnabled: o.animationsEnabled && o.animationSpeed > 0
@@ -156,6 +158,16 @@ Singleton {
         const c = Qt.alpha(bg, 1.0);
         const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
         return luminance > 0.55 ? "#000000" : "#FFFFFF";
+    }
+
+    // Deeper, richer shade of `base` for occupied workspace dots (lifts lightness if already dark).
+    function occupiedShade(base) {
+        const c = Qt.alpha(base, 1.0);
+        const h = c.hslHue < 0 ? 0 : c.hslHue;
+        const s = Math.min(1, c.hslSaturation * 1.35);
+        const l = c.hslLightness < 0.32 ? Math.min(0.6, c.hslLightness + 0.18)
+                                        : Math.max(0.24, Math.min(0.55, c.hslLightness - 0.25));
+        return Qt.hsla(h, s, l, 1.0);
     }
 
     // ── Icons ───────────────────────────────────────────────────
