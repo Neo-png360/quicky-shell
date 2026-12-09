@@ -102,7 +102,7 @@ ColumnLayout {
                 MenuButton {
                     Layout.fillWidth: true
                     icon: "refresh"
-                    text: "Sync display modes to greeter"
+                    text: "Sync to login screen"
                     trailingText: GreeterSyncService.syncing ? "Syncing…"
                                 : GreeterSyncService.syncCount > 0 ? "Synced" : ""
                     onClicked: GreeterSyncService.syncNow()
@@ -158,7 +158,7 @@ ColumnLayout {
 
         StyledText {
             Layout.fillWidth: true
-            text: "Chooses which monitor shows the Quicky greetd login card and syncs MangoWM refresh/resolution rules."
+            text: "Chooses which monitor displays the Quicky greetd login card."
             dim: true
             font.pixelSize: Theme.menuFontSizeSmall
             wrapMode: Text.WordWrap

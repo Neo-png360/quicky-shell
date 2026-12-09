@@ -183,12 +183,7 @@ PY
     payload="$(printf '{\n  "themePreset": "Nord Frost",\n  "defaultUser": "%s"\n}' "$target_user")"
   fi
 
-  local target_home mango_cfg_dir
-  target_home="$(getent passwd "$target_user" 2>/dev/null | cut -d: -f6 || true)"
-  [[ -z "$target_home" ]] && target_home="$HOME"
-  mango_cfg_dir="$target_home/.config/mango"
-
-  QUICKY_GREETER_STATE="$STATE_DIR" bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src" "$mango_cfg_dir"
+  QUICKY_GREETER_STATE="$STATE_DIR" bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src"
 }
 
 ensure_greetd_installed() {

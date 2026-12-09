@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# Syncs Quicky's active visual theme, wallpaper, and MangoWM monitor rules into
+# Syncs Quicky's active visual theme, wallpaper, and login monitor into
 # /var/lib/quicky-greeter/ (readable by `greeter`).
 # Silently exits 0 when the greeter state directory is not installed or not writable.
-# Usage: sync-greeter-theme.sh <theme_json_payload> [wallpaper_source_path] [mango_cfg_dir]
+# Usage: sync-greeter-theme.sh <theme_json_payload> [wallpaper_source_path]
 
 set -euo pipefail
 
 state_dir="${QUICKY_GREETER_STATE:-/var/lib/quicky-greeter}"
 payload="${1:-}"
 wall_src="${2:-}"
-mango_dir="${3:-${XDG_CONFIG_HOME:-$HOME/.config}/mango}"
 
 [[ -d "$state_dir" && -w "$state_dir" ]] || exit 0
 [[ -n "$payload" ]] || exit 0
@@ -49,65 +48,6 @@ chmod 644 "$tmp_j"
 mv -f "$tmp_j" "$state_dir/theme.json"
 trap - EXIT
 
-# Extract MangoWM monitor rules recursively so the greeter matches desktop resolution & refresh rate
-# (prevents monitor resync flicker on login handoff).
-mango_home="${mango_dir%/.config/mango}"
-[[ "$mango_home" == "$mango_dir" ]] && mango_home="$HOME"
-declare -A visited_cfg=()
-declare -a mon_rules=()
-
-collect_monitor_rules() {
-  local cfg="$1" depth="${2:-0}"
-  (( depth > 8 )) && return 0
-  [[ -f "$cfg" && -r "$cfg" ]] || return 0
-  local real
-  real="$(readlink -f "$cfg" 2>/dev/null || printf '%s' "$cfg")"
-  [[ -n "${visited_cfg[$real]+x}" ]] && return 0
-  visited_cfg["$real"]=1
-
-  local cfg_dir
-  cfg_dir="$(dirname "$real")"
-  local line trimmed inc target
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line%$'\r'}"
-    # Strip leading whitespace.
-    trimmed="${line#"${line%%[![:space:]]*}"}"
-    [[ -z "$trimmed" || "$trimmed" == \#* ]] && continue
-
-    if [[ "$trimmed" =~ ^(source|source_optional)[[:space:]]*=[[:space:]]*(.+)$ ]]; then
-      inc="${BASH_REMATCH[2]}"
-      inc="${inc%%#*}"
-      inc="${inc%"${inc##*[![:space:]]}"}"
-      inc="${inc#\"}" ; inc="${inc%\"}"
-      inc="${inc#\'}" ; inc="${inc%\'}"
-      [[ -z "$inc" ]] && continue
-      if [[ "$inc" == "~/"* ]]; then
-        target="$mango_home/${inc#\~/}"
-      elif [[ "$inc" == /* ]]; then
-        target="$inc"
-      else
-        target="$cfg_dir/$inc"
-      fi
-      collect_monitor_rules "$target" $((depth + 1))
-    elif [[ "$trimmed" =~ ^(monitor_rule|monitorrule)[[:space:]]*=[[:space:]]*(.+)$ ]]; then
-      # Skip lines referencing unexpanded config variables ($var) or private home ICC paths.
-      [[ "$trimmed" =~ \$[A-Za-z_] ]] && continue
-      [[ "$trimmed" == *"icc:/home/"* || "$trimmed" == *"icc:~/"* ]] && continue
-      mon_rules+=("$trimmed")
-    fi
-  done < "$real"
-}
-
-collect_monitor_rules "$mango_dir/config.conf" 0
-
-tmp_m="$(mktemp "$state_dir/.monitors.XXXXXX")"
-trap 'rm -f "$tmp_m"' EXIT
-{
-  printf '# Auto-synced from %s/config.conf by quicky-shell (matches desktop mode to prevent modeset flicker).\n' "$mango_dir"
-  for r in "${mon_rules[@]+"${mon_rules[@]}"}"; do
-    printf '%s\n' "$r"
-  done
-} >"$tmp_m"
-chmod 644 "$tmp_m"
-mv -f "$tmp_m" "$state_dir/monitors.conf"
-trap - EXIT
+# Clean up any legacy monitors.conf (forcing high-refresh desktop rules inside the greeter
+# can trigger 'Input not supported' on DisplayPort monitors during greetd's VT handoff).
+rm -f "$state_dir/monitors.conf" 2>/dev/null || true

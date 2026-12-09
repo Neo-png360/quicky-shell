@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Automatically keeps /var/lib/quicky-greeter/{theme.json,wallpaper.img,monitors.conf}
-// in sync with Quicky's active theme, wallpaper, login monitor, and MangoWM monitor rules.
+// Automatically keeps /var/lib/quicky-greeter/{theme.json,wallpaper.img}
+// in sync with Quicky's active theme, wallpaper, and preferred login monitor.
 Singleton {
     id: root
 
