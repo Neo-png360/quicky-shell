@@ -10,7 +10,7 @@ ColumnLayout {
     id: root
 
     property bool active: true
-    signal openTab(int index)
+    signal openTab(string tabId)
 
     readonly property string soundIcon: AudioService.muted ? "speaker-mute"
         : AudioService.volume < 0.34 ? "speaker-low" : "speaker"
@@ -85,7 +85,7 @@ ColumnLayout {
 
     // ── Row 2: Compact Wi-Fi/Ethernet + Bluetooth toggles ───────
     StartQuickToggles {
-        onOpenNetwork: root.openTab(1)
+        onOpenNetwork: root.openTab("wifi")
     }
 
     // ── Row 3: Comfortable Sound slider card ────────────────────
@@ -124,7 +124,7 @@ ColumnLayout {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.openTab(2)
+                    onClicked: root.openTab("sound")
                 }
             }
         }
@@ -139,7 +139,7 @@ ColumnLayout {
 
     // ── Row 4: Taller Notification Center card -> jumps to Bell ─
     StartNotifPreview {
-        onClicked: root.openTab(3)
+        onClicked: root.openTab("notifications")
     }
 
     // ── Row 5: Bottom CPU / RAM / GPU stat cards ────────────────

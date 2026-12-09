@@ -8,5 +8,6 @@
   "colorBorder": "#523E46",
   "colorText": "#EAE0DC",
   "colorUrgent": "#D44D50",
-  "colorCapsule": "#DEC5B9"
+  "colorCapsule": "#DEC5B9",
+  "wallpaper": "assets/wallpapers/pink.png"
 }

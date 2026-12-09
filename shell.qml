@@ -33,6 +33,7 @@ ShellRoot {
     Component.onCompleted: {
         void ClipboardService.available;
         void MangoThemeService.enabled;
+        void WallpaperService.currentWallpaper;
     }
 
     Variants {

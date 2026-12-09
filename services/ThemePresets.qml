@@ -13,6 +13,7 @@ Singleton {
 
     readonly property var names: _names
     readonly property var presets: _presets
+    readonly property var wallpapers: _wallpapers
     readonly property int version: _version
     readonly property bool saving: _saving
     readonly property string lastError: _lastError
@@ -22,6 +23,7 @@ Singleton {
     property var _names: []
     property var _presets: ({})
     property var _slugs: ({})
+    property var _wallpapers: ({})
     property int _version: 0
     property bool _saving: false
     property string _lastError: ""
@@ -32,6 +34,30 @@ Singleton {
 
     function get(name) {
         return root._presets[name] ?? null;
+    }
+
+    function wallpaperRaw(name) {
+        return String(root._wallpapers[name] ?? "").trim();
+    }
+
+    function resolveWallpaperPath(raw) {
+        const w = String(raw ?? "").trim();
+        if (w === "")
+            return "";
+        if (w.startsWith("~/")) {
+            const home = Quickshell.env("HOME") || "";
+            return home !== "" ? home + w.slice(1) : w;
+        }
+        return w.startsWith("/") ? w : Quickshell.shellPath(w);
+    }
+
+    function wallpaperPath(name) {
+        return root.resolveWallpaperPath(root.wallpaperRaw(name));
+    }
+
+    function wallpaperUrl(name) {
+        const p = root.wallpaperPath(name);
+        return p !== "" ? "file://" + p : "";
     }
 
     function slugFor(rawName) {
@@ -94,6 +120,7 @@ Singleton {
             return;
         root._presets = res.presets;
         root._slugs = res.slugs;
+        root._wallpapers = res.wallpapers;
         root._names = res.names;
         root._version += 1;
     }
@@ -101,16 +128,19 @@ Singleton {
     function _commitSave(entry) {
         const nextPresets = Object.assign({}, root._presets);
         const nextSlugs = Object.assign({}, root._slugs);
+        const nextWalls = Object.assign({}, root._wallpapers);
         for (const existing of Object.keys(nextSlugs)) {
             if (nextSlugs[existing] === entry.slug && existing !== entry.name) {
                 delete nextPresets[existing];
                 delete nextSlugs[existing];
+                delete nextWalls[existing];
             }
         }
         nextPresets[entry.name] = Object.assign({}, entry.colors);
         nextSlugs[entry.name] = entry.slug;
         root._presets = nextPresets;
         root._slugs = nextSlugs;
+        root._wallpapers = nextWalls;
         root._names = Store.sortNames(Object.keys(nextPresets));
         root._version += 1;
         ConfigService.set("themePreset", entry.name);
@@ -121,6 +151,7 @@ Singleton {
         const init = Store.initialState();
         root._presets = init.presets;
         root._slugs = init.slugs;
+        root._wallpapers = init.wallpapers;
         root._names = init.names;
         root.reload();
     }

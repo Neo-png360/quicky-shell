@@ -8,5 +8,6 @@
   "colorBorder": "#3B5E52",
   "colorText": "#EDF7F1",
   "colorUrgent": "#E9533A",
-  "colorCapsule": "#F2F6B6"
+  "colorCapsule": "#F2F6B6",
+  "wallpaper": "assets/wallpapers/sdc.png"
 }

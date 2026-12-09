@@ -126,6 +126,7 @@ Singleton {
             property string colorUrgent: Defaults.values.colorUrgent
             property string colorCapsule: Defaults.values.colorCapsule
             property bool syncMangoBorders: Defaults.values.syncMangoBorders
+            property string themeWallpaper: Defaults.values.themeWallpaper
 
             // Blur & transparency
             property real islandOpacity: Defaults.values.islandOpacity

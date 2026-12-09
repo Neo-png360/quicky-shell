@@ -4,17 +4,27 @@ import "../services"
 import "../components"
 import "start"
 
-// Start Menu / Control Center: left icon sidebar (Dashboard, Wi-Fi, Sound, Notifications, Power)
-// + Cupcake mascot & fastfetch dashboard on open. Opened by tapping SUPER or clicking the
-// current workspace display on the bar.
+// Start Menu / Control Center: page area on top + bottom navigation bar
+// (Power on left; Theme > Notifications > Bluetooth > Sound > Wi-Fi > Main on right).
+// Opened by tapping SUPER or clicking the current workspace display on the bar.
 DropdownPopup {
     id: root
 
-    property int activeTab: 0
+    property string activeTab: "home"
     property bool _holding: false
     property bool _netHolding: false
+    property bool _btHolding: false
 
-    readonly property var pageComponents: [homeComp, netComp, audioComp, notifComp]
+    function _componentFor(tabId) {
+        switch (tabId) {
+        case "wifi":          return netComp;
+        case "sound":         return audioComp;
+        case "bluetooth":     return btComp;
+        case "notifications": return notifComp;
+        case "theme":         return themeComp;
+        default:              return homeComp;
+        }
+    }
 
     function _syncNetHold(on) {
         if (on === root._netHolding)
@@ -25,48 +35,66 @@ DropdownPopup {
             NetworkService.scan();
     }
 
+    function _syncBtHold(on) {
+        if (on === root._btHolding)
+            return;
+        root._btHolding = on;
+        if (on)
+            BluetoothService.scan();
+        else
+            BluetoothService.stopScan();
+    }
+
+    function _syncTabHolds() {
+        root._syncNetHold(root.isOpen && root.activeTab === "wifi");
+        root._syncBtHold(root.isOpen && root.activeTab === "bluetooth");
+        if (root.isOpen && root.activeTab === "theme")
+            ThemePresets.reload();
+    }
+
     function _hold(on) {
         if (on === root._holding)
             return;
         root._holding = on;
         AudioService.setMenuOpen(on);
         if (on) {
-            root.activeTab = 0;
+            root.activeTab = "home";
             SystemInfoService.refresh();
             SystemStatsService.acquire("all");
         } else {
             SystemStatsService.release("all");
             root._syncNetHold(false);
+            root._syncBtHold(false);
         }
     }
 
-    panelWidth: Math.round(600 * Theme.fontScale)
+    panelWidth: Math.round(580 * Theme.fontScale)
     centerX: true
 
     Component.onCompleted: if (root.isOpen) root._hold(true)
     onIsOpenChanged: root._hold(root.isOpen)
-    onActiveTabChanged: root._syncNetHold(root.isOpen && root.activeTab === 1)
+    onActiveTabChanged: root._syncTabHolds()
     Component.onDestruction: {
         root._syncNetHold(false);
+        root._syncBtHold(false);
         root._hold(false);
     }
 
-    RowLayout {
+    ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.menuSpacing
-
-        StartSidebar {
-            activeTab: root.activeTab
-            onTabSelected: index => root.activeTab = index
-            onPowerRequested: PopupService.open(PopupService.makeId("powerOverlay", root.screenName))
-        }
 
         Loader {
             id: pageLoader
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
             active: root.isOpen || root.visible
-            sourceComponent: root.pageComponents[root.activeTab] ?? homeComp
+            sourceComponent: root._componentFor(root.activeTab)
+        }
+
+        StartNavBar {
+            activeTab: root.activeTab
+            onTabSelected: tabId => root.activeTab = tabId
+            onPowerRequested: PopupService.open(PopupService.makeId("powerOverlay", root.screenName))
         }
     }
 
@@ -74,21 +102,27 @@ DropdownPopup {
         id: homeComp
         StartHomePage {
             active: root.isOpen || root.visible
-            onOpenTab: index => root.activeTab = index
+            onOpenTab: tabId => root.activeTab = tabId
         }
     }
     Component {
         id: netComp
-        StartNetworkPage {
-            active: root.isOpen || root.visible
-        }
+        StartNetworkPage { active: root.isOpen || root.visible }
     }
     Component {
         id: audioComp
         StartAudioPage {}
     }
     Component {
+        id: btComp
+        StartBluetoothPage { active: root.isOpen || root.visible }
+    }
+    Component {
         id: notifComp
         StartNotificationsPage {}
+    }
+    Component {
+        id: themeComp
+        StartThemePage { active: root.isOpen || root.visible }
     }
 }

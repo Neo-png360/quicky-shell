@@ -28,6 +28,13 @@ var builtins = {
     }
 };
 
+var builtinWallpapers = {
+    "Mockup Green": "assets/wallpapers/green.png",
+    "Nord Frost": "assets/wallpapers/blue.png",
+    "Stardust": "assets/wallpapers/sdc.png",
+    "Cupcake": "assets/wallpapers/pink.png"
+};
+
 var _hexRe = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 function _liftHex(hex, amt) {
@@ -98,7 +105,10 @@ function normalizeTheme(raw, filename, defaults, colorKeys) {
         return null;
     if (!_hexRe.test(String(raw.colorCardBg ?? "").trim()) && colors.colorIslandBg)
         colors.colorCardBg = _liftHex(colors.colorIslandBg, 0.06);
-    return { name: name, slug: slug, file: filename, colors: colors };
+    var wall = typeof raw.wallpaper === "string" ? raw.wallpaper.trim() : "";
+    if (wall === "" && builtinWallpapers[name])
+        wall = builtinWallpapers[name];
+    return { name: name, slug: slug, file: filename, colors: colors, wallpaper: wall };
 }
 
 function parseListOutput(text, defaults, colorKeys) {
@@ -111,6 +121,7 @@ function parseListOutput(text, defaults, colorKeys) {
     }
     var presets = {};
     var slugs = {};
+    var wallpapers = {};
     var bySlug = {};
     var warnings = [];
     for (var i = 0; i < matches.length; i++) {
@@ -125,28 +136,35 @@ function parseListOutput(text, defaults, colorKeys) {
                 warnings.push("skipped invalid theme: " + cur.file);
                 continue;
             }
-            if (bySlug[entry.slug] && bySlug[entry.slug] !== entry.name)
+            if (bySlug[entry.slug] && bySlug[entry.slug] !== entry.name) {
                 delete presets[bySlug[entry.slug]];
+                delete wallpapers[bySlug[entry.slug]];
+            }
             presets[entry.name] = entry.colors;
             slugs[entry.name] = entry.slug;
+            if (entry.wallpaper !== "")
+                wallpapers[entry.name] = entry.wallpaper;
             bySlug[entry.slug] = entry.name;
         } catch (err) {
             warnings.push("failed to parse " + cur.file + ": " + err);
         }
     }
     var names = sortNames(Object.keys(presets));
-    return { names: names, presets: presets, slugs: slugs, warnings: warnings };
+    return { names: names, presets: presets, slugs: slugs, wallpapers: wallpapers, warnings: warnings };
 }
 
 function initialState() {
     var presets = {};
     var slugs = {};
+    var wallpapers = {};
     for (var i = 0; i < builtinOrder.length; i++) {
         var name = builtinOrder[i];
         presets[name] = Object.assign({}, builtins[name]);
         slugs[name] = slugify(name);
+        if (builtinWallpapers[name])
+            wallpapers[name] = builtinWallpapers[name];
     }
-    return { names: builtinOrder.slice(), presets: presets, slugs: slugs };
+    return { names: builtinOrder.slice(), presets: presets, slugs: slugs, wallpapers: wallpapers };
 }
 
 function serializeTheme(name, colors, colorKeys) {

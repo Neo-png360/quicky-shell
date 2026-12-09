@@ -36,6 +36,7 @@ pull-down menu.
   Without it the "Power profile" section in the power menu simply stays hidden.
 - Rebuild Quickshell after Qt updates (`bash install.sh --rebuild`), or it may crash
 - Optional: `cava` for the live audio visualizer inside the Spotify popup.
+- Optional: `swaybg` for setting theme wallpapers from the Start Menu's Theme tab.
 - Optional: a bold geometric font (set it in Settings → Size → Font family). The list comes from
   `fc-list` (`fontconfig`) and shows only scalable fonts with Latin letters; a font with broken sizes
   falls back to Noto Sans.

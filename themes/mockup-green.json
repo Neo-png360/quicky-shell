@@ -8,5 +8,6 @@
   "colorBorder": "#2A2F2C",
   "colorText": "#E6ECE8",
   "colorUrgent": "#FF4D4D",
-  "colorCapsule": "#E6ECE8"
+  "colorCapsule": "#E6ECE8",
+  "wallpaper": "assets/wallpapers/green.png"
 }

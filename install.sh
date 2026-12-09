@@ -241,6 +241,7 @@ DEPS=(
   "opt|-|noto-fonts|default font (Noto Sans)"
   "opt|fc-list|fontconfig|font list in Settings -> Size (hides bitmap and non-Latin fonts)"
   "opt|cava|cava|audio visualizer in the Spotify popup"
+  "opt|swaybg|swaybg|desktop wallpaper switcher in the Start Menu Theme tab"
 )
 
 # ── Preflight checks ────────────────────────────────────────────
