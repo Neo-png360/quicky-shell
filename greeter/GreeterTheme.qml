@@ -146,20 +146,22 @@ Singleton {
         }
     }
 
+    property bool _usePreview: false
+
     FileView {
         id: sharedFile
         path: root.sharedConfigPath
         blockLoading: true
         printErrors: false
-        onLoaded: root._parse(text(), root.stateDir)
-        onLoadFailed: previewFile.reload()
+        onLoaded: root._parse(sharedFile.text(), root.stateDir)
+        onLoadFailed: root._usePreview = true
     }
 
     // Fallback for local preview (`quicky greeter-preview`) when /var/lib/quicky-greeter isn't set up.
     FileView {
         id: previewFile
-        path: root.previewConfigPath
+        path: root._usePreview ? root.previewConfigPath : ""
         printErrors: false
-        onLoaded: root._parse(text(), Quickshell.shellPath(".."))
+        onLoaded: root._parse(previewFile.text(), Quickshell.shellPath(".."))
     }
 }
