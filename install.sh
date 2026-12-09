@@ -904,6 +904,17 @@ if [[ "${1:-}" == "greeter-preview" ]]; then
   QUICKY_GREETER_ICONS="$DIR/assets/icons" QUICKY_GREETER_WALLS="$DIR/assets/wallpapers" \
     exec qs -p "$DIR/greeter" "$@"
 fi
+if [[ "${1:-}" == "uninstall" ]]; then
+  shift
+  if [[ ! -f "$DIR/scripts/uninstall.sh" ]]; then
+    echo "Error: $DIR/scripts/uninstall.sh not found." >&2
+    exit 1
+  fi
+  tmp_u="$(mktemp "${TMPDIR:-/tmp}/quicky-uninstall.XXXXXX.sh")"
+  cp "$DIR/scripts/uninstall.sh" "$tmp_u"
+  chmod 700 "$tmp_u"
+  exec bash "$tmp_u" --self-cleanup --dir "$DIR" --bin "$0" "$@"
+fi
 if [[ "${1:-}" == "update" ]]; then
   set -euo pipefail
   shift
@@ -1162,6 +1173,7 @@ printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky log -f"          "$C_RESET" "follo
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky screenshot"      "$C_RESET" "frozen region screenshot (region|copy|full|all|window|edit)"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter"         "$C_RESET" "set up Quicky Login Manager with greetd (--disable to turn off)"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter-preview" "$C_RESET" "preview the login screen safely (Esc to close)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky uninstall"       "$C_RESET" "completely remove quicky-shell, hooks & greeter (--keep-config)"
 echo
 printf '  %sMangoWM keybinds%s %s(%s)%s:\n' "$C_BOLD" "$C_RESET" "$C_DIM" "$mango_quicky" "$C_RESET"
 printf '    Super (start menu) | Super+D (launcher) | Super+Escape (settings)\n'

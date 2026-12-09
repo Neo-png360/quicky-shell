@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-09 — Antigravity: Add `quicky uninstall` command for full removal
+- **Summary:** Added `quicky uninstall` (backed by `scripts/uninstall.sh`, staged to a self-cleaning temp script by the `quicky` launcher so it can safely remove both `$INSTALL_DIR` and `/usr/local/bin/quicky`). Shows a framed removal plan with confirmation (`-y`/`--yes` to skip, `--keep-config` to back up `config.json`), stops any running Quicky instance, removes MangoWM `quicky-*.conf` files & `source` lines from `config.conf`, removes Quicky Login Manager (`greetd`) files/drop-in/config (restoring any `config.toml.bak-*`, disabling `greetd.service`, and offering to re-enable any other detected display manager like SDDM/GDM/LightDM), removes per-user greeter logs, and safely deletes the shell folder & CLI wrapper without touching system packages.
+- **Files:** `scripts/uninstall.sh` (added), `install.sh`, `README.md`.
+- **Status:** UNVERIFIED (live Arch/MangoWM); verified via `bash -n` and sandboxed end-to-end tests (`UNINSTALL_ROOT`) covering full uninstall, `--keep-config`, backup restoration, MangoWM `config.conf` preservation, and foreign-directory safety guards.
+
 ### 2026-12-09 — Antigravity: Fix high-refresh monitor "Input not supported" in greetd greeter
 - **Summary:** Stopped merging desktop `monitor_rule` refresh-rate overrides (`/var/lib/quicky-greeter/monitors.conf`) into the greeter's MangoWM instance (`greeter/launch.sh`) and cleaned up any stale `monitors.conf` in `scripts/sync-greeter-theme.sh`, since driving a high-refresh DisplayPort panel (e.g. `180 Hz`) in the greeter right across `greetd`'s `KD_TEXT` VT handoff can leave the monitor scaler stuck on "Input not supported"; also set `WLR_SCENE_DISABLE_DIRECT_SCANOUT=1` in `greeter/launch.sh` for reliable multi-monitor greeter presentation while keeping login-monitor selection (`loginMonitor` / Start Menu Display tab) working cleanly.
 - **Files:** `greeter/launch.sh`, `scripts/{sync-greeter-theme.sh,install-greeter.sh}`, `services/GreeterSyncService.qml`, `menus/start/StartDisplayPage.qml`.

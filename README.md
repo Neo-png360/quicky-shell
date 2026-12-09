@@ -74,6 +74,7 @@ quicky update
 quicky screenshot          # frozen region (also: copy | full | all | window | edit)
 quicky greeter             # set up Quicky Login Manager with greetd (--disable to turn off)
 quicky greeter-preview     # preview the login screen safely (Esc to close)
+quicky uninstall           # completely remove quicky-shell, hooks & greeter (--keep-config)
 quicky kill
 ```
 Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop
