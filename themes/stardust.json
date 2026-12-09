@@ -1,0 +1,11 @@
+{
+  "name": "Stardust",
+  "colorIslandBg": "#142923",
+  "colorBadgeFill": "#E8A355",
+  "colorForeground": "#18221D",
+  "colorAccent": "#8EE4C4",
+  "colorBorder": "#3B5E52",
+  "colorText": "#EDF7F1",
+  "colorUrgent": "#E9533A",
+  "colorCapsule": "#F2F6B6"
+}

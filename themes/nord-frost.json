@@ -1,0 +1,11 @@
+{
+  "name": "Nord Frost",
+  "colorIslandBg": "#2E3440",
+  "colorBadgeFill": "#88C0D0",
+  "colorForeground": "#2E3440",
+  "colorAccent": "#ECEFF4",
+  "colorBorder": "#4C566A",
+  "colorText": "#ECEFF4",
+  "colorUrgent": "#BF616A",
+  "colorCapsule": "#E5E9F0"
+}

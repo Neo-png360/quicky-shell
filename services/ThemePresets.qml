@@ -2,33 +2,159 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import "ConfigDefaults.js" as Defaults
+import "ThemeStore.js" as Store
 
-// Built-in color presets. Add a preset = add one entry to `presets` and its name to `names`.
-// Every preset must define all keys from ConfigDefaults.colorKeys.
+// Color presets backed by JSON files in <shell>/themes/*.json.
+// Drop any .json theme file into themes/ or save one from Settings -> Theme.
 Singleton {
     id: root
 
-    readonly property var names: ["Mockup Green", "Nord Frost", "Stardust"]
+    readonly property var names: _names
+    readonly property var presets: _presets
+    readonly property int version: _version
+    readonly property bool saving: _saving
+    readonly property string lastError: _lastError
+    readonly property string themesDir: Quickshell.shellPath("themes")
+    readonly property string _scriptPath: Quickshell.shellPath("scripts/themes.sh")
 
-    readonly property var presets: ({
-        "Mockup Green": {
-            colorIslandBg: "#0B0D0C", colorBadgeFill: "#00A859", colorForeground: "#000000",
-            colorAccent: "#3DFF9A", colorBorder: "#2A2F2C", colorText: "#E6ECE8",
-            colorUrgent: "#FF4D4D", colorCapsule: "#E6ECE8"
-        },
-        "Nord Frost": {
-            colorIslandBg: "#2E3440", colorBadgeFill: "#88C0D0", colorForeground: "#2E3440",
-            colorAccent: "#ECEFF4", colorBorder: "#4C566A", colorText: "#ECEFF4",
-            colorUrgent: "#BF616A", colorCapsule: "#E5E9F0"
-        },
-        "Stardust": {
-            colorIslandBg: "#142923", colorBadgeFill: "#E8A355", colorForeground: "#18221D",
-            colorAccent: "#8EE4C4", colorBorder: "#3B5E52", colorText: "#EDF7F1",
-            colorUrgent: "#E9533A", colorCapsule: "#F2F6B6"
-        }
-    })
+    property var _names: []
+    property var _presets: ({})
+    property var _slugs: ({})
+    property int _version: 0
+    property bool _saving: false
+    property string _lastError: ""
+    property var _pendingSave: null
+    property string _saveErr: ""
+
+    signal themeSaved(string name)
 
     function get(name) {
-        return presets[name] ?? null;
+        return root._presets[name] ?? null;
+    }
+
+    function slugFor(rawName) {
+        return Store.slugify(rawName);
+    }
+
+    function existingNameFor(rawName) {
+        const slug = Store.slugify(rawName);
+        if (slug === "")
+            return "";
+        for (const name of root._names) {
+            if (root._slugs[name] === slug)
+                return name;
+        }
+        return "";
+    }
+
+    function findMatchingPreset(currentColors) {
+        return Store.findMatchingPreset(currentColors, root._names, root._presets, Defaults.colorKeys);
+    }
+
+    function clearError() {
+        root._lastError = "";
+    }
+
+    function reload() {
+        if (listProc.running)
+            return;
+        listProc.command = ["bash", root._scriptPath, "list", root.themesDir];
+        listProc.running = true;
+    }
+
+    function saveTheme(rawName, sourceOptions) {
+        if (root._saving)
+            return false;
+        const name = Store.cleanName(rawName);
+        const slug = Store.slugify(name);
+        if (name === "" || slug === "") {
+            root._lastError = "Enter a name with letters or numbers.";
+            return false;
+        }
+        const colors = {};
+        for (const k of Defaults.colorKeys)
+            colors[k] = String(sourceOptions?.[k] ?? Defaults.values[k]).trim().toUpperCase();
+        const payload = Store.serializeTheme(name, colors, Defaults.colorKeys);
+        root._lastError = "";
+        root._saveErr = "";
+        root._saving = true;
+        root._pendingSave = { name: name, slug: slug, colors: colors };
+        saveProc.command = ["bash", root._scriptPath, "save", root.themesDir, slug, payload];
+        saveProc.running = true;
+        return true;
+    }
+
+    function _applyLoaded(text) {
+        const res = Store.parseListOutput(text, Defaults.values, Defaults.colorKeys);
+        for (const w of res.warnings)
+            console.warn("[ThemePresets]", w);
+        if (res.names.length === 0)
+            return;
+        root._presets = res.presets;
+        root._slugs = res.slugs;
+        root._names = res.names;
+        root._version += 1;
+    }
+
+    function _commitSave(entry) {
+        const nextPresets = Object.assign({}, root._presets);
+        const nextSlugs = Object.assign({}, root._slugs);
+        for (const existing of Object.keys(nextSlugs)) {
+            if (nextSlugs[existing] === entry.slug && existing !== entry.name) {
+                delete nextPresets[existing];
+                delete nextSlugs[existing];
+            }
+        }
+        nextPresets[entry.name] = Object.assign({}, entry.colors);
+        nextSlugs[entry.name] = entry.slug;
+        root._presets = nextPresets;
+        root._slugs = nextSlugs;
+        root._names = Store.sortNames(Object.keys(nextPresets));
+        root._version += 1;
+        ConfigService.set("themePreset", entry.name);
+        root.themeSaved(entry.name);
+    }
+
+    Component.onCompleted: {
+        const init = Store.initialState();
+        root._presets = init.presets;
+        root._slugs = init.slugs;
+        root._names = init.names;
+        root.reload();
+    }
+
+    Process {
+        id: listProc
+        stdout: StdioCollector {
+            onStreamFinished: root._applyLoaded(this.text)
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const err = String(this.text || "").trim();
+                if (err !== "")
+                    console.warn("[ThemePresets]", err);
+            }
+        }
+    }
+
+    Process {
+        id: saveProc
+        stderr: StdioCollector {
+            onStreamFinished: root._saveErr = String(this.text || "").trim()
+        }
+        onExited: (exitCode, exitStatus) => {
+            const entry = root._pendingSave;
+            root._pendingSave = null;
+            root._saving = false;
+            saveProc.command = [];
+            if (exitCode === 0 && entry) {
+                root._commitSave(entry);
+            } else {
+                root._lastError = root._saveErr || "Could not save theme file.";
+                console.warn("[ThemePresets] save failed:", root._lastError);
+            }
+        }
     }
 }

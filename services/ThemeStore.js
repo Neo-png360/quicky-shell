@@ -1,0 +1,158 @@
+.pragma library
+
+// Pure parsing, validation, sorting, and serialization helpers for themes/*.json.
+
+var builtinOrder = ["Mockup Green", "Nord Frost", "Stardust"];
+
+// Fallback copies so frame 0 always has presets even before themes/*.json finishes loading.
+var builtins = {
+    "Mockup Green": {
+        colorIslandBg: "#0B0D0C", colorBadgeFill: "#00A859", colorForeground: "#000000",
+        colorAccent: "#3DFF9A", colorBorder: "#2A2F2C", colorText: "#E6ECE8",
+        colorUrgent: "#FF4D4D", colorCapsule: "#E6ECE8"
+    },
+    "Nord Frost": {
+        colorIslandBg: "#2E3440", colorBadgeFill: "#88C0D0", colorForeground: "#2E3440",
+        colorAccent: "#ECEFF4", colorBorder: "#4C566A", colorText: "#ECEFF4",
+        colorUrgent: "#BF616A", colorCapsule: "#E5E9F0"
+    },
+    "Stardust": {
+        colorIslandBg: "#142923", colorBadgeFill: "#E8A355", colorForeground: "#18221D",
+        colorAccent: "#8EE4C4", colorBorder: "#3B5E52", colorText: "#EDF7F1",
+        colorUrgent: "#E9533A", colorCapsule: "#F2F6B6"
+    }
+};
+
+var _hexRe = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+function cleanName(raw) {
+    return String(raw ?? "").trim().replace(/\s+/g, " ");
+}
+
+// Convert a human theme name into a safe filename stem matching ^[a-z0-9][a-z0-9_-]{0,63}$.
+function slugify(raw) {
+    var s = cleanName(raw).toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^[-_]+|[-_]+$/g, "")
+        .slice(0, 64)
+        .replace(/[-_]+$/g, "");
+    return /^[a-z0-9]/.test(s) ? s : "";
+}
+
+function displayNameFromFile(filename) {
+    var stem = String(filename ?? "").replace(/\.json$/i, "");
+    return stem.replace(/[-_]+/g, " ").trim().replace(/\b[a-z]/g, function(ch) {
+        return ch.toUpperCase();
+    });
+}
+
+function sortNames(list) {
+    return list.slice().sort(function(a, b) {
+        var ia = builtinOrder.indexOf(a);
+        var ib = builtinOrder.indexOf(b);
+        if (ia >= 0 && ib >= 0) return ia - ib;
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        return a.localeCompare(b, undefined, { sensitivity: "base" });
+    });
+}
+
+function normalizeTheme(raw, filename, defaults, colorKeys) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+        return null;
+    var name = cleanName(raw.name) || displayNameFromFile(filename);
+    var slug = slugify(String(filename ?? "").replace(/\.json$/i, "")) || slugify(name);
+    if (name === "" || slug === "")
+        return null;
+    var colors = {};
+    var validCount = 0;
+    for (var i = 0; i < colorKeys.length; i++) {
+        var k = colorKeys[i];
+        var v = String(raw[k] ?? "").trim();
+        if (_hexRe.test(v)) {
+            colors[k] = v.toUpperCase();
+            validCount++;
+        } else {
+            colors[k] = String(defaults[k] ?? "#000000").toUpperCase();
+        }
+    }
+    if (validCount === 0)
+        return null;
+    return { name: name, slug: slug, file: filename, colors: colors };
+}
+
+function parseListOutput(text, defaults, colorKeys) {
+    var src = String(text ?? "");
+    var re = /^<<<THEME:([^>\r\n]+\.json)>>>\r?$/gm;
+    var matches = [];
+    var m;
+    while ((m = re.exec(src)) !== null) {
+        matches.push({ file: m[1], start: m.index + m[0].length, headerStart: m.index });
+    }
+    var presets = {};
+    var slugs = {};
+    var bySlug = {};
+    var warnings = [];
+    for (var i = 0; i < matches.length; i++) {
+        var cur = matches[i];
+        var end = i + 1 < matches.length ? matches[i + 1].headerStart : src.length;
+        var body = src.slice(cur.start, end).trim();
+        if (body === "") continue;
+        try {
+            var parsed = JSON.parse(body);
+            var entry = normalizeTheme(parsed, cur.file, defaults, colorKeys);
+            if (!entry) {
+                warnings.push("skipped invalid theme: " + cur.file);
+                continue;
+            }
+            if (bySlug[entry.slug] && bySlug[entry.slug] !== entry.name)
+                delete presets[bySlug[entry.slug]];
+            presets[entry.name] = entry.colors;
+            slugs[entry.name] = entry.slug;
+            bySlug[entry.slug] = entry.name;
+        } catch (err) {
+            warnings.push("failed to parse " + cur.file + ": " + err);
+        }
+    }
+    var names = sortNames(Object.keys(presets));
+    return { names: names, presets: presets, slugs: slugs, warnings: warnings };
+}
+
+function initialState() {
+    var presets = {};
+    var slugs = {};
+    for (var i = 0; i < builtinOrder.length; i++) {
+        var name = builtinOrder[i];
+        presets[name] = Object.assign({}, builtins[name]);
+        slugs[name] = slugify(name);
+    }
+    return { names: builtinOrder.slice(), presets: presets, slugs: slugs };
+}
+
+function serializeTheme(name, colors, colorKeys) {
+    var obj = { name: cleanName(name) };
+    for (var i = 0; i < colorKeys.length; i++) {
+        var k = colorKeys[i];
+        obj[k] = String(colors[k] ?? "").trim().toUpperCase();
+    }
+    return JSON.stringify(obj, null, 2);
+}
+
+function colorsMatch(a, b, colorKeys) {
+    if (!a || !b) return false;
+    for (var i = 0; i < colorKeys.length; i++) {
+        var k = colorKeys[i];
+        if (String(a[k] ?? "").toUpperCase() !== String(b[k] ?? "").toUpperCase())
+            return false;
+    }
+    return true;
+}
+
+function findMatchingPreset(currentColors, names, presets, colorKeys) {
+    for (var i = 0; i < names.length; i++) {
+        if (colorsMatch(currentColors, presets[names[i]], colorKeys))
+            return names[i];
+    }
+    return "";
+}

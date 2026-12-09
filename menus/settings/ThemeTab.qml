@@ -20,6 +20,18 @@ ColumnLayout {
         { key: "colorCapsule", label: "Play capsule" }
     ]
 
+    // True only while current colors differ from every saved theme in themes/*.json.
+    readonly property bool colorsModified: {
+        void ThemePresets.version;
+        const o = ConfigService.options;
+        const cur = {};
+        for (const key of ConfigService.colorKeys)
+            cur[key] = String(o[key] ?? "").toUpperCase();
+        return ThemePresets.findMatchingPreset(cur) === "";
+    }
+
+    Component.onCompleted: ThemePresets.reload()
+
     spacing: Theme.menuSpacing
 
     SectionHeader {
@@ -39,7 +51,7 @@ ColumnLayout {
                 id: presetBtn
 
                 required property string modelData
-                readonly property var preset: ThemePresets.get(modelData) ?? ({})
+                readonly property var preset: ThemePresets.presets[modelData] ?? ({})
                 readonly property int dot: Math.round(9 * Theme.fontScale)
 
                 Layout.fillWidth: true
@@ -107,6 +119,10 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.menuFontSizeSmall
         Layout.fillWidth: true
+    }
+
+    ThemeSaveBox {
+        active: tab.colorsModified
     }
 
     SectionHeader {

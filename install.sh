@@ -392,7 +392,7 @@ else
 
   while IFS= read -r -d '' rel; do
     rel="${rel#./}"
-    [[ "$rel" == "config.json" || "$rel" == "$MARKER" ]] && continue
+    [[ "$rel" == "config.json" || "$rel" == "$MARKER" || "$rel" == themes/*.json ]] && continue
     [[ -z "${keep_files[$rel]+x}" ]] && rm -f "$INSTALL_DIR/$rel"
   done < <(cd "$INSTALL_DIR" && find . -type f -print0)
   find "$INSTALL_DIR" -mindepth 1 -type d -empty -delete

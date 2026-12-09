@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-09 — Antigravity: External `themes/` folder & in-UI "Save theme as"
+- **Summary:** Moved built-in presets into standalone JSON files under `themes/` (`mockup-green.json`, `nord-frost.json`, `stardust.json`) loaded and saved via `scripts/themes.sh` + `services/ThemeStore.js` + `ThemePresets`; added `ThemeSaveBox` under **Settings → Theme → Colors** (shown only when colors differ from saved themes, expanding a name box + Save button below it) and preserved custom `themes/*.json` files in `install.sh` during `quicky update`.
+- **Files:** `themes/{mockup-green,nord-frost,stardust}.json`, `scripts/themes.sh`, `services/ThemeStore.js`, `services/ThemePresets.qml`, `menus/settings/ThemeSaveBox.qml`, `menus/settings/ThemeTab.qml`, `install.sh`.
+- **Status:** UNVERIFIED (live MangoWM); verified via bash/Node sandbox load+save+install preservation tests and QML static audit.
+
 ### 2026-12-08 — Antigravity: Add `Stardust` theme preset
 - **Summary:** Added the `Stardust` color preset in `services/ThemePresets.qml` (deep pine-teal islands, warm desert sand-gold badges/focus borders, mint-cloud highlights, crimson star urgent color, and starlight yellow play capsule).
 - **Files:** `services/ThemePresets.qml`.
