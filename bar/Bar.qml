@@ -61,6 +61,19 @@ PanelWindow {
         }
     }
 
+    // Start Menu / Control Center (Super tap or click on current workspace display).
+    LazyMenu {
+        menuName: "start"
+        screenName: bar.screenName
+        popup: Component {
+            StartMenu {
+                menuName: "start"
+                screenName: bar.screenName
+                barWindow: bar
+            }
+        }
+    }
+
     // Centered floating power overlay (Super+P).
     LazyMenu {
         menuName: "powerOverlay"

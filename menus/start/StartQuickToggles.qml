@@ -1,0 +1,95 @@
+import QtQuick
+import QtQuick.Layouts
+import "../../services"
+import "../../components"
+
+// Compact quick-toggle row for StartHomePage: Wi-Fi toggle (or Ethernet status) & Bluetooth toggle.
+RowLayout {
+    id: root
+
+    signal openNetwork()
+
+    component QuickTile: Rectangle {
+        id: tile
+        property string icon: ""
+        property string label: ""
+        property string detail: ""
+        property bool on: false
+        signal clicked()
+
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: Math.round(42 * Theme.fontScale)
+        radius: Math.max(8, Theme.menuRadius)
+        color: on ? (tileArea.containsMouse ? Qt.lighter(Theme.badgeFill, 1.08) : Theme.badgeFill)
+             : tileArea.containsMouse ? Theme.surfaceHover : Theme.cardBg
+        border.width: Theme.thinBorderWidth
+        border.color: on ? Theme.badgeFill : Theme.border
+        scale: tileArea.pressed ? 0.97 : 1.0
+
+        Behavior on color { ColorAnimation { duration: Theme.durFast } }
+        Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Math.round(Theme.menuPadding * 0.85)
+            anchors.rightMargin: Math.round(Theme.menuPadding * 0.85)
+            spacing: Math.round(Theme.menuSpacing * 0.7)
+
+            ThemedIcon {
+                name: tile.icon
+                size: Theme.menuIconSize
+                color: tile.on ? Theme.badgeFg : Theme.badgeFill
+            }
+            StyledText {
+                text: tile.label
+                color: tile.on ? Theme.badgeFg : Theme.text
+                font.weight: Font.Bold
+            }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignRight
+                text: tile.detail
+                color: tile.on ? Qt.alpha(Theme.badgeFg, 0.78) : Theme.textDim
+                font.pixelSize: Theme.menuFontSizeSmall
+                elide: Text.ElideRight
+            }
+        }
+        MouseArea {
+            id: tileArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tile.clicked()
+        }
+    }
+
+    Layout.fillWidth: true
+    spacing: Theme.menuSpacing
+
+    QuickTile {
+        icon: NetworkService.wiredConnected ? "ethernet"
+            : NetworkService.wifiEnabled ? "wifi" : "wifi-off"
+        label: NetworkService.wiredConnected ? "Ethernet" : "Wi-Fi"
+        detail: NetworkService.wiredConnected ? (NetworkService.wiredName || "Connected")
+              : !NetworkService.wifiEnabled ? "Off"
+              : NetworkService.connected ? NetworkService.ssid : "On"
+        on: NetworkService.wiredConnected || NetworkService.wifiEnabled
+        onClicked: {
+            if (NetworkService.wiredConnected)
+                root.openNetwork();
+            else
+                NetworkService.toggleWifi();
+        }
+    }
+
+    QuickTile {
+        icon: BluetoothService.enabled ? "bluetooth" : "bluetooth-off"
+        label: "Bluetooth"
+        detail: !BluetoothService.available ? "Unavailable"
+              : !BluetoothService.enabled ? "Off"
+              : BluetoothService.connected ? (BluetoothService.connectedName || "Connected") : "On"
+        on: BluetoothService.available && BluetoothService.enabled
+        onClicked: if (BluetoothService.available) BluetoothService.toggle()
+    }
+}

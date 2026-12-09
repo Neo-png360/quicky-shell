@@ -1,0 +1,147 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import "../../services"
+import "../../components"
+
+// Start Menu home page: Cupcake mascot + fastfetch stats, compact Wi-Fi/Bluetooth toggles,
+// comfortable Sound slider, taller Notification Center jump card, and CPU/RAM/GPU row.
+ColumnLayout {
+    id: root
+
+    property bool active: true
+    signal openTab(int index)
+
+    readonly property string soundIcon: AudioService.muted ? "speaker-mute"
+        : AudioService.volume < 0.34 ? "speaker-low" : "speaker"
+
+    component InfoRow: RowLayout {
+        property string k: ""
+        property string v: ""
+        visible: v !== ""
+        Layout.fillWidth: true
+        spacing: Math.round(8 * Theme.fontScale)
+
+        StyledText {
+            text: k
+            color: Theme.badgeFill
+            font.pixelSize: Theme.menuFontSizeSmall
+            Layout.preferredWidth: Math.round(62 * Theme.fontScale)
+        }
+        StyledText {
+            text: v
+            font.pixelSize: Theme.menuFontSizeSmall
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+    }
+
+    Layout.fillWidth: true
+    spacing: Theme.menuSpacing
+
+    // ── Row 1: Cupcake mascot + Fastfetch system info ───────────
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.menuSpacing
+
+        MenuCard {
+            Layout.fillWidth: false
+            Layout.fillHeight: true
+            Layout.preferredWidth: Math.round(128 * Theme.fontScale)
+            pad: Math.round(Theme.menuPadding * 0.6)
+
+            Image {
+                Layout.alignment: Qt.AlignCenter
+                Layout.preferredWidth: Math.round(98 * Theme.fontScale)
+                Layout.preferredHeight: Math.round(98 * Theme.fontScale)
+                source: "file://" + Quickshell.shellPath("assets/mascot-cupcake.png")
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+            }
+        }
+
+        MenuCard {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            pad: Math.round(Theme.menuPadding * 0.85)
+            spacing: Math.round(4 * Theme.fontScale)
+
+            StyledText {
+                Layout.fillWidth: true
+                text: SystemInfoService.userHost || "Quicky Shell"
+                color: Theme.badgeFill
+                font.pixelSize: Theme.menuFontSizeLarge
+                font.weight: Font.Bold
+                elide: Text.ElideRight
+            }
+            InfoRow { k: "OS"; v: SystemInfoService.os }
+            InfoRow { k: "Kernel"; v: SystemInfoService.kernel }
+            InfoRow { k: "WM"; v: SystemInfoService.wm }
+            InfoRow { k: "Packages"; v: SystemInfoService.packages }
+            InfoRow { k: "Uptime"; v: SystemInfoService.uptime }
+        }
+    }
+
+    // ── Row 2: Compact Wi-Fi/Ethernet + Bluetooth toggles ───────
+    StartQuickToggles {
+        onOpenNetwork: root.openTab(1)
+    }
+
+    // ── Row 3: Comfortable Sound slider card ────────────────────
+    MenuCard {
+        pad: Math.round(Theme.menuPadding * 1.1)
+        spacing: Math.round(Theme.menuSpacing * 0.8)
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Math.round(Theme.menuSpacing * 0.7)
+
+            ThemedIcon {
+                name: root.soundIcon
+                size: Theme.menuIconSize
+                color: Theme.badgeFill
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: AudioService.toggleMute()
+                }
+            }
+            StyledText {
+                text: "Sound"
+                font.weight: Font.Bold
+                Layout.fillWidth: true
+            }
+            StyledText {
+                text: AudioService.muted ? "Muted" : Math.round(AudioService.volume * 100) + "%"
+                dim: AudioService.muted
+                font.pixelSize: Theme.menuFontSizeSmall
+            }
+            ThemedIcon {
+                name: "chevron-right"
+                size: Math.round(Theme.menuIconSize * 0.85)
+                color: Theme.textDim
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.openTab(2)
+                }
+            }
+        }
+
+        ThemedSlider {
+            Layout.fillWidth: true
+            from: 0; to: 100; stepSize: 1
+            value: AudioService.volume * 100
+            onMoved: v => AudioService.setVolume(v / 100)
+        }
+    }
+
+    // ── Row 4: Taller Notification Center card -> jumps to Bell ─
+    StartNotifPreview {
+        onClicked: root.openTab(3)
+    }
+
+    // ── Row 5: Bottom CPU / RAM / GPU stat cards ────────────────
+    StartStatsRow { active: root.active }
+}

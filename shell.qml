@@ -22,6 +22,7 @@ import "menus/clipboard"
 import "menus/volume"
 import "menus/tray"
 import "menus/spotify"
+import "menus/start"
 import "osd"
 import "notifications"
 

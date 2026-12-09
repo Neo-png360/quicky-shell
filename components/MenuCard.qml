@@ -25,9 +25,7 @@ Rectangle {
 
     ColumnLayout {
         id: body
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.fill: parent
         anchors.margins: root.pad
         spacing: root.spacing
     }

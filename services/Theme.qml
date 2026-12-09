@@ -180,7 +180,7 @@ Singleton {
         "wifi", "wifi-low", "wifi-off", "ethernet", "bluetooth", "bluetooth-off",
         "battery-full", "battery-half", "battery-low", "battery-charging",
         "cpu", "ram", "gpu", "clipboard", "keyboard", "calendar", "power", "lock", "reboot", "logout", "suspend",
-        "chevron-left", "chevron-right", "check", "refresh", "close",
+        "chevron-left", "chevron-right", "check", "refresh", "close", "bell", "dashboard",
         "weather-sun", "weather-moon", "weather-partly", "weather-cloud",
         "weather-fog", "weather-rain", "weather-snow", "weather-storm"
     ]

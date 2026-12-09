@@ -10,6 +10,8 @@ IslandContainer {
 
     readonly property string title: (MangoService.activeTitleForMonitor(root.screenName) ?? "").trim()
     readonly property bool hasTitle: root.title !== ""
+    readonly property string startMenuId: PopupService.makeId("start", root.screenName)
+    readonly property bool startOpen: PopupService.isOpen(root.startMenuId)
     readonly property bool osdWanted: OsdService.active && OsdService.screenName === root.screenName && root.visible
     property bool _osdAlive: false
 
@@ -23,10 +25,14 @@ IslandContainer {
     }
 
     PillBadge {
-        interactive: false
         square: !root.hasTitle
         text: root.title
+        fill: root.startOpen ? Theme.accent : Theme.badgeFill
         maxTextWidth: ConfigService.options.windowTitleMaxWidth * Theme.fontScale
+        onClicked: event => {
+            if (event.button === Qt.LeftButton)
+                PopupService.toggle(root.startMenuId);
+        }
     }
 
     LazyLoader {

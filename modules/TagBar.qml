@@ -23,7 +23,11 @@ IslandContainer {
     property real landPulse: 1.0
 
     function switchTo(tag) {
-        if (tag?.exists)
+        if (!tag?.exists)
+            return;
+        if (tag.active)
+            PopupService.toggle(PopupService.makeId("start", root.screenName));
+        else
             MangoService.switchTag(root.screenName, tag.index);
     }
 
