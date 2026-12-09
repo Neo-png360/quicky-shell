@@ -23,8 +23,20 @@ if command -v mango >/dev/null 2>&1 && [[ -r /etc/quicky-greeter/mango.conf ]]; 
   # Avoid driver-sensitive direct scan-out glitches on multi-monitor greeter sessions
   # and stick to each output's safe EDID mode (desktop MangoWM applies custom refresh rules).
   export WLR_SCENE_DISABLE_DIRECT_SCANOUT=1
+  mango_cfg="/etc/quicky-greeter/mango.conf"
+  if [[ -r "$QUICKY_GREETER_STATE/cursor.conf" && -d "$QUICKY_GREETER_STATE/icons" ]]; then
+    export XCURSOR_PATH="$QUICKY_GREETER_STATE/icons:/usr/share/icons:/usr/local/share/icons"
+    merged_cfg="$XDG_RUNTIME_DIR/mango.conf"
+    if {
+      cat /etc/quicky-greeter/mango.conf
+      printf '\n'
+      grep -E '^[[:space:]]*cursor_(theme|size)[[:space:]]*=' "$QUICKY_GREETER_STATE/cursor.conf" || true
+    } >"$merged_cfg" 2>/dev/null; then
+      mango_cfg="$merged_cfg"
+    fi
+  fi
   export QUICKY_GREETER_MANGO_PID="$$"
-  exec mango -c /etc/quicky-greeter/mango.conf
+  exec mango -c "$mango_cfg"
 fi
 
 # Safety net: if mango is missing, drop to agreety (keeping TTY stdio) instead of looping.

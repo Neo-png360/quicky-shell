@@ -27,3 +27,4 @@ singleton CavaService 1.0 CavaService.qml
 singleton SystemInfoService 1.0 SystemInfoService.qml
 singleton WallpaperService 1.0 WallpaperService.qml
 singleton GreeterSyncService 1.0 GreeterSyncService.qml
+singleton CursorThemeService 1.0 CursorThemeService.qml
