@@ -1,0 +1,165 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Loads the synced Quicky theme palette & wallpaper from /var/lib/quicky-greeter/theme.json
+// (or falls back to the local ../config.json in preview mode, and safe Nord Frost defaults).
+// Never fails on missing/corrupt files so the login screen always renders cleanly.
+Singleton {
+    id: root
+
+    readonly property string stateDir: Quickshell.env("QUICKY_GREETER_STATE") || "/var/lib/quicky-greeter"
+    readonly property string sharedConfigPath: stateDir + "/theme.json"
+    readonly property string previewConfigPath: Quickshell.shellPath("../config.json")
+
+    // Raw parsed theme values (safe defaults = Nord Frost)
+    property string themePreset: "Nord Frost"
+    property color colorIslandBg: "#2E3440"
+    property color colorCardBg: "#3B4252"
+    property color colorBadgeFill: "#88C0D0"
+    property color colorForeground: "#2E3440"
+    property color colorAccent: "#ECEFF4"
+    property color colorBorder: "#4C566A"
+    property color colorText: "#ECEFF4"
+    property color colorUrgent: "#BF616A"
+    property string fontFamily: "Noto Sans"
+    property real fontScale: 1.0
+    property int islandRadius: 11
+    property int badgeRadius: 12
+    property int borderWidth: 2
+    property real borderOpacity: 0.18
+    property real windowOpacity: 0.78
+    property string iconPack: "minimal"
+    property string defaultUser: ""
+    property string defaultSession: ""
+    property string wallpaperPath: ""
+
+    // Derived UI tokens matching Quicky's desktop Theme.qml
+    readonly property color panelBg: Qt.alpha(colorIslandBg, Math.max(0.55, Math.min(0.95, windowOpacity)))
+    readonly property color cardBg: Qt.alpha(colorCardBg, Math.max(0.72, Math.min(0.96, windowOpacity + 0.1)))
+    readonly property color fieldBg: Qt.lighter(colorCardBg, 1.15)
+    readonly property color fieldFocusBg: Qt.lighter(colorCardBg, 1.24)
+    readonly property color badgeFill: colorBadgeFill
+    readonly property color badgeFg: contrastOn(colorBadgeFill)
+    readonly property color accent: colorAccent
+    readonly property color text: colorText
+    readonly property color textDim: Qt.alpha(colorText, 0.72)
+    readonly property color textFaint: Qt.alpha(colorText, 0.45)
+    readonly property color border: Qt.alpha(colorBorder, Math.max(0.28, Math.min(0.9, borderOpacity + 0.25)))
+    readonly property color urgent: colorUrgent
+    readonly property color urgentFg: contrastOn(colorUrgent)
+
+    readonly property int cardRadius: Math.max(10, islandRadius + 3)
+    readonly property int fieldRadius: Math.max(8, badgeRadius)
+    readonly property int thinBorder: Math.max(1, Math.min(2, borderWidth))
+    readonly property int fontSize: Math.round(14 * fontScale)
+    readonly property int fontSizeSmall: Math.round(12 * fontScale)
+    readonly property int fontSizeLarge: Math.round(18 * fontScale)
+    readonly property int clockSize: Math.round(78 * fontScale)
+
+    readonly property string wallsBase: Quickshell.env("QUICKY_GREETER_WALLS") || Quickshell.shellPath("assets/wallpapers")
+
+    readonly property string wallpaperUrl: {
+        const w = String(wallpaperPath || "").trim();
+        if (w !== "") {
+            if (w.startsWith("file://")) return w;
+            if (w.startsWith("/")) return "file://" + w;
+            return "file://" + Quickshell.shellPath(w);
+        }
+        const byPreset = {
+            "Mockup Green": "green.png",
+            "Nord Frost": "blue.png",
+            "Stardust": "sdc.png",
+            "Cupcake": "cupcake.png"
+        };
+        const file = byPreset[themePreset] || "blue.png";
+        return "file://" + wallsBase + "/" + file;
+    }
+
+    function contrastOn(c) {
+        const col = Qt.color(c);
+        const lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
+        return lum > 0.52 ? Qt.color("#14181E") : Qt.color("#F4F7FA");
+    }
+
+    readonly property string iconsBase: Quickshell.env("QUICKY_GREETER_ICONS") || Quickshell.shellPath("assets/icons")
+
+    function iconUrl(name) {
+        const pack = (iconPack === "default" || iconPack === "minimal") ? iconPack : "minimal";
+        return "file://" + iconsBase + "/" + pack + "/" + name + ".svg";
+    }
+
+    function _applyObj(obj, baseDir) {
+        if (!obj || typeof obj !== "object")
+            return;
+        const hexRe = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+        const colorKeys = [
+            "colorIslandBg", "colorCardBg", "colorBadgeFill", "colorForeground",
+            "colorAccent", "colorBorder", "colorText", "colorUrgent"
+        ];
+        for (const k of colorKeys) {
+            const v = String(obj[k] ?? "").trim();
+            if (hexRe.test(v))
+                root[k] = v;
+        }
+        if (typeof obj.themePreset === "string" && obj.themePreset !== "")
+            root.themePreset = obj.themePreset;
+        if (typeof obj.fontFamily === "string" && obj.fontFamily.trim() !== "")
+            root.fontFamily = obj.fontFamily.trim();
+        if (typeof obj.fontScale === "number" && obj.fontScale >= 0.75 && obj.fontScale <= 1.5)
+            root.fontScale = obj.fontScale;
+        if (typeof obj.islandRadius === "number")
+            root.islandRadius = Math.max(0, Math.min(24, Math.round(obj.islandRadius)));
+        if (typeof obj.badgeRadius === "number")
+            root.badgeRadius = Math.max(0, Math.min(24, Math.round(obj.badgeRadius)));
+        if (typeof obj.borderWidth === "number")
+            root.borderWidth = Math.max(0, Math.min(4, Math.round(obj.borderWidth)));
+        if (typeof obj.borderOpacity === "number")
+            root.borderOpacity = Math.max(0, Math.min(1, obj.borderOpacity));
+        if (typeof obj.windowOpacity === "number")
+            root.windowOpacity = Math.max(0.25, Math.min(1, obj.windowOpacity));
+        if (typeof obj.iconPack === "string" && obj.iconPack !== "")
+            root.iconPack = obj.iconPack;
+        if (typeof obj.defaultUser === "string" && obj.defaultUser.trim() !== "")
+            root.defaultUser = obj.defaultUser.trim();
+        if (typeof obj.defaultSession === "string" && obj.defaultSession.trim() !== "")
+            root.defaultSession = obj.defaultSession.trim();
+
+        const wp = String(obj.wallpaperPath ?? obj.themeWallpaper ?? "").trim();
+        if (wp !== "") {
+            if (wp.startsWith("/"))
+                root.wallpaperPath = wp;
+            else if (baseDir !== "")
+                root.wallpaperPath = baseDir + "/" + wp;
+            else
+                root.wallpaperPath = wp;
+        }
+    }
+
+    function _parse(text, baseDir) {
+        try {
+            root._applyObj(JSON.parse(text), baseDir);
+        } catch (e) {
+            console.warn("[GreeterTheme] invalid JSON, using defaults:", e);
+        }
+    }
+
+    FileView {
+        id: sharedFile
+        path: root.sharedConfigPath
+        blockLoading: true
+        printErrors: false
+        onLoaded: root._parse(text(), root.stateDir)
+        onLoadFailed: previewFile.reload()
+    }
+
+    // Fallback for local preview (`quicky greeter-preview`) when /var/lib/quicky-greeter isn't set up.
+    FileView {
+        id: previewFile
+        path: root.previewConfigPath
+        printErrors: false
+        onLoaded: root._parse(text(), Quickshell.shellPath(".."))
+    }
+}

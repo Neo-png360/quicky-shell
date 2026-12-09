@@ -37,6 +37,7 @@ pull-down menu.
 - Rebuild Quickshell after Qt updates (`bash install.sh --rebuild`), or it may crash
 - Optional: `cava` for the live audio visualizer inside the Spotify popup.
 - Optional: `swaybg` for setting theme wallpapers from the Start Menu's Theme tab.
+- Optional: `greetd` if you choose to enable Quicky Login Manager during `install.sh` (or via `quicky greeter`).
 - Optional: a bold geometric font (set it in Settings → Size → Font family). The list comes from
   `fc-list` (`fontconfig`) and shows only scalable fonts with Latin letters; a font with broken sizes
   falls back to Noto Sans.
@@ -55,22 +56,24 @@ bash install.sh
 `install.sh` walks you through the setup interactively before making changes:
 1. scans your hardware (laptop vs desktop, NVIDIA GPU, PipeWire/PulseAudio) and checks dependencies (ignoring packages already installed), showing a clear plan of what will change;
 2. asks for your agreement before installing missing packages (`paru` / `yay` / `pacman`, all missing or required-only) and before copying files;
-3. installs the bar to `~/.config/quickshell/quicky` (keeping `config.json` & custom `themes/*.json`, backing up any foreign config to `quicky.bak-<date>`), installs the `quicky` CLI on `PATH`, configures MangoWM autostart/keybinds, and removes the downloaded source folder once done.
+3. installs the bar to `~/.config/quickshell/quicky` (keeping `config.json` & custom `themes/*.json`, backing up any foreign config to `quicky.bak-<date>`), installs the `quicky` CLI on `PATH`, configures MangoWM autostart/keybinds, optionally replaces your default login manager with Quicky Login Manager (`greetd`), and removes the downloaded source folder once done.
 
 Options: `--keep-source` (keep downloaded folder), `--required` (skip optional packages), `--deps-only`, `--check` (report only, change nothing),
-`--rebuild` (rebuild quickshell after a Qt update), `--laptop` / `--desktop`, `-y` / `--yes` (auto-accept prompts), `--no-color`. `INSTALL_DIR=/other/path bash install.sh` installs elsewhere.
+`--rebuild` (rebuild quickshell after a Qt update), `--laptop` / `--desktop`, `--greeter` (enable Quicky `greetd` login manager), `-y` / `--yes` (auto-accept prompts), `--no-color`. `INSTALL_DIR=/other/path bash install.sh` installs elsewhere.
 
 ## Start / stop
 Foreground (errors print in the terminal, **Ctrl+C** closes it):
 ```bash
 quicky
 ```
-Background, logs, update, screenshots, stop (works from any directory; `qs -c quicky` also works):
+Background, logs, update, screenshots, login manager, stop (works from any directory; `qs -c quicky` also works):
 ```bash
 quicky -d
 quicky log -f
 quicky update
 quicky screenshot          # frozen region (also: copy | full | all | window | edit)
+quicky greeter             # set up Quicky Login Manager with greetd (--disable to turn off)
+quicky greeter-preview     # preview the login screen safely (Esc to close)
 quicky kill
 ```
 Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop

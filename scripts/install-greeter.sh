@@ -1,0 +1,328 @@
+#!/usr/bin/env bash
+# Installs and enables Quicky Login Manager (greetd + Quickshell greeter).
+#
+# Usage:
+#   install-greeter.sh --detect-only
+#   install-greeter.sh --install <shell_dir> [target_user]
+#   install-greeter.sh --update-files <shell_dir> [target_user]
+#   install-greeter.sh --disable
+
+set -euo pipefail
+
+ROOT="${GREETER_ROOT:-}"
+SHARE_DIR="${ROOT}/usr/share/quicky-greeter"
+ETC_QUICKY="${ROOT}/etc/quicky-greeter"
+ETC_GREETD="${ROOT}/etc/greetd"
+STATE_DIR="${ROOT}/var/lib/quicky-greeter"
+DROPIN_DIR="${ROOT}/etc/systemd/system/greetd.service.d"
+SYSTEMD_ETC="${ROOT}/etc/systemd/system"
+
+KNOWN_DMS=(
+  sddm.service
+  gdm.service
+  lightdm.service
+  ly.service
+  ly@tty1.service
+  ly@tty2.service
+  lxdm.service
+  slim.service
+  emptty.service
+  plasma-login-manager.service
+  greetd.service
+)
+
+run_root() {
+  if [[ -n "$ROOT" ]] || (( EUID == 0 )); then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}
+
+# Lists enabled/active display manager services (excluding greetd unless --include-greetd is passed).
+detect_dms() {
+  local include_greetd="${1:-0}"
+  declare -A found=()
+  local dm target base
+
+  # 1. Inspect display-manager.service symlink (works even in chroot/sandbox).
+  if [[ -L "$SYSTEMD_ETC/display-manager.service" ]]; then
+    target="$(readlink "$SYSTEMD_ETC/display-manager.service" 2>/dev/null || true)"
+    base="$(basename "$target")"
+    [[ -n "$base" ]] && found["$base"]=1
+  fi
+
+  # 2. Query systemd if running (skip in sandbox GREETER_ROOT tests).
+  if [[ -z "$ROOT" && -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
+    for dm in "${KNOWN_DMS[@]}"; do
+      if systemctl is-enabled --quiet "$dm" 2>/dev/null || systemctl is-active --quiet "$dm" 2>/dev/null; then
+        found["$dm"]=1
+      fi
+    done
+  else
+    # Sandbox/offline check via systemd wants directories.
+    for dm in "${KNOWN_DMS[@]}"; do
+      if [[ -L "$SYSTEMD_ETC/multi-user.target.wants/$dm" || -L "$SYSTEMD_ETC/graphical.target.wants/$dm" ]]; then
+        found["$dm"]=1
+      fi
+    done
+  fi
+
+  for dm in "${!found[@]}"; do
+    if (( ! include_greetd )) && [[ "$dm" == "greetd.service" ]]; then
+      continue
+    fi
+    printf '%s\n' "$dm"
+  done | sort
+}
+
+install_greeter_files() {
+  local shell_dir="$1"
+  [[ -f "$shell_dir/greeter/shell.qml" ]] || { echo "Error: $shell_dir/greeter/shell.qml not found." >&2; exit 1; }
+
+  run_root install -d -m 755 "$SHARE_DIR" "$SHARE_DIR/assets" "$ETC_QUICKY"
+
+  local f
+  for f in "$shell_dir/greeter"/*.qml "$shell_dir/greeter/qmldir"; do
+    [[ -f "$f" ]] && run_root install -m 644 "$f" "$SHARE_DIR/$(basename "$f")"
+  done
+  for f in list-env.sh launch.sh run-qs.sh; do
+    [[ -f "$shell_dir/greeter/$f" ]] && run_root install -m 755 "$shell_dir/greeter/$f" "$SHARE_DIR/$f"
+  done
+
+  if [[ -d "$shell_dir/assets/icons" ]]; then
+    run_root rm -rf "$SHARE_DIR/assets/icons"
+    run_root cp -a "$shell_dir/assets/icons" "$SHARE_DIR/assets/icons"
+    run_root chmod -R a+rX "$SHARE_DIR/assets/icons"
+  fi
+  if [[ -d "$shell_dir/assets/wallpapers" ]]; then
+    run_root rm -rf "$SHARE_DIR/assets/wallpapers"
+    run_root cp -a "$shell_dir/assets/wallpapers" "$SHARE_DIR/assets/wallpapers"
+    run_root chmod -R a+rX "$SHARE_DIR/assets/wallpapers"
+  fi
+
+  local tmp_mango
+  tmp_mango="$(mktemp)"
+  cat >"$tmp_mango" <<'MANGO_GREETER'
+# Minimal MangoWM configuration dedicated to Quicky Login Manager (greetd).
+animations=0
+enable_hotarea=0
+cursor_size=24
+exec_once=/usr/share/quicky-greeter/run-qs.sh
+MANGO_GREETER
+  run_root install -m 644 "$tmp_mango" "$ETC_QUICKY/mango.conf"
+  rm -f "$tmp_mango"
+}
+
+seed_initial_theme() {
+  local shell_dir="$1" target_user="$2"
+  local cfg="$shell_dir/config.json"
+
+  run_root install -d -m 755 "$STATE_DIR"
+  if [[ -z "$ROOT" ]]; then
+    local grp="greeter"
+    getent group greeter >/dev/null 2>&1 || grp="$(id -gn "$target_user" 2>/dev/null || echo "$target_user")"
+    run_root chown "$target_user:$grp" "$STATE_DIR"
+  fi
+
+  # Extract safe visual theme settings + current wallpaper from config.json (if present).
+  local payload="" wall_src=""
+  if command -v python3 >/dev/null 2>&1; then
+    local out
+    out="$(python3 - "$cfg" "$shell_dir" "$target_user" <<'PY'
+import json, os, sys
+cfg_path, shell_dir, user = sys.argv[1], sys.argv[2], sys.argv[3]
+defaults = {
+    "themePreset": "Nord Frost",
+    "colorIslandBg": "#2E3440", "colorCardBg": "#3B4252", "colorBadgeFill": "#88C0D0",
+    "colorForeground": "#2E3440", "colorAccent": "#ECEFF4", "colorBorder": "#4C566A",
+    "colorText": "#ECEFF4", "colorUrgent": "#BF616A",
+    "fontFamily": "Noto Sans", "fontScale": 1.0, "islandRadius": 11, "badgeRadius": 12,
+    "borderWidth": 2, "borderOpacity": 0.12, "windowOpacity": 0.75, "iconPack": "minimal",
+    "themeWallpaper": ""
+}
+loaded = {}
+if os.path.isfile(cfg_path):
+    try:
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+            if isinstance(d, dict):
+                loaded = d
+    except Exception:
+        pass
+out = {k: loaded.get(k, v) for k, v in defaults.items() if k != "themeWallpaper"}
+out["defaultUser"] = user
+raw_w = str(loaded.get("themeWallpaper") or "").strip()
+if raw_w == "assets/wallpapers/pink.png":
+    raw_w = "assets/wallpapers/cupcake.png"
+if not raw_w:
+    by_preset = {
+        "Mockup Green": "assets/wallpapers/green.png",
+        "Nord Frost": "assets/wallpapers/blue.png",
+        "Stardust": "assets/wallpapers/sdc.png",
+        "Cupcake": "assets/wallpapers/cupcake.png",
+    }
+    raw_w = by_preset.get(out["themePreset"], "assets/wallpapers/blue.png")
+if raw_w.startswith("~/"):
+    wall = os.path.expanduser(raw_w)
+elif raw_w.startswith("/"):
+    wall = raw_w
+else:
+    wall = os.path.join(shell_dir, raw_w)
+if not os.path.isfile(wall):
+    wall = ""
+print(wall)
+print(json.dumps(out, indent=2))
+PY
+)"
+    wall_src="$(head -n1 <<<"$out")"
+    payload="$(tail -n +2 <<<"$out")"
+  else
+    wall_src="$shell_dir/assets/wallpapers/blue.png"
+    payload="$(printf '{\n  "themePreset": "Nord Frost",\n  "defaultUser": "%s"\n}' "$target_user")"
+  fi
+
+  QUICKY_GREETER_STATE="$STATE_DIR" bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src"
+}
+
+ensure_greetd_installed() {
+  [[ -n "$ROOT" ]] && return 0
+  if command -v greetd >/dev/null 2>&1; then
+    return 0
+  fi
+  echo "  Installing greetd..."
+  if command -v paru >/dev/null 2>&1; then
+    paru -S --needed greetd
+  elif command -v yay >/dev/null 2>&1; then
+    yay -S --needed greetd
+  elif command -v pacman >/dev/null 2>&1; then
+    sudo pacman -S --needed greetd
+  else
+    echo "Error: cannot install greetd automatically (no paru/yay/pacman)." >&2
+    exit 1
+  fi
+}
+
+ensure_greeter_user() {
+  [[ -n "$ROOT" ]] && return 0
+  if ! id -u greeter >/dev/null 2>&1; then
+    run_root systemd-sysusers 2>/dev/null || true
+  fi
+  if ! id -u greeter >/dev/null 2>&1; then
+    run_root useradd -M -G video -s /usr/bin/nologin greeter
+  fi
+  if getent group video >/dev/null 2>&1; then
+    run_root usermod -aG video greeter 2>/dev/null || true
+  fi
+  if getent group input >/dev/null 2>&1; then
+    run_root usermod -aG input greeter 2>/dev/null || true
+  fi
+}
+
+write_greetd_config() {
+  run_root install -d -m 755 "$ETC_GREETD" "$DROPIN_DIR"
+  if [[ -f "$ETC_GREETD/config.toml" ]] && ! grep -q "Managed by quicky-shell" "$ETC_GREETD/config.toml" 2>/dev/null; then
+    local bak="$ETC_GREETD/config.toml.bak-$(date +%Y%m%d-%H%M%S)"
+    echo "  Backing up existing greetd config to $bak"
+    run_root cp "$ETC_GREETD/config.toml" "$bak"
+  fi
+
+  local tmp_cfg tmp_dropin
+  tmp_cfg="$(mktemp)"
+  cat >"$tmp_cfg" <<'GREETD_TOML'
+# Managed by quicky-shell (Quicky Login Manager)
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/share/quicky-greeter/launch.sh"
+user = "greeter"
+GREETD_TOML
+  run_root install -m 644 "$tmp_cfg" "$ETC_GREETD/config.toml"
+  rm -f "$tmp_cfg"
+
+  # Prevent Plymouth/wlroots DRM race on boot (especially dual-GPU Arch/CachyOS systems).
+  tmp_dropin="$(mktemp)"
+  cat >"$tmp_dropin" <<'PLYMOUTH_DROPIN'
+# Managed by quicky-shell: wait for Plymouth to release DRM master before starting MangoWM.
+[Service]
+ExecStartPre=/usr/bin/sh -c 'command -v plymouth >/dev/null 2>&1 && plymouth quit >/dev/null 2>&1 || true; i=0; while [ -e /run/plymouth/pid ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done'
+PLYMOUTH_DROPIN
+  run_root install -m 644 "$tmp_dropin" "$DROPIN_DIR/10-quicky-plymouth.conf"
+  rm -f "$tmp_dropin"
+}
+
+switch_display_manager() {
+  local other_dms=() dm
+  while IFS= read -r dm; do
+    [[ -n "$dm" ]] && other_dms+=("$dm")
+  done < <(detect_dms 0)
+
+  if [[ -n "$ROOT" ]]; then
+    # Sandbox verification mode: simulate disabling competing DM symlinks and enabling greetd.
+    for dm in "${other_dms[@]+"${other_dms[@]}"}"; do
+      rm -f "$SYSTEMD_ETC/multi-user.target.wants/$dm" "$SYSTEMD_ETC/graphical.target.wants/$dm"
+      if [[ -L "$SYSTEMD_ETC/display-manager.service" ]] && [[ "$(basename "$(readlink "$SYSTEMD_ETC/display-manager.service")")" == "$dm" ]]; then
+        rm -f "$SYSTEMD_ETC/display-manager.service"
+      fi
+      echo "  Disabled $dm"
+    done
+    mkdir -p "$SYSTEMD_ETC"
+    ln -sfn /usr/lib/systemd/system/greetd.service "$SYSTEMD_ETC/display-manager.service"
+    echo "  Enabled greetd.service"
+    return 0
+  fi
+
+  if [[ ! -d /run/systemd/system ]] || ! command -v systemctl >/dev/null 2>&1; then
+    echo "  Note: systemd not active; enable greetd.service manually when ready."
+    return 0
+  fi
+
+  for dm in "${other_dms[@]+"${other_dms[@]}"}"; do
+    echo "  Disabling competing login manager: $dm"
+    run_root systemctl disable "$dm" || echo "  Warning: could not disable $dm automatically." >&2
+  done
+
+  run_root systemctl daemon-reload
+  # Enable for next boot (never --now inside a live graphical session, which would kill it).
+  run_root systemctl enable --force greetd.service
+  echo "  Enabled greetd.service (takes effect on next reboot)."
+}
+
+mode="${1:-}"
+case "$mode" in
+  --detect-only)
+    detect_dms 0
+    ;;
+  --install)
+    shell_dir="${2:-}"
+    target_user="${3:-${SUDO_USER:-$USER}}"
+    [[ -n "$shell_dir" ]] || { echo "Usage: $0 --install <shell_dir> [user]" >&2; exit 2; }
+    ensure_greetd_installed
+    ensure_greeter_user
+    install_greeter_files "$shell_dir"
+    seed_initial_theme "$shell_dir" "$target_user"
+    write_greetd_config
+    switch_display_manager
+    echo "  Quicky Login Manager installed. Recovery tip: press Ctrl+Alt+F2 for a TTY if needed."
+    ;;
+  --update-files)
+    shell_dir="${2:-}"
+    target_user="${3:-${SUDO_USER:-$USER}}"
+    [[ -n "$shell_dir" ]] || { echo "Usage: $0 --update-files <shell_dir> [user]" >&2; exit 2; }
+    [[ -d "$SHARE_DIR" ]] || exit 0
+    install_greeter_files "$shell_dir"
+    seed_initial_theme "$shell_dir" "$target_user"
+    echo "  Updated Quicky Login Manager files and synced theme."
+    ;;
+  --disable)
+    if [[ -z "$ROOT" && -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
+      run_root systemctl disable greetd.service || true
+      echo "  Disabled greetd.service. Re-enable your previous login manager (e.g. sudo systemctl enable sddm)."
+    fi
+    ;;
+  *)
+    echo "Usage: $0 --detect-only | --install <shell_dir> [user] | --update-files <shell_dir> [user] | --disable" >&2
+    exit 2
+    ;;
+esac

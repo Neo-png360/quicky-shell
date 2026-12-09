@@ -35,6 +35,7 @@ ShellRoot {
         void MangoThemeService.enabled;
         void WallpaperService.currentWallpaper;
         void WeatherService.configured;
+        void GreeterSyncService.syncKey;
     }
 
     Variants {

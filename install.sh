@@ -22,6 +22,7 @@
 #   bash install.sh --desktop       force desktop mode  (skips power-profiles-daemon, brightnessctl, upower)
 #   bash install.sh -y, --yes       non-interactive: auto-accept missing deps and installation
 #   bash install.sh --update        update mode (used by `quicky update`; skips file re-confirm)
+#   bash install.sh --greeter       also set up Quicky Login Manager (greetd) non-interactively
 #   bash install.sh --no-color      disable ANSI colors
 #   INSTALL_DIR=/other/path bash install.sh     install somewhere else
 
@@ -77,6 +78,7 @@ KEEP_SRC=0
 RESTART=0
 YES=0
 UPDATE_MODE=0
+INSTALL_GREETER=0
 USE_COLOR=1
 IS_LAPTOP=""         # "" = auto-detect, 1 = laptop, 0 = desktop
 
@@ -93,6 +95,7 @@ for arg in "$@"; do
     --desktop) IS_LAPTOP=0 ;;
     -y|--yes) YES=1 ;;
     --update) UPDATE_MODE=1 ;;
+    --greeter) INSTALL_GREETER=1 ;;
     --no-color) USE_COLOR=0 ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'Unknown option: %s\nRun with --help to see available options.\n' "$arg" >&2; exit 2 ;;
@@ -889,6 +892,18 @@ if [[ "${1:-}" == "screenshot" ]]; then
   shift
   exec bash "$DIR/scripts/screenshot.sh" "$@"
 fi
+if [[ "${1:-}" == "greeter" ]]; then
+  shift
+  if [[ "${1:-}" == "--disable" || "${1:-}" == "--detect-only" ]]; then
+    exec bash "$DIR/scripts/install-greeter.sh" "$@"
+  fi
+  exec bash "$DIR/scripts/install-greeter.sh" --install "$DIR" "$USER" "$@"
+fi
+if [[ "${1:-}" == "greeter-preview" ]]; then
+  shift
+  QUICKY_GREETER_ICONS="$DIR/assets/icons" QUICKY_GREETER_WALLS="$DIR/assets/wallpapers" \
+    exec qs -p "$DIR/greeter" "$@"
+fi
 if [[ "${1:-}" == "update" ]]; then
   set -euo pipefail
   shift
@@ -1072,6 +1087,45 @@ PY
   fi
 fi
 
+# Quicky Login Manager (greetd): ask user whether to replace their default login manager.
+greeter_script="$INSTALL_DIR/scripts/install-greeter.sh"
+if [[ -f "$greeter_script" ]]; then
+  if (( INSTALL_GREETER )); then
+    echo
+    info "Setting up Quicky Login Manager (greetd)..."
+    bash "$greeter_script" --install "$INSTALL_DIR" "$USER" || warn "Greeter setup failed; retry later with 'quicky greeter'."
+  elif (( UPDATE_MODE )) && [[ -d "${GREETER_ROOT:-}/usr/share/quicky-greeter" ]]; then
+    if [[ -t 0 ]] && (( ! YES )); then
+      echo
+      if ask_yn "Quicky Login Manager is installed — update system greeter files now?" "y"; then
+        bash "$greeter_script" --update-files "$INSTALL_DIR" "$USER" || warn "Could not update greeter files; run 'quicky greeter' to retry."
+      fi
+    else
+      info "Quicky Login Manager is installed; run 'quicky greeter' to refresh system greeter files."
+    fi
+  elif (( ! YES && ! UPDATE_MODE )) && [[ -t 0 ]]; then
+    echo
+    info "Quicky Login Manager (greetd):"
+    detected_dms=()
+    while IFS= read -r dm; do
+      [[ -n "$dm" ]] && detected_dms+=("$dm")
+    done < <(bash "$greeter_script" --detect-only 2>/dev/null || true)
+    if (( ${#detected_dms[@]} > 0 )); then
+      printf '     %sDetected login manager(s):%s %s %s(will be disabled automatically)%s\n' \
+        "$C_YELLOW" "$C_RESET" "${detected_dms[*]}" "$C_DIM" "$C_RESET"
+    else
+      printf '     %sNo competing login manager currently enabled.%s\n' "$C_DIM" "$C_RESET"
+    fi
+    printf '     %sInstalls greetd + Quicky blurred-wallpaper login screen synced to your theme%s\n' "$C_DIM" "$C_RESET"
+    printf '     %s(takes effect on next reboot; does not close your current session).%s\n' "$C_DIM" "$C_RESET"
+    if ask_yn "Replace your default login manager with Quicky Login Manager (greetd)?" "n"; then
+      bash "$greeter_script" --install "$INSTALL_DIR" "$USER" || warn "Greeter setup failed; retry later with 'quicky greeter'."
+    else
+      info "Kept your existing login manager (you can switch anytime with 'quicky greeter')."
+    fi
+  fi
+fi
+
 # Remove downloaded source folder only after every install step has succeeded.
 removed_src=0
 if (( will_remove_src )); then
@@ -1101,11 +1155,13 @@ box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  Floating Islands installed succe
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
 printf '  %sCommands:%s\n' "$C_BOLD" "$C_RESET"
-printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky"            "$C_RESET" "start in foreground (Ctrl+C stops it)"
-printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky -d"         "$C_RESET" "start in background (stop with: quicky kill)"
-printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky update"     "$C_RESET" "pull updates, install, and restart"
-printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky log -f"     "$C_RESET" "follow live logs"
-printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky screenshot" "$C_RESET" "frozen region screenshot (region|copy|full|all|window|edit)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky"                 "$C_RESET" "start in foreground (Ctrl+C stops it)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky -d"              "$C_RESET" "start in background (stop with: quicky kill)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky update"          "$C_RESET" "pull updates, install, and restart"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky log -f"          "$C_RESET" "follow live logs"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky screenshot"      "$C_RESET" "frozen region screenshot (region|copy|full|all|window|edit)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter"         "$C_RESET" "set up Quicky Login Manager with greetd (--disable to turn off)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter-preview" "$C_RESET" "preview the login screen safely (Esc to close)"
 echo
 printf '  %sMangoWM keybinds%s %s(%s)%s:\n' "$C_BOLD" "$C_RESET" "$C_DIM" "$mango_quicky" "$C_RESET"
 printf '    Super (start menu) | Super+D (launcher) | Super+Escape (settings)\n'
