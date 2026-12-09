@@ -83,8 +83,6 @@ scan_dir() {
 
 scan_dir "/usr/share/wayland-sessions" "wayland"
 scan_dir "/usr/local/share/wayland-sessions" "wayland"
-scan_dir "/usr/share/xsessions" "x11"
-scan_dir "/usr/local/share/xsessions" "x11"
 
 # Ensure MangoWM is always selectable even if a distro didn't install mango.desktop.
 if [[ ${#sess_json[@]} -eq 0 ]]; then

@@ -151,6 +151,7 @@ if os.path.isfile(cfg_path):
     except Exception:
         pass
 out = {k: loaded.get(k, v) for k, v in defaults.items() if k != "themeWallpaper"}
+out["loginMonitor"] = str(loaded.get("greeterMonitor") or "").strip()
 out["defaultUser"] = user
 raw_w = str(loaded.get("themeWallpaper") or "").strip()
 if raw_w == "assets/wallpapers/pink.png":
@@ -182,7 +183,12 @@ PY
     payload="$(printf '{\n  "themePreset": "Nord Frost",\n  "defaultUser": "%s"\n}' "$target_user")"
   fi
 
-  QUICKY_GREETER_STATE="$STATE_DIR" bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src"
+  local target_home mango_cfg_dir
+  target_home="$(getent passwd "$target_user" 2>/dev/null | cut -d: -f6 || true)"
+  [[ -z "$target_home" ]] && target_home="$HOME"
+  mango_cfg_dir="$target_home/.config/mango"
+
+  QUICKY_GREETER_STATE="$STATE_DIR" bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src" "$mango_cfg_dir"
 }
 
 ensure_greetd_installed() {

@@ -2,11 +2,31 @@ import QtQuick
 import Quickshell
 
 // Entry point for Quicky Login Manager (greetd greeter).
-// Launches one fullscreen surface per connected output; active monitor holds focus.
+// Launches one fullscreen surface per connected output; routes login UI & keyboard focus
+// to GreeterTheme.loginMonitor (or first output when Auto / disconnected).
 ShellRoot {
     id: root
 
-    property var activeScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    property var manualScreen: null
+    readonly property var activeScreen: {
+        const screens = Quickshell.screens;
+        if (!screens || screens.length === 0)
+            return null;
+        if (root.manualScreen) {
+            for (let i = 0; i < screens.length; i++) {
+                if (screens[i] === root.manualScreen)
+                    return root.manualScreen;
+            }
+        }
+        const want = String(GreeterTheme.loginMonitor || "").trim().toLowerCase();
+        if (want !== "") {
+            for (let i = 0; i < screens.length; i++) {
+                if (String(screens[i].name || "").toLowerCase() === want)
+                    return screens[i];
+            }
+        }
+        return screens[0];
+    }
 
     Variants {
         model: Quickshell.screens
@@ -15,7 +35,7 @@ ShellRoot {
             required property var modelData
             targetScreen: modelData
             isPrimary: modelData === (root.activeScreen ?? modelData)
-            onFocusRequested: root.activeScreen = modelData
+            onFocusRequested: root.manualScreen = modelData
         }
     }
 }

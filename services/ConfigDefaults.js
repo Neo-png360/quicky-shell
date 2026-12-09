@@ -33,6 +33,7 @@ var values = {
     colorCapsule: "#E5E9F0",      // Spotify play/pause capsule
     syncMangoBorders: true,       // sync MangoWM window border colors via scripts/sync-mango-theme.sh
     themeWallpaper: "",           // last wallpaper applied from Start Menu Theme tab (restored via swaybg)
+    greeterMonitor: "",           // preferred monitor output name for Quicky Login Manager ("" = auto)
 
     // ── Blur & transparency ────────────────────────────────────
     islandOpacity: 0.4,           // 0.2..1.0

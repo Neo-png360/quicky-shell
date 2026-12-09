@@ -127,19 +127,16 @@ Singleton {
             property string colorCapsule: Defaults.values.colorCapsule
             property bool syncMangoBorders: Defaults.values.syncMangoBorders
             property string themeWallpaper: Defaults.values.themeWallpaper
-
+            property string greeterMonitor: Defaults.values.greeterMonitor
             // Blur & transparency
             property real islandOpacity: Defaults.values.islandOpacity
             property real windowOpacity: Defaults.values.windowOpacity
             property real borderOpacity: Defaults.values.borderOpacity
             property int borderWidth: Defaults.values.borderWidth
             property bool compositorBlur: Defaults.values.compositorBlur
-
-            // Animations
+            // Animations & icons
             property bool animationsEnabled: Defaults.values.animationsEnabled
             property real animationSpeed: Defaults.values.animationSpeed
-
-            // Icons
             property string iconPack: Defaults.values.iconPack
 
             // Bar content

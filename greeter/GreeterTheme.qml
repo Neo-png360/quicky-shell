@@ -34,6 +34,7 @@ Singleton {
     property string iconPack: "minimal"
     property string defaultUser: ""
     property string defaultSession: ""
+    property string loginMonitor: ""
     property string wallpaperPath: ""
 
     // Derived UI tokens matching Quicky's desktop Theme.qml
@@ -41,6 +42,7 @@ Singleton {
     readonly property color cardBg: Qt.alpha(colorCardBg, Math.max(0.72, Math.min(0.96, windowOpacity + 0.1)))
     readonly property color fieldBg: Qt.lighter(colorCardBg, 1.15)
     readonly property color fieldFocusBg: Qt.lighter(colorCardBg, 1.24)
+    readonly property color fadeBg: Qt.darker(colorIslandBg, 6.0)
     readonly property color badgeFill: colorBadgeFill
     readonly property color badgeFg: contrastOn(colorBadgeFill)
     readonly property color accent: colorAccent
@@ -126,6 +128,8 @@ Singleton {
             root.defaultUser = obj.defaultUser.trim();
         if (typeof obj.defaultSession === "string" && obj.defaultSession.trim() !== "")
             root.defaultSession = obj.defaultSession.trim();
+        const lm = String(obj.loginMonitor ?? obj.greeterMonitor ?? "").trim();
+        root.loginMonitor = lm;
 
         const wp = String(obj.wallpaperPath ?? obj.themeWallpaper ?? "").trim();
         if (wp !== "") {

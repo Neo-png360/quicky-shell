@@ -5,7 +5,7 @@ import "../components"
 import "start"
 
 // Start Menu / Control Center: page area on top + bottom navigation bar
-// (Power on left; Theme > Notifications > Bluetooth > Sound > Wi-Fi > Main on right).
+// (Power on left; Theme > Display > Notifications > Bluetooth > Sound > Wi-Fi > Main on right).
 // Opened by tapping SUPER or clicking the current workspace display on the bar.
 DropdownPopup {
     id: root
@@ -21,6 +21,7 @@ DropdownPopup {
         case "sound":         return audioComp;
         case "bluetooth":     return btComp;
         case "notifications": return notifComp;
+        case "display":       return displayComp;
         case "theme":         return themeComp;
         default:              return homeComp;
         }
@@ -120,6 +121,10 @@ DropdownPopup {
     Component {
         id: notifComp
         StartNotificationsPage {}
+    }
+    Component {
+        id: displayComp
+        StartDisplayPage { currentScreenName: root.screenName }
     }
     Component {
         id: themeComp

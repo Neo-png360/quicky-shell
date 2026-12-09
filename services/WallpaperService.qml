@@ -73,12 +73,12 @@ Singleton {
         restoreTimer.restart();
     }
 
-    Component.onCompleted: root._scheduleRestore(1000)
-    onCurrentWallpaperChanged: root._scheduleRestore(600)
+    Component.onCompleted: root._scheduleRestore(150)
+    onCurrentWallpaperChanged: root._scheduleRestore(150)
 
     Timer {
         id: restoreTimer
-        interval: 1000
+        interval: 150
         onTriggered: {
             const saved = root._normalizeRaw(root.currentWallpaper);
             if (saved !== "")

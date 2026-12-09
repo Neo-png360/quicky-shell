@@ -40,8 +40,9 @@ Rectangle {
 
     Component.onCompleted: {
         if (GreeterAuth.username !== "") userInput.text = GreeterAuth.username;
-        focusTimer.restart();
+        if (visible) focusTimer.restart();
     }
+    onVisibleChanged: if (visible) focusTimer.restart()
     Timer { id: focusTimer; interval: 80; onTriggered: root.focusPrimary() }
 
     ColumnLayout {

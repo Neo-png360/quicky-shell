@@ -5,7 +5,7 @@ import "../../components"
 
 // Bottom navigation bar for StartMenu:
 //   Left corner: Power button
-//   Right side:  Theme > Notification Center > Bluetooth > Sound > Wi-Fi > Main
+//   Right side:  Theme > Display > Notification Center > Bluetooth > Sound > Wi-Fi > Main
 MenuCard {
     id: root
 
@@ -15,6 +15,7 @@ MenuCard {
 
     readonly property var navItems: [
         { id: "theme",         icon: "paintbrush", badge: false },
+        { id: "display",       icon: "monitor",    badge: false },
         { id: "notifications", icon: "bell",       badge: NotificationService.history.length > 0 },
         { id: "bluetooth",     icon: "bluetooth",  badge: false },
         { id: "sound",         icon: "speaker",    badge: false },

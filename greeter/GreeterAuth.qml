@@ -13,6 +13,7 @@ Singleton {
     readonly property bool greetdAvailable: Greetd.available
     readonly property bool busy: _busy
     readonly property bool authenticated: _authenticated
+    readonly property bool exiting: _exiting
     readonly property bool echoPrompt: _echoPrompt
     readonly property string promptLabel: _promptLabel
     readonly property string statusMessage: _statusMessage
@@ -24,17 +25,18 @@ Singleton {
 
     readonly property var currentSession: (_sessions.length > 0 && sessionIndex >= 0 && sessionIndex < _sessions.length)
         ? _sessions[sessionIndex]
-        : ({ id: "mango", name: "MangoWM", exec: "mango", type: "wayland", desktop: "mango" })
+        : ({ id: "mango", name: "MangoWM", exec: "mango", type: "wayland", desktop: "mango", desktopNames: "mango:wlroots" })
 
     property bool _busy: false
     property bool _authenticated: false
+    property bool _exiting: false
     property bool _awaitingPrompt: false
     property bool _echoPrompt: false
     property string _promptLabel: "Password"
     property string _statusMessage: ""
     property bool _statusIsError: false
     property string _pendingSecret: ""
-    property var _sessions: [{ id: "mango", name: "MangoWM", exec: "mango", type: "wayland", desktop: "mango" }]
+    property var _sessions: [{ id: "mango", name: "MangoWM", exec: "mango", type: "wayland", desktop: "mango", desktopNames: "mango:wlroots" }]
     property var _users: []
 
     signal clearPassword()
@@ -91,19 +93,18 @@ Singleton {
 
     function _launchNow() {
         const s = root.currentSession;
-        const stype = s.type === "x11" ? "x11" : "wayland";
         const desktop = s.desktop || s.id || "mango";
         const desktopNames = s.desktopNames || desktop;
         const env = [
-            "XDG_SESSION_TYPE=" + stype,
+            "XDG_SESSION_TYPE=wayland",
             "XDG_CURRENT_DESKTOP=" + desktopNames,
             "XDG_SESSION_DESKTOP=" + desktop,
             "DESKTOP_SESSION=" + (s.id || desktop)
         ];
-        // greetd joins cmd with spaces and passes it to `/bin/sh -c "exec ..."`, so invoke
-        // launch-session.sh with POSIX-quoted args instead of nested `/bin/sh -c`.
+        // greetd joins cmd with spaces into `/bin/sh -c "exec ..."`, so invoke launch-session.sh
+        // with POSIX-quoted args rather than nested `/bin/sh -c`.
         const wrapper = Quickshell.shellPath("launch-session.sh");
-        const cmd = [root._shArg(wrapper), stype, root._shArg(s.exec || "mango")];
+        const cmd = [root._shArg(wrapper), root._shArg(s.exec || "mango")];
         if (Greetd.state === GreetdState.ReadyToLaunch)
             Greetd.launch(cmd, env);
     }
@@ -156,27 +157,31 @@ Singleton {
             }
         }
         function onAuthFailure(message) {
-            root._busy = false; root._awaitingPrompt = false; root._pendingSecret = ""; root._authenticated = false;
+            root._busy = false; root._awaitingPrompt = false; root._pendingSecret = "";
+            root._authenticated = false; root._exiting = false;
             root._setStatus(message || "Authentication failed — check username or password", true);
             root.clearPassword();
         }
         function onError(err) {
-            root._busy = false; root._awaitingPrompt = false; root._pendingSecret = ""; root._authenticated = false;
+            root._busy = false; root._awaitingPrompt = false; root._pendingSecret = "";
+            root._authenticated = false; root._exiting = false;
             root._setStatus(err || "Greetd connection error", true);
         }
         function onReadyToLaunch() {
             root._pendingSecret = ""; root._busy = true; root._authenticated = true;
             root._setStatus("Welcome back", false);
-            // Smoothly unblur the wallpaper BEFORE calling Greetd.launch() (per Quickshell docs).
+            // Stage 1: unblur wallpaper (240ms), Stage 2: soft fade (130ms), then launch.
+            fadeTimer.restart();
             launchTimer.restart();
         }
     }
 
-    Timer { id: launchTimer; interval: 360; onTriggered: root._launchNow() }
+    Timer { id: fadeTimer; interval: 240; onTriggered: root._exiting = true }
+    Timer { id: launchTimer; interval: 380; onTriggered: root._launchNow() }
     Timer {
         id: previewResetTimer; interval: 1800
         onTriggered: {
-            root._busy = false; root._authenticated = false;
+            root._busy = false; root._authenticated = false; root._exiting = false;
             root._setStatus("Preview mode (not running under greetd)", false);
         }
     }

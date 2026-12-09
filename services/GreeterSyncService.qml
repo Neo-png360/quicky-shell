@@ -4,12 +4,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Automatically keeps /var/lib/quicky-greeter/theme.json & wallpaper.img in sync with
-// Quicky's active theme and wallpaper (no-op when Quicky Login Manager isn't installed).
+// Automatically keeps /var/lib/quicky-greeter/{theme.json,wallpaper.img,monitors.conf}
+// in sync with Quicky's active theme, wallpaper, login monitor, and MangoWM monitor rules.
 Singleton {
     id: root
 
     readonly property var o: ConfigService.options
+    readonly property bool syncing: syncProc.running
+    readonly property int syncCount: _syncCount
     readonly property string _scriptPath: Quickshell.shellPath("scripts/sync-greeter-theme.sh")
     readonly property string _resolvedWall: {
         const raw = String(o.themeWallpaper ?? "").trim();
@@ -21,12 +23,14 @@ Singleton {
         o.themePreset, o.colorIslandBg, o.colorCardBg, o.colorBadgeFill,
         o.colorForeground, o.colorAccent, o.colorBorder, o.colorText, o.colorUrgent,
         o.fontFamily, o.fontScale, o.islandRadius, o.badgeRadius,
-        o.borderWidth, o.borderOpacity, o.windowOpacity, o.iconPack, root._resolvedWall
+        o.borderWidth, o.borderOpacity, o.windowOpacity, o.iconPack,
+        o.greeterMonitor, root._resolvedWall
     ].join("|")
 
     property bool _ready: false
     property string _lastSynced: ""
     property bool _rerun: false
+    property int _syncCount: 0
 
     Component.onCompleted: {
         root._ready = true;
@@ -34,6 +38,12 @@ Singleton {
     }
 
     onSyncKeyChanged: if (root._ready) debounce.restart()
+
+    function syncNow() {
+        debounce.stop();
+        root._lastSynced = "";
+        root._sync();
+    }
 
     function _payload() {
         return JSON.stringify({
@@ -54,6 +64,7 @@ Singleton {
             borderOpacity: o.borderOpacity,
             windowOpacity: o.windowOpacity,
             iconPack: o.iconPack,
+            loginMonitor: String(o.greeterMonitor ?? "").trim(),
             defaultUser: Quickshell.env("USER") || ""
         }, null, 2);
     }
@@ -77,6 +88,8 @@ Singleton {
         id: syncProc
         onExited: (exitCode, exitStatus) => {
             syncProc.command = [];
+            if (exitCode === 0)
+                root._syncCount += 1;
             if (root._rerun) {
                 root._rerun = false;
                 debounce.restart();

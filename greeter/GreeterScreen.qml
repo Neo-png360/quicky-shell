@@ -66,7 +66,7 @@ PanelWindow {
         blur: GreeterAuth.authenticated ? 0.0 : 0.9
 
         Behavior on blur {
-            NumberAnimation { duration: 340; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
         }
     }
 
@@ -77,7 +77,7 @@ PanelWindow {
         opacity: GreeterAuth.authenticated ? 0.0 : 0.28
 
         Behavior on opacity {
-            NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
         }
     }
 
@@ -91,14 +91,15 @@ PanelWindow {
         }
     }
 
-    // Main foreground container (fades out cleanly as wallpaper unblurs on login)
+    // Main foreground container (shown on the chosen login monitor; fades out as wallpaper unblurs)
     Item {
         anchors.fill: parent
+        visible: win.isPrimary
         opacity: GreeterAuth.authenticated ? 0.0 : 1.0
         scale: GreeterAuth.authenticated ? 1.03 : 1.0
 
-        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-        Behavior on scale   { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on scale   { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
         Keys.onEscapePressed: {
             if (powerMenu.expanded) powerMenu.close();
@@ -134,7 +135,6 @@ PanelWindow {
         // ── Center: Login card ──────────────────────────────────
         LoginCard {
             id: loginCard
-            visible: win.isPrimary
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: Math.round(28 * GreeterTheme.fontScale)
@@ -143,7 +143,6 @@ PanelWindow {
         // ── Bottom-left: Power button + popover ─────────────────
         PowerPopover {
             id: powerMenu
-            visible: win.isPrimary
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: Math.round(26 * GreeterTheme.fontScale)
@@ -151,7 +150,7 @@ PanelWindow {
 
         // Preview-only hint (never shown under real greetd)
         Rectangle {
-            visible: win.isPrimary && !GreeterAuth.greetdAvailable
+            visible: !GreeterAuth.greetdAvailable
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: Math.round(24 * GreeterTheme.fontScale)
@@ -170,6 +169,17 @@ PanelWindow {
                 font.family: GreeterTheme.fontFamily
                 font.pixelSize: GreeterTheme.fontSizeSmall
             }
+        }
+    }
+
+    // Soft dark fade right before greetd hands off to the user compositor (prevents jarring cut)
+    Rectangle {
+        anchors.fill: parent
+        color: GreeterTheme.fadeBg
+        opacity: GreeterAuth.exiting ? 1.0 : 0.0
+
+        Behavior on opacity {
+            NumberAnimation { duration: 130; easing.type: Easing.InCubic }
         }
     }
 }

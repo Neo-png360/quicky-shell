@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# User session launcher invoked by greetd after Quicky Greeter authenticates a user.
+# Wayland user-session launcher invoked by greetd after Quicky Greeter authenticates a user.
 # Runs as the logged-in user (after greetd sources /etc/profile and ~/.profile).
-# Usage: launch-session.sh <wayland|x11> <exec-string-or-argv...>
+# Usage: launch-session.sh [wayland] <exec-string-or-argv...>
 
 set -u
 
-session_type="${1:-wayland}"
-shift || true
+# Accept optional legacy leading "wayland" token cleanly.
+[[ "${1:-}" == "wayland" ]] && shift
 
 state_dir="${QUICKY_GREETER_STATE:-/var/lib/quicky-greeter}"
 err_file="$state_dir/last-error"
@@ -38,6 +38,7 @@ record_error() {
 
 # Never inherit a stale display socket (would trick Wayland compositors into nested mode).
 unset WAYLAND_DISPLAY DISPLAY
+export XDG_SESSION_TYPE=wayland
 
 if [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
   uid="$(id -u)"
@@ -50,13 +51,13 @@ fi
 if command -v pgrep >/dev/null 2>&1; then
   i=0
   while (( i < 40 )) && pgrep -u greeter -x mango >/dev/null 2>&1; do
-    sleep 0.05
+    sleep 0.03
     i=$((i + 1))
   done
-  (( i > 0 )) && sleep 0.05
+  (( i > 0 )) && sleep 0.03
 fi
 
-# Parse desktop Exec= command into argv without eval.
+# Fast-path argv parsing without spawning python3 for standard unquoted Exec= lines (e.g. `mango`).
 declare -a argv=()
 if (( $# == 0 )); then
   argv=(mango)
@@ -64,7 +65,9 @@ elif (( $# > 1 )); then
   argv=("$@")
 else
   raw_exec="$1"
-  if command -v python3 >/dev/null 2>&1; then
+  if [[ "$raw_exec" != *\"* && "$raw_exec" != *\'* && "$raw_exec" != *\\* ]]; then
+    read -r -a argv <<<"$raw_exec"
+  elif command -v python3 >/dev/null 2>&1; then
     mapfile -d '' -t argv < <(
       python3 - "$raw_exec" <<'PY'
 import shlex, sys
@@ -89,7 +92,7 @@ done
 
 {
   printf '=== quicky-session %s ===\n' "$(date -Iseconds 2>/dev/null || date)"
-  printf 'user=%s type=%s cmd=%s\n' "${USER:-$(id -un)}" "$session_type" "${argv[*]:-}"
+  printf 'user=%s type=wayland cmd=%s\n' "${USER:-$(id -un)}" "${argv[*]:-}"
   printf 'XDG_VTNR=%s XDG_SEAT=%s XDG_RUNTIME_DIR=%s XDG_SESSION_TYPE=%s XDG_CURRENT_DESKTOP=%s\n' \
     "${XDG_VTNR:-unset}" "${XDG_SEAT:-unset}" "${XDG_RUNTIME_DIR:-unset}" \
     "${XDG_SESSION_TYPE:-unset}" "${XDG_CURRENT_DESKTOP:-unset}"
@@ -107,22 +110,11 @@ if [[ -z "$resolved" ]]; then
   exit 127
 fi
 
-declare -a run_cmd=()
-if [[ "$session_type" == "x11" ]]; then
-  if ! command -v startx >/dev/null 2>&1; then
-    record_error "startx not found (install xorg-xinit for X11 sessions)"
-    exit 127
-  fi
-  seat="${XDG_SEAT:-seat0}"
-  run_cmd=(startx "$resolved" "${argv[@]:1}" -- -seat "$seat" -keeptty)
-  [[ -n "${XDG_VTNR:-}" ]] && run_cmd+=("vt${XDG_VTNR}")
-else
-  run_cmd=("$resolved" "${argv[@]:1}")
-  # On non-systemd systems without a user D-Bus socket, start a session bus.
-  if [[ ! -d /run/systemd/system && -z "${DBUS_SESSION_BUS_ADDRESS:-}" && ! -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" && "$(basename "$resolved")" != "dbus-run-session" ]] \
-      && command -v dbus-run-session >/dev/null 2>&1; then
-    run_cmd=(dbus-run-session -- "${run_cmd[@]}")
-  fi
+declare -a run_cmd=("$resolved" "${argv[@]:1}")
+# On non-systemd systems without a user D-Bus socket, start a session bus.
+if [[ ! -d /run/systemd/system && -z "${DBUS_SESSION_BUS_ADDRESS:-}" && ! -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" && "$(basename "$resolved")" != "dbus-run-session" ]] \
+    && command -v dbus-run-session >/dev/null 2>&1; then
+  run_cmd=(dbus-run-session -- "${run_cmd[@]}")
 fi
 
 # Run in foreground so stdin stays attached to the VT and signals behave identically to TTY launch.

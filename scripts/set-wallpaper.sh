@@ -13,7 +13,7 @@ if [[ -z "$img" ]]; then
 fi
 
 if [[ "$img" == "~/"* ]]; then
-  img="$HOME/${img#~/}"
+  img="$HOME/${img#\~/}"
 fi
 
 if [[ ! -f "$img" ]]; then
