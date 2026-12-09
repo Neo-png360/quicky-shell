@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-09 — Antigravity: Interactive decorated `install.sh` with consent prompts & error checks
+- **Summary:** Reworked `install.sh` with framed UTF-8/ASCII banners, color-coded dependency table (auto-degrading cleanly without TTY or with `--no-color`/`NO_COLOR`), upfront numbered installation plan, explicit user agreement before installing missing packages (`[a/r/s/q]` or `[y/s/q]`, ignoring already-installed packages) and before writing files (`[y/N]`, skipped during `quicky update` via `--update` unless new deps are missing), plus comprehensive error checks (`ERR`/`INT` traps, stray `install.sh` source validation & safe cleanup guards, trailing-slash normalization, `wireplumber` skipping fallback `libpulse`, virtual-provides `pacman -T` fallback, `qs` `< 0.3.0` + Qt mismatch checks, graceful package-manager/systemd/sudo failure handling, and broader MangoWM `source` deduplication).
+- **Files:** `install.sh`, `README.md`.
+- **Status:** UNVERIFIED (live Arch/MangoWM); verified via `bash -n` and a 12-scenario mock-pacman/paru sandbox test suite.
+
 ### 2026-12-09 — Antigravity: 2-card Notification layout & muted `Cupcake` theme preset
 - **Summary:** Reworked `NotificationCard` (and `StartNotificationsPage` history items) into two inset rounded cards inside the outer frosted frame: top `Theme.badgeFill` pill (program icon + Source + close) and bottom `Theme.cardBg` text card; added the muted `Cupcake` preset (`themes/cupcake.json` + `ThemeStore.js`) matched to the cupcake mascot without overly bright colors.
 - **Files:** `notifications/NotificationCard.qml`, `menus/start/StartNotificationsPage.qml`, `themes/cupcake.json`, `services/ThemeStore.js`.

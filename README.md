@@ -35,6 +35,7 @@ pull-down menu.
 - Laptop power profiles (optional, laptops only): `power-profiles-daemon` (`powerprofilesctl`, service enabled). `install.sh` auto-detects laptop vs desktop and skips it on desktops (`--laptop` / `--desktop` to override).
   Without it the "Power profile" section in the power menu simply stays hidden.
 - Rebuild Quickshell after Qt updates (`bash install.sh --rebuild`), or it may crash
+- Optional: `cava` for the live audio visualizer inside the Spotify popup.
 - Optional: a bold geometric font (set it in Settings → Size → Font family). The list comes from
   `fc-list` (`fontconfig`) and shows only scalable fonts with Latin letters; a font with broken sizes
   falls back to Noto Sans.
@@ -50,15 +51,13 @@ git clone -b experimental https://github.com/Neo-png360/quicky-shell.git
 cd quicky-shell
 bash install.sh
 ```
-`install.sh` does three things:
-1. installs every dependency above, required and optional (paru / yay / pacman), auto-detecting laptop vs desktop and NVIDIA GPUs;
-2. installs the bar to `~/.config/quickshell/quicky`, puts a `quicky` launcher command on `PATH` (`/usr/local/bin/quicky`, fallback `~/.local/bin/quicky`), and removes the downloaded source folder.
-   An old symlink there is removed, a foreign config is moved to `~/.config/quickshell/quicky.bak-<date>`
-   (never deleted), an older root install in `~/.config/quickshell` is migrated automatically, and re-running keeps your `config.json`;
-3. tells you how to start it.
+`install.sh` walks you through the setup interactively before making changes:
+1. scans your hardware (laptop vs desktop, NVIDIA GPU, PipeWire/PulseAudio) and checks dependencies (ignoring packages already installed), showing a clear plan of what will change;
+2. asks for your agreement before installing missing packages (`paru` / `yay` / `pacman`, all missing or required-only) and before copying files;
+3. installs the bar to `~/.config/quickshell/quicky` (keeping `config.json` & custom `themes/*.json`, backing up any foreign config to `quicky.bak-<date>`), installs the `quicky` CLI on `PATH`, configures MangoWM autostart/keybinds, and removes the downloaded source folder once done.
 
 Options: `--keep-source` (keep downloaded folder), `--required` (skip optional packages), `--deps-only`, `--check` (report only, change nothing),
-`--rebuild` (rebuild quickshell after a Qt update), `--laptop` / `--desktop`. `INSTALL_DIR=/other/path bash install.sh` installs elsewhere.
+`--rebuild` (rebuild quickshell after a Qt update), `--laptop` / `--desktop`, `-y` / `--yes` (auto-accept prompts), `--no-color`. `INSTALL_DIR=/other/path bash install.sh` installs elsewhere.
 
 ## Start / stop
 Foreground (errors print in the terminal, **Ctrl+C** closes it):

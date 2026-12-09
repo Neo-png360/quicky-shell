@@ -1,46 +1,227 @@
 #!/usr/bin/env bash
-# Floating Islands (Quickshell bar for MangoWM) — installer for Arch-based systems (Arch, CachyOS, ...).
+# Floating Islands (Quickshell bar for MangoWM) — interactive installer for Arch-based systems.
 #
 # What it does:
-#   1. installs dependencies listed in DEPS below (skips laptop-only tools on desktops,
-#      skips nvidia-utils without an NVIDIA GPU, skips libpulse if wpctl is present),
-#   2. installs into ~/.config/quickshell/quicky, adds a `quicky` launcher on PATH
-#      (/usr/local/bin/quicky), and removes the downloaded source folder,
-#   3. cleans up leftovers (migrates older root installs, keeps existing config.json).
+#   1. Scans system hardware and checks required/optional dependencies (already-installed
+#      packages are ignored; laptop-only & NVIDIA-only tools are auto-skipped when not needed).
+#   2. Explains every change it will make and asks for your confirmation before installing
+#      missing packages or modifying files.
+#   3. Installs into ~/.config/quickshell/quicky (preserving config.json & custom themes),
+#      adds the `quicky` launcher to PATH, configures MangoWM autostart/keybinds, and cleans up.
 #
 # RULE: when a feature starts using a new program, add a line to DEPS (and to README "Requirements").
 #
 # Usage:
-#   bash install.sh                 install everything (dependencies + files) and remove source folder
+#   bash install.sh                 interactive install (review plan, confirm deps + files)
 #   bash install.sh --keep-source   keep the downloaded source folder after installing
 #   bash install.sh --required      only REQUIRED packages (skip optional ones)
-#   bash install.sh --deps-only     install dependencies, do not copy files
-#   bash install.sh --check         only report what is missing, change nothing
+#   bash install.sh --deps-only     check & install dependencies only, do not copy files
+#   bash install.sh --check         report system/dependencies & plan only, change nothing
 #   bash install.sh --rebuild       rebuild quickshell (fixes "built against Qt x but system has Qt y")
 #   bash install.sh --laptop        force laptop mode   (default: auto-detected from battery/chassis)
 #   bash install.sh --desktop       force desktop mode  (skips power-profiles-daemon, brightnessctl, upower)
+#   bash install.sh -y, --yes       non-interactive: auto-accept missing deps and installation
+#   bash install.sh --update        update mode (used by `quicky update`; skips file re-confirm)
+#   bash install.sh --no-color      disable ANSI colors
 #   INSTALL_DIR=/other/path bash install.sh     install somewhere else
 
-set -euo pipefail
+set -eEuo pipefail
 
+# ── Globals & cleanup traps ─────────────────────────────────────
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell/quicky}"
 BIN_DIR="${BIN_DIR:-/usr/local/bin}"
 MARKER=".floating-islands"      # marks a folder created by this installer
+
+# Normalize trailing slashes (without turning "/" into "").
+[[ "$INSTALL_DIR" != "/" ]] && INSTALL_DIR="${INSTALL_DIR%/}"
+[[ "$BIN_DIR" != "/" ]] && BIN_DIR="${BIN_DIR%/}"
+
 tmp_bin=""
 stage_dir=""
-trap '[[ -n "$tmp_bin" ]] && rm -f "$tmp_bin"; [[ -n "$stage_dir" ]] && rm -rf "$stage_dir"' EXIT
+tmp_cfg=""
 
+cleanup() {
+  [[ -n "$tmp_bin" ]] && rm -f "$tmp_bin" 2>/dev/null || true
+  [[ -n "$stage_dir" ]] && rm -rf "$stage_dir" 2>/dev/null || true
+  [[ -n "$tmp_cfg" ]] && rm -f "$tmp_cfg" 2>/dev/null || true
+}
+
+on_err() {
+  local rc=$?
+  local line="${BASH_LINENO[0]:-?}"
+  local cmd="${BASH_COMMAND:-unknown}"
+  trap - ERR
+  printf '\n%s[ERROR]%s Installer failed at line %s (exit code %d): %s\n' \
+    "${C_RED:-}${C_BOLD:-}" "${C_RESET:-}" "$line" "$rc" "$cmd" >&2
+  printf '%sHint:%s Check the error above, then re-run install.sh (or run with --check).\n' \
+    "${C_DIM:-}" "${C_RESET:-}" >&2
+  exit "$rc"
+}
+
+on_interrupt() {
+  trap - ERR INT TERM
+  printf '\n%sInstallation cancelled by user.%s\n' "${C_YELLOW:-}${C_BOLD:-}" "${C_RESET:-}" >&2
+  exit 130
+}
+
+trap cleanup EXIT
+trap on_err ERR
+trap on_interrupt INT TERM
+
+# ── CLI flags ───────────────────────────────────────────────────
+MODE="install"       # install | check | rebuild
+WITH_OPT=1
+COPY_FILES=1
+KEEP_SRC=0
+RESTART=0
+YES=0
+UPDATE_MODE=0
+USE_COLOR=1
+IS_LAPTOP=""         # "" = auto-detect, 1 = laptop, 0 = desktop
+
+for arg in "$@"; do
+  case "$arg" in
+    --check) MODE="check" ;;
+    --required) WITH_OPT=0 ;;
+    --all) WITH_OPT=1 ;;
+    --deps-only) COPY_FILES=0 ;;
+    --keep-source) KEEP_SRC=1 ;;
+    --restart) RESTART=1 ;;
+    --rebuild) MODE="rebuild" ;;
+    --laptop) IS_LAPTOP=1 ;;
+    --desktop) IS_LAPTOP=0 ;;
+    -y|--yes) YES=1 ;;
+    --update) UPDATE_MODE=1 ;;
+    --no-color) USE_COLOR=0 ;;
+    -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) printf 'Unknown option: %s\nRun with --help to see available options.\n' "$arg" >&2; exit 2 ;;
+  esac
+done
+
+# ── Styling & decoration helpers ────────────────────────────────
+C_RESET="" C_BOLD="" C_DIM="" C_RED="" C_GREEN="" C_YELLOW="" C_CYAN="" C_MAGENTA=""
+if (( USE_COLOR )) && [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != "dumb" ]]; then
+  C_RESET=$'\033[0m'
+  C_BOLD=$'\033[1m'
+  C_DIM=$'\033[2m'
+  C_RED=$'\033[31m'
+  C_GREEN=$'\033[32m'
+  C_YELLOW=$'\033[33m'
+  C_MAGENTA=$'\033[35m'
+  C_CYAN=$'\033[36m'
+fi
+
+if [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" =~ [Uu][Tt][Ff]-?8 ]]; then
+  BOX_TL="╭" BOX_TR="╮" BOX_BL="╰" BOX_BR="╯" BOX_H="─" BOX_V="│"
+  SYM_OK="✓" SYM_ERR="✗" SYM_OPT="○" SYM_SKIP="–" SYM_WARN="!" SYM_ARROW="▸" SYM_BULLET="•"
+  SYM_GAP="   "
+else
+  BOX_TL="+" BOX_TR="+" BOX_BL="+" BOX_BR="+" BOX_H="-" BOX_V="|"
+  SYM_OK="OK" SYM_ERR="!!" SYM_OPT="--" SYM_SKIP=".." SYM_WARN="! " SYM_ARROW=">" SYM_BULLET="*"
+  SYM_GAP="  "
+fi
+
+hr_line() {
+  local w="${1:-64}" out=""
+  printf -v out '%*s' "$w" ''
+  printf '%s' "${out// /$BOX_H}"
+}
+
+box_line() {
+  local border_color="$1" text_color="$2" text="$3" inner="${4:-64}"
+  local pad=$(( inner - 2 - ${#text} ))
+  (( pad < 0 )) && pad=0
+  printf '%s%s%s  %s%s%s%*s%s%s%s\n' \
+    "$border_color" "$BOX_V" "$C_RESET" \
+    "$text_color" "$text" "$C_RESET" \
+    "$pad" "" \
+    "$border_color" "$BOX_V" "$C_RESET"
+}
+
+print_banner() {
+  local title="$1" subtitle="$2"
+  local inner=64 rule
+  rule="$(hr_line "$inner")"
+  echo
+  printf '%s%s%s%s%s\n' "$C_CYAN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
+  box_line "$C_CYAN" "$C_BOLD" "$title" "$inner"
+  box_line "$C_CYAN" "$C_DIM" "$subtitle" "$inner"
+  printf '%s%s%s%s%s\n' "$C_CYAN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
+  echo
+}
+
+section() {
+  local step="$1" title="$2"
+  local prefix=" [${step}] ${title} "
+  local rem=$(( 72 - ${#prefix} ))
+  (( rem < 4 )) && rem=4
+  echo
+  printf '%s%s%s%s%s%s\n' "$C_CYAN" "$C_BOLD" "$prefix" "$C_RESET$C_DIM" "$(hr_line "$rem")" "$C_RESET"
+}
+
+info()    { printf '  %s%s%s %s\n' "$C_CYAN" "$SYM_ARROW" "$C_RESET" "$*"; }
+ok_msg()  { printf '  %s%s%s %s\n' "$C_GREEN" "$SYM_OK" "$C_RESET" "$*"; }
+warn()    { printf '  %s%s Warning:%s %s\n' "$C_YELLOW$C_BOLD" "$SYM_WARN" "$C_RESET" "$*" >&2; }
+err_msg() { printf '  %s%s Error:%s %s\n' "$C_RED$C_BOLD" "$SYM_ERR" "$C_RESET" "$*" >&2; }
+
+die() {
+  trap - ERR
+  err_msg "$*"
+  exit 1
+}
+
+trim() {
+  local s="$1"
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  printf '%s' "$s"
+}
+
+ask_yn() {
+  local prompt="$1" default="${2:-n}" hint ans=""
+  if [[ "$default" == "y" ]]; then hint="[Y/n]"; else hint="[y/N]"; fi
+  while true; do
+    if ! IFS= read -r -p "  ${C_BOLD}${SYM_ARROW}${C_RESET} ${prompt} ${C_DIM}${hint}${C_RESET} " ans; then
+      echo
+      [[ "$default" == "y" ]]
+      return $?
+    fi
+    ans="$(trim "$ans")"
+    if [[ -z "$ans" ]]; then
+      [[ "$default" == "y" ]]
+      return $?
+    fi
+    case "${ans,,}" in
+      y|yes) return 0 ;;
+      n|no)  return 1 ;;
+      *)     warn "Please type 'y' (yes) or 'n' (no)." ;;
+    esac
+  done
+}
+
+ensure_trailing_newline() {
+  local f="$1"
+  if [[ -s "$f" ]]; then
+    local last
+    last="$(tail -c 1 "$f" | wc -l)"
+    if [[ "$last" -eq 0 ]]; then
+      printf '\n' >>"$f"
+    fi
+  fi
+}
+
+# ── Dependencies list ───────────────────────────────────────────
 # kind | command to look for | package | what it is used for
 # kind: req = required, opt = optional, lap = laptop-only (skipped on desktops),
 #       nv  = NVIDIA GPU only (skipped without an NVIDIA PCI device),
-#       alt = optional fallback (skipped when PipeWire's wpctl is present)
+#       alt = optional fallback (skipped when PipeWire's wpctl is present/selected)
 # command "-" = check the package itself instead of a command
 DEPS=(
   "req|qs|quickshell|the shell runtime (>= 0.3.0)"
   "req|-|qt6-declarative|QML engine"
   "req|-|qt6-svg|SVG icons"
-  "req|-|xkeyboard-config|keyboard layouts (us, ro, ru …; enable them in mango's xkb_rules_layout)"
+  "req|-|xkeyboard-config|keyboard layouts (us, ro, ru ...; enable them in mango's xkb_rules_layout)"
   "req|mmsg|-|MangoWM IPC: tags, window title, layouts, logout (comes with mango itself)"
   "req|loginctl|systemd|lock session"
   "req|systemctl|systemd|suspend / reboot / shutdown"
@@ -58,76 +239,70 @@ DEPS=(
   "opt|hyprpicker|hyprpicker|freeze screen during region screenshot (official Arch extra alternative to wayfreeze)"
   "opt|-|bluez|Bluetooth badge/menu (BlueZ daemon over DBus; needs bluetooth.service)"
   "opt|-|noto-fonts|default font (Noto Sans)"
-  "opt|fc-list|fontconfig|font list in Settings → Size (hides bitmap and non-Latin fonts)"
+  "opt|fc-list|fontconfig|font list in Settings -> Size (hides bitmap and non-Latin fonts)"
   "opt|cava|cava|audio visualizer in the Spotify popup"
 )
 
-MODE="install"       # install | check | rebuild
-WITH_OPT=1
-COPY_FILES=1
-KEEP_SRC=0
-RESTART=0
-IS_LAPTOP=""         # "" = auto-detect, 1 = laptop, 0 = desktop
-for arg in "$@"; do
-  case "$arg" in
-    --check) MODE="check" ;;
-    --required) WITH_OPT=0 ;;
-    --all) WITH_OPT=1 ;;
-    --deps-only) COPY_FILES=0 ;;
-    --keep-source) KEEP_SRC=1 ;;
-    --restart) RESTART=1 ;;
-    --rebuild) MODE="rebuild" ;;
-    --laptop) IS_LAPTOP=1 ;;
-    --desktop) IS_LAPTOP=0 ;;
-    -h|--help) sed -n '2,/^$/p' "$0"; exit 0 ;;
-    *) echo "Unknown option: $arg" >&2; exit 2 ;;
-  esac
-done
-
+# ── Preflight checks ────────────────────────────────────────────
 if (( EUID == 0 )); then
-  echo "Do not run this as root: it installs into your home and uses sudo only when needed." >&2
-  exit 1
+  die "Do not run this as root: it installs into your home directory and uses sudo only when needed."
 fi
+
+if [[ -z "$INSTALL_DIR" || "$INSTALL_DIR" == "/" ]]; then
+  die "Invalid INSTALL_DIR: '$INSTALL_DIR'."
+fi
+
+# Verify basic POSIX/coreutils commands exist before doing anything.
+for core_cmd in tar mktemp install find grep sed awk; do
+  if ! command -v "$core_cmd" >/dev/null 2>&1; then
+    die "Required core utility '$core_cmd' was not found on PATH."
+  fi
+done
 
 # Arch, CachyOS, EndeavourOS, Manjaro ... (anything with pacman).
 if ! command -v pacman >/dev/null 2>&1; then
-  echo "This installer supports Arch-based systems (Arch, CachyOS, ...) only: pacman not found." >&2
-  echo "Install the packages listed in DEPS manually, then copy this folder to $INSTALL_DIR." >&2
+  err_msg "This installer supports Arch-based systems (Arch, CachyOS, ...) only: 'pacman' not found."
+  info "Install the packages listed in DEPS manually, then copy this folder to $INSTALL_DIR."
   exit 1
 fi
 
-# AUR helper if present (quickshell may come from the AUR), else plain pacman.
-if command -v paru >/dev/null 2>&1; then
-  PM=(paru -S --needed)
-elif command -v yay >/dev/null 2>&1; then
-  PM=(yay -S --needed)
-else
-  PM=(sudo pacman -S --needed)
+# Guard against running a stray copy of install.sh outside the actual quicky-shell tree.
+if [[ "$MODE" != "rebuild" ]] && (( COPY_FILES )); then
+  if [[ ! -f "$SRC/shell.qml" || ! -d "$SRC/bar" || ! -d "$SRC/services" ]]; then
+    die "Source directory '$SRC' does not look like quicky-shell (missing shell.qml / bar / services)."
+  fi
 fi
 
-ask_yn() {
-  local ans=""
-  read -r -p "$1 [y/N] " ans || ans=""
-  [[ "$ans" =~ ^[Yy]$ ]]
-}
+# AUR helper if present (quickshell may come from the AUR), else plain pacman.
+PM_NAME=""
+if command -v paru >/dev/null 2>&1; then
+  PM=(paru -S --needed)
+  PM_NAME="paru"
+elif command -v yay >/dev/null 2>&1; then
+  PM=(yay -S --needed)
+  PM_NAME="yay"
+else
+  PM=(sudo pacman -S --needed)
+  PM_NAME="pacman"
+fi
 
 rebuild_quickshell() {
   local pkg
   pkg="$(pacman -Qqo "$(command -v qs 2>/dev/null || true)" 2>/dev/null || echo quickshell)"
   if pacman -Qm "$pkg" >/dev/null 2>&1; then
-    # AUR / foreign package (e.g. quickshell-git): rebuild via AUR helper.
     if command -v paru >/dev/null 2>&1; then
+      info "Rebuilding AUR package '$pkg' via paru..."
       paru -S --rebuild "$pkg"
     elif command -v yay >/dev/null 2>&1; then
+      info "Rebuilding AUR package '$pkg' via yay..."
       yay -S --rebuild --answerclean All "$pkg"
     else
-      echo "Need paru or yay to rebuild AUR package $pkg." >&2
-      return 1
+      die "Need 'paru' or 'yay' to rebuild AUR package '$pkg'."
     fi
   else
-    # Official repo binary package (e.g. Arch extra/quickshell): paru --rebuild only
-    # re-downloads the same binary, so build Arch's official PKGBUILD from source.
-    echo "Building $pkg from Arch PKGBUILD against your current Qt..."
+    command -v git >/dev/null 2>&1 || die "'git' is required to clone Arch's quickshell PKGBUILD."
+    command -v makepkg >/dev/null 2>&1 || die "'makepkg' (base-devel) is required to build quickshell from source."
+    info "Building '$pkg' from Arch PKGBUILD against your current Qt..."
     (
       tmp="$(mktemp -d)"
       trap 'rm -rf "$tmp"' EXIT INT TERM
@@ -139,11 +314,13 @@ rebuild_quickshell() {
 }
 
 if [[ "$MODE" == "rebuild" ]]; then
+  print_banner "Floating Islands  -  Quickshell Rebuild" "Rebuilding quickshell against your current Qt libraries"
   rebuild_quickshell
+  ok_msg "Quickshell rebuild finished."
   exit 0
 fi
 
-# Load installed package names once (avoids opening the pacman DB once per dependency).
+# ── Package cache & hardware detection ──────────────────────────
 declare -A INSTALLED_PKGS=()
 refresh_pkg_cache() {
   local p
@@ -152,10 +329,15 @@ refresh_pkg_cache() {
     [[ -n "$p" ]] && INSTALLED_PKGS["$p"]=1
   done < <(pacman -Qq 2>/dev/null || true)
 }
-have_pkg() { [[ -n "${INSTALLED_PKGS[$1]+x}" ]]; }
+
+# Checks exact installed name first (0 forks), then falls back to pacman virtual provides (-T).
+have_pkg() {
+  [[ -n "${INSTALLED_PKGS[$1]+x}" ]] && return 0
+  pacman -T "$1" >/dev/null 2>&1
+}
 refresh_pkg_cache
 
-# Hardware detection using pure shell builtins (zero subprocess forks).
+# Pure-shell hardware detection (zero subprocess forks).
 # Portable DMI chassis types: 8 portable, 9 laptop, 10 notebook, 14 sub-notebook, 30-32 tablet/convertible.
 detect_laptop() {
   local ps val=""
@@ -196,17 +378,81 @@ if detect_nvidia; then HAS_NVIDIA=1; else HAS_NVIDIA=0; fi
 if command -v wpctl >/dev/null 2>&1; then HAS_WPCTL=1; else HAS_WPCTL=0; fi
 if command -v pactl >/dev/null 2>&1; then HAS_PACTL=1; else HAS_PACTL=0; fi
 
-echo "Machine: $( (( IS_LAPTOP )) && echo laptop || echo desktop ) ($how; override with --laptop / --desktop)"
-echo
+old_root="$HOME/.config/quickshell"
+real_old="$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")"
+real_dst="$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")"
+real_src="$(readlink -f "$SRC" 2>/dev/null || echo "$SRC")"
 
-# ── 1. Dependencies ─────────────────────────────────────────────
+mango_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mango"
+mango_cfg_dir="$mango_dir/cfg"
+mango_quicky="$mango_cfg_dir/quicky-quickshell.conf"
+mango_theme="$mango_cfg_dir/quicky-theme.conf"
+mango_main="$mango_dir/config.conf"
+
+is_safe_to_remove_src() {
+  local real_home real_dir
+  real_home="$(readlink -f "$HOME" 2>/dev/null || echo "$HOME")"
+  [[ -n "$real_src" && "$real_src" != "/" && "$real_src" != "$real_home" ]] || return 1
+  [[ "$real_src" != "$real_dst" && "$real_dst" != "$real_src"/* ]] || return 1
+  for real_dir in "$real_home/Downloads" "$real_home/Desktop" "$real_home/Documents" \
+                  "$real_home/.config" "/tmp" "/var/tmp"; do
+    [[ "$real_src" == "$(readlink -f "$real_dir" 2>/dev/null || echo "$real_dir")" ]] && return 1
+  done
+  [[ -f "$SRC/shell.qml" && -d "$SRC/bar" && -d "$SRC/services" ]] || return 1
+  return 0
+}
+
+will_remove_src=0
+if (( COPY_FILES && ! KEEP_SRC )) && is_safe_to_remove_src; then
+  will_remove_src=1
+fi
+
+# ── Banner & system overview ────────────────────────────────────
+if [[ "$MODE" == "check" ]]; then
+  print_banner "Floating Islands  -  System & Dependency Check" "Dry-run mode: inspecting system without making changes"
+elif (( UPDATE_MODE )); then
+  print_banner "Floating Islands  -  Updater" "Updating your Quickshell bar for MangoWM"
+else
+  print_banner "Floating Islands  -  Quickshell Bar for MangoWM" "Interactive installer for Arch-based Linux"
+fi
+
+audio_label="none detected (will install wireplumber)"
+if (( HAS_WPCTL )); then audio_label="PipeWire (wpctl)"
+elif (( HAS_PACTL )); then audio_label="PulseAudio (pactl)"
+fi
+
+printf '  %s%-14s%s %s %s(%s; override with --laptop / --desktop)%s\n' \
+  "$C_DIM" "Machine:" "$C_RESET" "$( (( IS_LAPTOP )) && echo laptop || echo desktop )" "$C_DIM" "$how" "$C_RESET"
+printf '  %s%-14s%s %s\n' \
+  "$C_DIM" "GPU / Audio:" "$C_RESET" "$( (( HAS_NVIDIA )) && echo 'NVIDIA GPU' || echo 'No NVIDIA GPU' )  |  $audio_label"
+printf '  %s%-14s%s %s\n' \
+  "$C_DIM" "Package mgr:" "$C_RESET" "${PM[*]}"
+if (( COPY_FILES )); then
+  printf '  %s%-14s%s %s\n' "$C_DIM" "Install dir:" "$C_RESET" "$INSTALL_DIR"
+  printf '  %s%-14s%s %s %s(fallback: %s)%s\n' \
+    "$C_DIM" "Launcher:" "$C_RESET" "$BIN_DIR/quicky" "$C_DIM" "$HOME/.local/bin/quicky" "$C_RESET"
+fi
+
+TOTAL_STEPS=4
+if [[ "$MODE" == "check" ]] || (( ! COPY_FILES )); then
+  TOTAL_STEPS=2
+fi
+
+# ── Step 1: Dependency scan ─────────────────────────────────────
+section "1/$TOTAL_STEPS" "Checking Dependencies"
+
 missing_req=()
 missing_opt=()
 manual=()
 declare -A seen_req=()
 declare -A seen_opt=()
+declare -A pkg_desc=()
+count_ok=0
+count_skip=0
 
-printf '%-4s %-18s %-24s %s\n' "" "COMMAND" "PACKAGE" "USED FOR"
+printf '  %s%-4s%-17s %-23s %s%s\n' "$C_DIM$C_BOLD" "ST" "COMMAND" "PACKAGE" "USED FOR" "$C_RESET"
+printf '  %s%s%s\n' "$C_DIM" "$(hr_line 72)" "$C_RESET"
+
 for entry in "${DEPS[@]}"; do
   IFS='|' read -r kind cmd pkg desc <<<"$entry"
   ok=0
@@ -221,139 +467,349 @@ for entry in "${DEPS[@]}"; do
     case "$kind" in
       lap) (( ! IS_LAPTOP )) && skip_reason="skipped: desktop" ;;
       nv)  (( ! HAS_NVIDIA )) && skip_reason="skipped: no NVIDIA GPU" ;;
-      alt) (( HAS_WPCTL )) && skip_reason="skipped: wpctl present" ;;
+      alt)
+        if (( HAS_WPCTL )); then
+          skip_reason="skipped: wpctl present"
+        elif [[ -n "${seen_req[wireplumber]+x}" ]]; then
+          skip_reason="skipped: wireplumber selected"
+        fi
+        ;;
       req) [[ "$cmd" == "wpctl" ]] && (( HAS_PACTL )) && skip_reason="skipped: pactl present" ;;
     esac
   fi
 
   if (( ok )); then
-    mark="ok"
+    st_color="$C_GREEN"
+    st_sym="$SYM_OK"
+    (( ++count_ok ))
   elif [[ -n "$skip_reason" ]]; then
-    mark="  "
+    st_color="$C_DIM"
+    st_sym="$SYM_SKIP"
+    (( ++count_skip ))
   elif [[ "$pkg" == "-" ]]; then
-    mark="!!"; manual+=("$cmd ($desc)")
+    st_color="$C_RED$C_BOLD"
+    st_sym="$SYM_WARN"
+    manual+=("$cmd ($desc)")
   elif [[ "$kind" == "req" ]]; then
-    mark="!!"
+    st_color="$C_RED$C_BOLD"
+    st_sym="$SYM_ERR"
     if [[ -z "${seen_req[$pkg]+x}" ]]; then
-      seen_req["$pkg"]=1; missing_req+=("$pkg")
+      seen_req["$pkg"]=1
+      missing_req+=("$pkg")
+    fi
+    if [[ -n "${pkg_desc[$pkg]+x}" ]]; then
+      pkg_desc["$pkg"]="${pkg_desc[$pkg]}; $desc"
+    else
+      pkg_desc["$pkg"]="$desc"
     fi
   else
-    mark="--"
+    st_color="$C_YELLOW"
+    st_sym="$SYM_OPT"
     if [[ -z "${seen_opt[$pkg]+x}" ]]; then
-      seen_opt["$pkg"]=1; missing_opt+=("$pkg")
+      seen_opt["$pkg"]=1
+      missing_opt+=("$pkg")
+    fi
+    if [[ -n "${pkg_desc[$pkg]+x}" ]]; then
+      pkg_desc["$pkg"]="${pkg_desc[$pkg]}; $desc"
+    else
+      pkg_desc["$pkg"]="$desc"
     fi
   fi
 
   if [[ -n "$skip_reason" ]]; then
-    note=" [$skip_reason]"
+    note=" ${C_DIM}[$skip_reason]${C_RESET}"
   else
     case "$kind" in
-      opt|alt) note=' [optional]' ;;
-      lap)     note=' [optional, laptop]' ;;
-      nv)      note=' [optional, NVIDIA]' ;;
-      *)       note='' ;;
+      opt|alt) note=" ${C_DIM}[optional]${C_RESET}" ;;
+      lap)     note=" ${C_DIM}[optional, laptop]${C_RESET}" ;;
+      nv)      note=" ${C_DIM}[optional, NVIDIA]${C_RESET}" ;;
+      *)       note="" ;;
     esac
   fi
-  printf '%-4s %-18s %-24s %s%s\n' "$mark" "$cmd" "$pkg" "$desc" "$note"
+  printf '  %s%s%s%s%-17s %-23s %s%s\n' "$st_color" "$st_sym" "$C_RESET" "$SYM_GAP" "$cmd" "$pkg" "$desc" "$note"
 done
+
 echo
+req_color="$C_GREEN"; (( ${#missing_req[@]} > 0 )) && req_color="$C_RED$C_BOLD"
+opt_color="$C_GREEN"; (( ${#missing_opt[@]} > 0 )) && opt_color="$C_YELLOW"
+printf '  %sSummary:%s %s%d installed (ignored)%s  |  %s%d required missing%s  |  %s%d optional missing%s  |  %s%d hardware-skipped%s\n' \
+  "$C_BOLD" "$C_RESET" \
+  "$C_GREEN" "$count_ok" "$C_RESET" \
+  "$req_color" "${#missing_req[@]}" "$C_RESET" \
+  "$opt_color" "${#missing_opt[@]}" "$C_RESET" \
+  "$C_DIM" "$count_skip" "$C_RESET"
 
 for m in "${manual[@]+"${manual[@]}"}"; do
-  echo "Install manually: $m"
+  warn "Install manually: $m"
 done
 
-to_install=("${missing_req[@]+"${missing_req[@]}"}")
+# Candidate missing packages respecting --required.
+cand_req=("${missing_req[@]+"${missing_req[@]}"}")
+cand_opt=()
 if (( WITH_OPT )); then
-  to_install+=("${missing_opt[@]+"${missing_opt[@]}"}")
-elif (( ${#missing_opt[@]} )); then
-  echo "Optional, not installed: ${missing_opt[*]}  (run without --required to install them)"
+  cand_opt=("${missing_opt[@]+"${missing_opt[@]}"}")
+elif (( ${#missing_opt[@]} > 0 )); then
+  info "Optional packages skipped due to --required: ${missing_opt[*]}"
 fi
+cand_all=("${cand_req[@]+"${cand_req[@]}"}" "${cand_opt[@]+"${cand_opt[@]}"}")
 
-if (( ${#to_install[@]} == 0 )); then
-  echo "All dependencies are installed."
-elif [[ "$MODE" == "check" ]]; then
-  echo "Would install: ${to_install[*]}"
+# ── Step 2: Review plan & user agreement ────────────────────────
+section "2/$TOTAL_STEPS" "Review Plan & Confirmation"
+
+step_n=1
+if (( ${#cand_all[@]} == 0 )); then
+  ok_msg "All dependencies are already installed (existing packages will be ignored)."
 else
-  echo "Installing: ${to_install[*]}"
-  "${PM[@]}" "${to_install[@]}"
+  printf '  %s%d. Missing dependencies%s %s(already-installed packages are ignored)%s:\n' \
+    "$C_BOLD" "$step_n" "$C_RESET" "$C_DIM" "$C_RESET"
+  (( ++step_n ))
+  for p in "${cand_req[@]+"${cand_req[@]}"}"; do
+    printf '     %s%s%s %-22s %s[required]%s  %s\n' \
+      "$C_RED" "$SYM_BULLET" "$C_RESET" "$p" "$C_RED" "$C_RESET" "${pkg_desc[$p]:-}"
+  done
+  for p in "${cand_opt[@]+"${cand_opt[@]}"}"; do
+    printf '     %s%s%s %-22s %s[optional]%s  %s\n' \
+      "$C_YELLOW" "$SYM_BULLET" "$C_RESET" "$p" "$C_YELLOW" "$C_RESET" "${pkg_desc[$p]:-}"
+  done
+  printf '     %sCommand:%s %s %s\n' "$C_DIM" "$C_RESET" "${PM[*]}" "${cand_all[*]}"
+fi
+
+if (( COPY_FILES )); then
+  if [[ "$real_src" == "$real_dst" ]]; then
+    printf '  %s%d. Shell files:%s Already running from %s (nothing to copy).\n' \
+      "$C_BOLD" "$step_n" "$C_RESET" "$INSTALL_DIR"
+  elif [[ -d "$INSTALL_DIR" && -e "$INSTALL_DIR/$MARKER" ]]; then
+    printf '  %s%d. Shell files:%s Update %s in place (keeps config.json & custom themes/*.json).\n' \
+      "$C_BOLD" "$step_n" "$C_RESET" "$INSTALL_DIR"
+  elif [[ -d "$INSTALL_DIR" && ! -L "$INSTALL_DIR" ]]; then
+    printf '  %s%d. Shell files:%s Back up existing %s to .bak-<timestamp>, then install there.\n' \
+      "$C_BOLD" "$step_n" "$C_RESET" "$INSTALL_DIR"
+  else
+    printf '  %s%d. Shell files:%s Install into %s.\n' \
+      "$C_BOLD" "$step_n" "$C_RESET" "$INSTALL_DIR"
+  fi
+  (( ++step_n ))
+
+  printf '  %s%d. Launcher CLI:%s Install %squicky%s to %s (uses sudo if needed, else ~/.local/bin/quicky).\n' \
+    "$C_BOLD" "$step_n" "$C_RESET" "$C_BOLD" "$C_RESET" "$BIN_DIR/quicky"
+  (( ++step_n ))
+
+  printf '  %s%d. MangoWM config:%s Ensure %s + %s and source line in %s.\n' \
+    "$C_BOLD" "$step_n" "$C_RESET" "$mango_quicky" "$mango_theme" "$mango_main"
+  (( ++step_n ))
+
+  if (( will_remove_src )); then
+    printf '  %s%d. Cleanup:%s Remove downloaded source folder %s after install succeeds %s(--keep-source to keep)%s.\n' \
+      "$C_BOLD" "$step_n" "$C_RESET" "$SRC" "$C_DIM" "$C_RESET"
+  elif [[ "$real_src" != "$real_dst" ]]; then
+    printf '  %s%d. Cleanup:%s Keep source folder %s.\n' \
+      "$C_BOLD" "$step_n" "$C_RESET" "$SRC"
+  fi
+fi
+
+# Dry-run exits after showing the complete plan (plus Qt mismatch check).
+if [[ "$MODE" == "check" ]]; then
+  if command -v qs >/dev/null 2>&1; then
+    qs_ver_out="$(timeout 3 qs -V 2>&1 || true)"
+    if grep -qi "built against Qt" <<<"$qs_ver_out"; then
+      echo
+      warn "Quickshell was built against an older Qt version:"
+      grep -i "built against Qt" <<<"$qs_ver_out" | sed 's/^/    /'
+      info "Run 'bash install.sh --rebuild' to rebuild quickshell against your current Qt."
+    elif [[ "$qs_ver_out" =~ quickshell[[:space:]]+([0-9]+)\.([0-9]+) ]] && (( 10#${BASH_REMATCH[1]} == 0 && 10#${BASH_REMATCH[2]} < 3 )); then
+      echo
+      warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; Floating Islands requires >= 0.3.0."
+    fi
+  fi
+  echo
+  ok_msg "Check complete — no changes were made (--check mode)."
+  exit 0
+fi
+
+# ── Consent 1: Missing dependencies ─────────────────────────────
+chosen_pkgs=()
+if (( ${#cand_all[@]} > 0 )); then
+  echo
+  if (( YES )); then
+    chosen_pkgs=("${cand_all[@]}")
+    info "Auto-accepting (--yes) missing packages: ${chosen_pkgs[*]}"
+  elif (( ${#cand_req[@]} > 0 && ${#cand_opt[@]} > 0 )); then
+    printf '  %sDo you agree to install the missing dependencies above?%s\n' "$C_BOLD" "$C_RESET"
+    printf '    %s[a]%s Install ALL missing (%d required + %d optional)  %s(recommended)%s\n' \
+      "$C_GREEN$C_BOLD" "$C_RESET" "${#cand_req[@]}" "${#cand_opt[@]}" "$C_DIM" "$C_RESET"
+    printf '    %s[r]%s Install REQUIRED only (%d package%s)\n' \
+      "$C_CYAN$C_BOLD" "$C_RESET" "${#cand_req[@]}" "$( (( ${#cand_req[@]} == 1 )) && echo '' || echo 's' )"
+    printf '    %s[s]%s Skip dependency installation\n' "$C_YELLOW$C_BOLD" "$C_RESET"
+    printf '    %s[q]%s Cancel and exit\n' "$C_RED$C_BOLD" "$C_RESET"
+    while true; do
+      ans=""
+      if ! IFS= read -r -p "  ${C_BOLD}${SYM_ARROW}${C_RESET} Choose ${C_DIM}[a/r/s/q]${C_RESET}: " ans; then
+        echo
+        die "Non-interactive stdin detected; run in a terminal or pass --yes."
+      fi
+      ans="$(trim "$ans")"
+      case "${ans,,}" in
+        a|all)      chosen_pkgs=("${cand_all[@]}"); break ;;
+        r|req|required) chosen_pkgs=("${cand_req[@]}"); break ;;
+        s|skip)     chosen_pkgs=(); info "Skipping dependency installation."; break ;;
+        q|quit|cancel)
+          info "Installation cancelled. No changes were made."
+          exit 0
+          ;;
+        *) warn "Please enter 'a' (all), 'r' (required), 's' (skip), or 'q' (cancel)." ;;
+      esac
+    done
+  else
+    printf '  %sDo you agree to install the %d missing package(s) above?%s\n' "$C_BOLD" "${#cand_all[@]}" "$C_RESET"
+    printf '    %s[y]%s Yes, install missing packages\n' "$C_GREEN$C_BOLD" "$C_RESET"
+    printf '    %s[s]%s Skip dependency installation\n' "$C_YELLOW$C_BOLD" "$C_RESET"
+    printf '    %s[q]%s Cancel and exit\n' "$C_RED$C_BOLD" "$C_RESET"
+    while true; do
+      ans=""
+      if ! IFS= read -r -p "  ${C_BOLD}${SYM_ARROW}${C_RESET} Choose ${C_DIM}[y/s/q]${C_RESET}: " ans; then
+        echo
+        die "Non-interactive stdin detected; run in a terminal or pass --yes."
+      fi
+      ans="$(trim "$ans")"
+      case "${ans,,}" in
+        y|yes)      chosen_pkgs=("${cand_all[@]}"); break ;;
+        s|skip)     chosen_pkgs=(); info "Skipping dependency installation."; break ;;
+        q|quit|cancel)
+          info "Installation cancelled. No changes were made."
+          exit 0
+          ;;
+        *) warn "Please enter 'y' (yes), 's' (skip), or 'q' (cancel)." ;;
+      esac
+    done
+  fi
+fi
+
+# ── Consent 2: Proceed with file & MangoWM installation ─────────
+if (( COPY_FILES && ! UPDATE_MODE && ! YES )); then
+  echo
+  if ! ask_yn "Proceed with installing Floating Islands according to the plan above?" "n"; then
+    info "Installation cancelled. No changes were made."
+    exit 0
+  fi
+fi
+
+# ── Execute dependency installation ─────────────────────────────
+if (( ${#chosen_pkgs[@]} > 0 )); then
+  echo
+  pkg_rc=0
+  if [[ "$PM_NAME" == "pacman" ]] && ! command -v sudo >/dev/null 2>&1; then
+    err_msg "'sudo' was not found, so pacman cannot run as a normal user."
+    info "Install these packages as root: pacman -S --needed ${chosen_pkgs[*]}"
+    pkg_rc=127
+  else
+    info "Running: ${PM[*]} ${chosen_pkgs[*]}"
+    "${PM[@]}" "${chosen_pkgs[@]}" || pkg_rc=$?
+  fi
   refresh_pkg_cache
-fi
 
-# Services the bar needs running.
-if [[ "$MODE" == "install" ]] && (( IS_LAPTOP )) && command -v powerprofilesctl >/dev/null 2>&1 \
-   && ! systemctl is-enabled --quiet power-profiles-daemon 2>/dev/null; then
-  if ask_yn "Enable and start power-profiles-daemon now?"; then
-    sudo systemctl enable --now power-profiles-daemon
+  still_missing=()
+  for p in "${chosen_pkgs[@]}"; do
+    have_pkg "$p" || still_missing+=("$p")
+  done
+
+  if (( pkg_rc != 0 || ${#still_missing[@]} > 0 )); then
+    echo
+    if (( pkg_rc != 0 )); then
+      warn "Package manager exited with status $pkg_rc."
+    fi
+    if (( ${#still_missing[@]} > 0 )); then
+      warn "Still not installed: ${still_missing[*]}"
+      if [[ "$PM_NAME" == "pacman" ]]; then
+        info "If any package is AUR-only on your distro, install 'paru' or 'yay' and re-run install.sh."
+      fi
+    fi
+    if (( COPY_FILES )); then
+      if (( ! YES )) && ! ask_yn "Continue installing Floating Islands files anyway?" "n"; then
+        info "Stopped before modifying files. Fix the package issue and re-run install.sh."
+        exit 1
+      fi
+    else
+      exit 1
+    fi
+  else
+    ok_msg "Installed missing packages: ${chosen_pkgs[*]}"
   fi
 fi
-if [[ "$MODE" == "install" ]] && have_pkg bluez \
-   && ! systemctl is-enabled --quiet bluetooth 2>/dev/null; then
-  if ask_yn "Enable and start bluetooth.service now?"; then
-    sudo systemctl enable --now bluetooth
+
+# ── Services & Quickshell runtime check ─────────────────────────
+if [[ -d /run/systemd/system ]]; then
+  if (( IS_LAPTOP )) && command -v powerprofilesctl >/dev/null 2>&1 \
+     && ! systemctl is-enabled --quiet power-profiles-daemon 2>/dev/null; then
+    if (( ! YES )) && [[ -t 0 ]] && ask_yn "Enable and start power-profiles-daemon now?" "n"; then
+      sudo systemctl enable --now power-profiles-daemon || warn "Could not enable power-profiles-daemon."
+    fi
+  fi
+  if have_pkg bluez && ! systemctl is-enabled --quiet bluetooth 2>/dev/null; then
+    if (( ! YES )) && [[ -t 0 ]] && ask_yn "Enable and start bluetooth.service now?" "n"; then
+      sudo systemctl enable --now bluetooth || warn "Could not enable bluetooth.service."
+    fi
+  fi
+  if command -v nmcli >/dev/null 2>&1 && ! systemctl is-active --quiet NetworkManager 2>/dev/null; then
+    warn "NetworkManager is installed but not running (run: sudo systemctl enable --now NetworkManager)."
   fi
 fi
-if [[ "$MODE" == "install" ]] && command -v nmcli >/dev/null 2>&1 \
-   && ! systemctl is-active --quiet NetworkManager 2>/dev/null; then
-  echo "Note: NetworkManager is installed but not running (sudo systemctl enable --now NetworkManager)."
-fi
 
-# Detect Qt build/runtime mismatch ("Quickshell was built against Qt X ... updated to Qt Y").
+# Detect Qt build/runtime mismatch or outdated Quickshell (< 0.3.0).
 if command -v qs >/dev/null 2>&1; then
   qs_ver_out="$(timeout 3 qs -V 2>&1 || true)"
   if grep -qi "built against Qt" <<<"$qs_ver_out"; then
     echo
-    echo "Warning: Quickshell was built against an older Qt version:"
-    grep -i "built against Qt" <<<"$qs_ver_out"
-    if [[ "$MODE" == "check" ]]; then
-      echo "Run 'bash install.sh --rebuild' to rebuild quickshell against your current Qt."
-    elif ask_yn "Rebuild quickshell against your current Qt now?"; then
-      rebuild_quickshell
+    warn "Quickshell was built against an older Qt version:"
+    grep -i "built against Qt" <<<"$qs_ver_out" | sed 's/^/    /'
+    if (( ! YES )) && [[ -t 0 ]] && ask_yn "Rebuild quickshell against your current Qt now?" "n"; then
+      rebuild_quickshell || warn "Quickshell rebuild failed; you can retry later with 'bash install.sh --rebuild'."
+    else
+      info "Run 'bash install.sh --rebuild' later to rebuild quickshell."
     fi
+  elif [[ "$qs_ver_out" =~ quickshell[[:space:]]+([0-9]+)\.([0-9]+) ]] && (( 10#${BASH_REMATCH[1]} == 0 && 10#${BASH_REMATCH[2]} < 3 )); then
+    warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; Floating Islands requires Quickshell >= 0.3.0."
   fi
+else
+  warn "'qs' (quickshell) is not installed yet — 'quicky' will need quickshell before it can launch."
 fi
 
-# ── 2. Files ────────────────────────────────────────────────────
-if [[ "$MODE" == "check" ]]; then
-  echo "Would install the files to: $INSTALL_DIR"
-  echo "Would install launcher command to: $BIN_DIR/quicky"
-  if (( ! KEEP_SRC )) && [[ "$SRC" != "$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")" ]]; then
-    echo "Would remove downloaded folder: $SRC"
-  fi
-  exit 0
-fi
 if (( ! COPY_FILES )); then
+  echo
+  ok_msg "Dependency setup complete (--deps-only)."
   exit 0
 fi
 
-echo
-removed_src=0
-old_root="$HOME/.config/quickshell"
-real_old="$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")"
-real_dst="$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")"
-real_src="$(readlink -f "$SRC" 2>/dev/null || echo "$SRC")"
+# ── Step 3: Files & Launcher ────────────────────────────────────
+section "3/4" "Installing Files & Launcher"
+
+# Capture repo metadata BEFORE any cleanup.
+repo_url="${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell}"
+repo_url="${repo_url%.git}"
+repo_branch="${QUICKY_BRANCH:-$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)}"
+[[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
 
 if [[ "$real_src" == "$real_dst" ]]; then
-  echo "Already running from $INSTALL_DIR: nothing to copy."
+  ok_msg "Already running from $INSTALL_DIR: nothing to copy."
 else
   # Leftover cleanup: a symlink (e.g. to an old dev folder) is only removed, never its target.
   if [[ -L "$INSTALL_DIR" ]]; then
-    echo "Removing old symlink $INSTALL_DIR -> $(readlink "$INSTALL_DIR")"
+    info "Removing old symlink $INSTALL_DIR -> $(readlink "$INSTALL_DIR")"
     rm "$INSTALL_DIR"
   fi
 
   if [[ -d "$INSTALL_DIR" && ! -e "$INSTALL_DIR/$MARKER" ]]; then
     # Someone else's config: keep it, never delete it.
     backup="$INSTALL_DIR.bak-$(date +%Y%m%d-%H%M%S)"
-    echo "Existing Quickshell config found, moving it to $backup"
+    warn "Existing non-quicky Quickshell config found; moving it to $backup"
     mv "$INSTALL_DIR" "$backup"
   fi
 
   if [[ -d "$INSTALL_DIR" ]]; then
     # Previous install of this bar: update files atomically in place (never rm -rf before copy,
     # so a live Quickshell hot-reload never sees missing bar/Bar.qml mid-install).
-    echo "Updating $INSTALL_DIR (config.json is kept)"
+    info "Updating $INSTALL_DIR (config.json and custom themes/*.json are kept)"
   else
-    echo "Installing to $INSTALL_DIR"
+    info "Installing to $INSTALL_DIR"
     mkdir -p "$INSTALL_DIR"
   fi
 
@@ -363,14 +819,18 @@ else
   if [[ "$real_dst" != "$real_old" && -e "$old_root/$MARKER" ]]; then
     migrating_root=1
     if [[ ! -e "$INSTALL_DIR/config.json" && -f "$old_root/config.json" ]]; then
-      echo "Migrating config.json from $old_root"
+      info "Migrating config.json from $old_root"
       cp "$old_root/config.json" "$INSTALL_DIR/config.json"
     fi
   fi
 
+  mkdir -p "$(dirname "$INSTALL_DIR")"
   stage_dir="$(mktemp -d "$(dirname "$INSTALL_DIR")/.quicky-stage.XXXXXX")"
   tar -C "$SRC" --exclude=./.git --exclude=./.claude --exclude=./config.json -cf - . \
     | tar -C "$stage_dir" -xf -
+  if [[ ! -f "$stage_dir/shell.qml" ]]; then
+    die "Staged archive is missing shell.qml; aborting without modifying $INSTALL_DIR."
+  fi
 
   declare -A keep_files=()
   while IFS= read -r -d '' rel; do
@@ -386,9 +846,7 @@ else
   done < <(cd "$stage_dir" && find . -type f -print0)
 
   # Move shell.qml last so Quickshell's file watcher sees all supporting files already in place.
-  if [[ -f "$stage_dir/shell.qml" ]]; then
-    mv -f "$stage_dir/shell.qml" "$INSTALL_DIR/shell.qml"
-  fi
+  mv -f "$stage_dir/shell.qml" "$INSTALL_DIR/shell.qml"
   touch "$INSTALL_DIR/$MARKER"
 
   while IFS= read -r -d '' rel; do
@@ -399,9 +857,10 @@ else
   find "$INSTALL_DIR" -mindepth 1 -type d -empty -delete
   rm -rf "$stage_dir"
   stage_dir=""
+  ok_msg "Shell files installed to $INSTALL_DIR"
 
   if (( migrating_root )); then
-    echo "Cleaning up old install in $old_root (keeping named configs)"
+    info "Cleaning up old install in $old_root (keeping named configs)"
     while IFS= read -r -d '' entry; do
       real_entry="$(readlink -f "$entry" 2>/dev/null || echo "$entry")"
       [[ "$real_entry" == "$real_dst" || "$real_entry" == "$real_src" ]] && continue
@@ -409,32 +868,9 @@ else
       rm -rf "$entry"
     done < <(find "$old_root" -mindepth 1 -maxdepth 1 -print0)
   fi
-
-  repo_url="${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell}"
-  repo_url="${repo_url%.git}"
-  repo_branch="${QUICKY_BRANCH:-$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)}"
-  [[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
-
-  if (( ! KEEP_SRC )); then
-    real_home="$(readlink -f "$HOME")"
-    if [[ -n "$real_src" && "$real_src" != "/" && "$real_src" != "$real_home" \
-          && "$real_src" != "$real_dst" && "$real_dst" != "$real_src"/* ]]; then
-      echo "Removing downloaded folder $SRC"
-      cd "$HOME"
-      rm -rf "$SRC"
-      removed_src=1
-    fi
-  fi
 fi
 
-# ── 3. Launcher command on PATH (`quicky`) ──────────────────────
-repo_url="${repo_url:-${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell}}"
-repo_url="${repo_url%.git}"
-if [[ -z "${repo_branch:-}" ]]; then
-  repo_branch="${QUICKY_BRANCH:-$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)}"
-  [[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
-fi
-
+# Build the `quicky` launcher CLI wrapper.
 tmp_bin="$(mktemp)"
 if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
   dir_line='DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky"'
@@ -480,7 +916,7 @@ WRAPPER_HEAD
     exit 1
   fi
   INSTALL_DIR="$DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" QUICKY_REPO="$REPO" QUICKY_BRANCH="$BRANCH" \
-    bash "$tmp/src/install.sh" --keep-source --restart "$@"
+    bash "$tmp/src/install.sh" --update --keep-source --restart "$@"
   exit 0
 fi
 exec qs -p "$DIR" "$@"
@@ -488,39 +924,37 @@ WRAPPER_TAIL
 } >"$tmp_bin"
 
 installed_bin=""
+sudo_install=(sudo)
+[[ ! -t 0 ]] && sudo_install=(sudo -n)
 if [[ -f "$BIN_DIR/quicky" ]] && cmp -s "$tmp_bin" "$BIN_DIR/quicky"; then
   installed_bin="$BIN_DIR/quicky"
-  echo "Launcher command already up to date: $installed_bin"
+  ok_msg "Launcher command already up to date: $installed_bin"
 elif [[ ! -e "$BIN_DIR/quicky" && -f "$HOME/.local/bin/quicky" ]] && cmp -s "$tmp_bin" "$HOME/.local/bin/quicky"; then
   installed_bin="$HOME/.local/bin/quicky"
-  echo "Launcher command already up to date: $installed_bin"
+  ok_msg "Launcher command already up to date: $installed_bin"
 elif [[ -w "$BIN_DIR" ]] || ([[ ! -e "$BIN_DIR" ]] && [[ -w "$(dirname "$BIN_DIR")" ]]); then
   install -Dm755 "$tmp_bin" "$BIN_DIR/quicky"
   installed_bin="$BIN_DIR/quicky"
-  echo "Installed launcher command: $installed_bin"
-elif sudo install -Dm755 "$tmp_bin" "$BIN_DIR/quicky" 2>/dev/null; then
+  ok_msg "Installed launcher command: $installed_bin"
+elif command -v sudo >/dev/null 2>&1 && { [[ -t 0 ]] && info "Installing launcher to $BIN_DIR/quicky (requires sudo)..."; "${sudo_install[@]}" install -Dm755 "$tmp_bin" "$BIN_DIR/quicky"; }; then
   installed_bin="$BIN_DIR/quicky"
-  echo "Installed launcher command: $installed_bin"
+  ok_msg "Installed launcher command: $installed_bin"
 else
+  warn "Could not write to $BIN_DIR/quicky; installing to $HOME/.local/bin/quicky instead."
   install -Dm755 "$tmp_bin" "$HOME/.local/bin/quicky"
   installed_bin="$HOME/.local/bin/quicky"
-  echo "Installed launcher command: $installed_bin"
+  ok_msg "Installed launcher command: $installed_bin"
 fi
 rm -f "$tmp_bin"
 tmp_bin=""
 
 if [[ "$real_dst" != "$real_old" && -e "$old_root/shell.qml" ]]; then
-  echo
-  echo "Warning: $old_root/shell.qml exists; Quickshell ignores 'qs -c quicky' while a root shell.qml is present."
-  echo "Use 'quicky' (or move/remove $old_root/shell.qml)."
+  warn "$old_root/shell.qml exists; Quickshell ignores 'qs -c quicky' while a root shell.qml is present. Use 'quicky' (or move/remove $old_root/shell.qml)."
 fi
 
-# ── 4. MangoWM config ───────────────────────────────────────────
-mango_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mango"
-mango_cfg_dir="$mango_dir/cfg"
-mango_quicky="$mango_cfg_dir/quicky-quickshell.conf"
-mango_theme="$mango_cfg_dir/quicky-theme.conf"
-mango_main="$mango_dir/config.conf"
+# ── Step 4: MangoWM config, Weather & Finish ────────────────────
+section "4/4" "MangoWM Config & Finish"
+
 source_line="source = ./cfg/quicky-quickshell.conf"
 if [[ "$mango_dir" == "$HOME/.config/mango" ]]; then
   theme_source_line="source = ~/.config/mango/cfg/quicky-theme.conf"
@@ -546,52 +980,53 @@ bind=SUPER,d,spawn,quicky ipc call bar toggleMenu launcher
 $theme_source_line
 MANGO_CONF
   mango_changed=1
-  echo "Created MangoWM config: $mango_quicky"
+  ok_msg "Created MangoWM config: $mango_quicky"
 else
+  quicky_updated=0
   if ! grep -Eq 'toggleMenu[[:space:]]+start([[:space:]]|$)' "$mango_quicky"; then
-    if [[ -s "$mango_quicky" && "$(tail -c 1 "$mango_quicky" | wc -l)" -eq 0 ]]; then
-      printf '\n' >>"$mango_quicky"
-    fi
+    ensure_trailing_newline "$mango_quicky"
     printf '%s\n' "$start_bind_line" >>"$mango_quicky"
-    mango_changed=1
+    mango_changed=1; quicky_updated=1
   fi
   if ! grep -Eq '^[[:space:]]*source[[:space:]]*=.*quicky-theme\.conf([[:space:]]|$)' "$mango_quicky"; then
-    if [[ -s "$mango_quicky" && "$(tail -c 1 "$mango_quicky" | wc -l)" -eq 0 ]]; then
-      printf '\n' >>"$mango_quicky"
-    fi
+    ensure_trailing_newline "$mango_quicky"
     printf '%s\n' "$theme_source_line" >>"$mango_quicky"
-    mango_changed=1
+    mango_changed=1; quicky_updated=1
   fi
-  echo "MangoWM config already exists: $mango_quicky (kept)"
+  if (( quicky_updated )); then
+    ok_msg "Updated MangoWM config: $mango_quicky"
+  else
+    ok_msg "MangoWM config kept: $mango_quicky"
+  fi
 fi
 
-if [[ -f "$mango_main" ]] && grep -Eq '^[[:space:]]*source[[:space:]]*=[[:space:]]*\./cfg/quicky-quickshell\.conf([[:space:]]|$)' "$mango_main"; then
-  echo "MangoWM config already sources $mango_quicky"
+if [[ -f "$mango_main" ]] && grep -Eq '^[[:space:]]*source[[:space:]]*=.*quicky-quickshell\.conf([[:space:]]|$)' "$mango_main"; then
+  ok_msg "MangoWM config already sources $mango_quicky"
 else
-  if [[ -s "$mango_main" && "$(tail -c 1 "$mango_main" | wc -l)" -eq 0 ]]; then
-    printf '\n' >>"$mango_main"
-  fi
+  ensure_trailing_newline "$mango_main"
   printf '%s\n' "$source_line" >>"$mango_main"
   mango_changed=1
-  echo "Added '$source_line' to $mango_main"
+  ok_msg "Added '$source_line' to $mango_main"
 fi
 if (( mango_changed )) && command -v mmsg >/dev/null 2>&1 && [[ -n "${MANGO_INSTANCE_SIGNATURE:-}" ]]; then
   mmsg dispatch reload_config >/dev/null 2>&1 || true
 fi
 
-# ── 5. Weather location (opt-in IP geolocation or manual location) ──
+# Weather location (opt-in IP geolocation or manual location; skipped with --yes / non-TTY).
 cfg_file="$INSTALL_DIR/config.json"
-if [[ -t 0 && "$MODE" == "install" ]] && ! grep -q '"weatherAutoLocation"' "$cfg_file" 2>/dev/null; then
+if (( ! YES )) && [[ -t 0 ]] && ! grep -q '"weatherAutoLocation"' "$cfg_file" 2>/dev/null; then
   echo
-  echo "Weather widget (Calendar menu):"
+  info "Weather widget (Calendar menu — privacy-first, off by default):"
   weather_auto="false"
   weather_loc=""
-  if ask_yn "Allow automatic IP geolocation for weather?"; then
+  if ask_yn "Allow automatic IP geolocation for weather?" "n"; then
     weather_auto="true"
   else
-    read -r -p "Enter location (e.g. /Europe/Romania/Bucharest or London; blank to skip): " weather_loc || weather_loc=""
-    weather_loc="${weather_loc#"${weather_loc%%[![:space:]]*}"}"
-    weather_loc="${weather_loc%"${weather_loc##*[![:space:]]}"}"
+    if IFS= read -r -p "  ${C_BOLD}${SYM_ARROW}${C_RESET} Location ${C_DIM}(e.g. /Europe/Romania/Bucharest or London; blank to skip)${C_RESET}: " weather_loc; then
+      weather_loc="$(trim "$weather_loc")"
+    else
+      weather_loc=""
+    fi
   fi
   if command -v python3 >/dev/null 2>&1; then
     python3 - "$cfg_file" "$weather_auto" "$weather_loc" <<'PY'
@@ -617,14 +1052,18 @@ PY
   elif command -v jq >/dev/null 2>&1; then
     tmp_cfg="$(mktemp "$INSTALL_DIR/.config.XXXXXX")"
     if [[ -f "$cfg_file" ]]; then
-      jq --argjson auto "$weather_auto" --arg loc "$weather_loc" \
-        '.weatherAutoLocation = $auto | .weatherLocation = $loc' "$cfg_file" >"$tmp_cfg" \
-        && mv -f "$tmp_cfg" "$cfg_file" || rm -f "$tmp_cfg"
+      if jq --argjson auto "$weather_auto" --arg loc "$weather_loc" \
+        '.weatherAutoLocation = $auto | .weatherLocation = $loc' "$cfg_file" >"$tmp_cfg"; then
+        mv -f "$tmp_cfg" "$cfg_file"
+      fi
     else
-      jq -n --argjson auto "$weather_auto" --arg loc "$weather_loc" \
-        '{weatherAutoLocation: $auto, weatherLocation: $loc}' >"$tmp_cfg" \
-        && mv -f "$tmp_cfg" "$cfg_file" || rm -f "$tmp_cfg"
+      if jq -n --argjson auto "$weather_auto" --arg loc "$weather_loc" \
+        '{weatherAutoLocation: $auto, weatherLocation: $loc}' >"$tmp_cfg"; then
+        mv -f "$tmp_cfg" "$cfg_file"
+      fi
     fi
+    rm -f "$tmp_cfg" 2>/dev/null || true
+    tmp_cfg=""
   elif [[ ! -f "$cfg_file" ]]; then
     esc_loc="${weather_loc//\\/\\\\}"
     esc_loc="${esc_loc//\"/\\\"}"
@@ -632,33 +1071,52 @@ PY
   fi
 fi
 
+# Remove downloaded source folder only after every install step has succeeded.
+removed_src=0
+if (( will_remove_src )); then
+  info "Removing downloaded source folder: $SRC"
+  cd "$HOME"
+  rm -rf "$SRC"
+  removed_src=1
+fi
+
+# Restart running quicky instance (or start in background when --restart is set).
 if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v qs >/dev/null 2>&1; then
   killed=0
   qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 && killed=1 || true
   qs -c quicky kill >/dev/null 2>&1 && killed=1 || true
   if (( RESTART || killed )); then
     (( killed )) && sleep 0.5
-    echo "Restarting quicky in the background..."
-    (cd "$INSTALL_DIR" && qs -p "$INSTALL_DIR" -d </dev/null >/dev/null 2>&1)
+    info "Restarting quicky in the background..."
+    (cd "$INSTALL_DIR" && qs -p "$INSTALL_DIR" -d </dev/null >/dev/null 2>&1) || warn "Could not start quicky automatically; run 'quicky' to see logs."
   fi
 fi
 
-cat <<EOF
-
-Done. Start the bar from anywhere with:
-  quicky                  (foreground, Ctrl+C stops it)
-  quicky -d               (background; stop with: quicky kill)
-  quicky update           (pull updates, install, and restart in the background)
-  quicky log -f           (follow logs)
-  quicky screenshot       (frozen region screenshot; modes: region copy full all window edit)
-MangoWM autostart & keybinds written to: $mango_quicky
-  Super+D (launcher) · Super+Escape (settings) · Super+V (clipboard) · Super+P (power) · Super+Shift+S (screenshot)
-(Stop other bars or notification daemons such as noctalia, mako, dunst first, or you get two.)
-Settings live in $INSTALL_DIR/config.json and survive re-running this installer.
-EOF
+# ── Completion card ─────────────────────────────────────────────
+rule="$(hr_line 64)"
+echo
+printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
+box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  Floating Islands installed successfully!" 64
+printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
+echo
+printf '  %sCommands:%s\n' "$C_BOLD" "$C_RESET"
+printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky"            "$C_RESET" "start in foreground (Ctrl+C stops it)"
+printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky -d"         "$C_RESET" "start in background (stop with: quicky kill)"
+printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky update"     "$C_RESET" "pull updates, install, and restart"
+printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky log -f"     "$C_RESET" "follow live logs"
+printf '    %s%-20s%s %s\n' "$C_CYAN" "quicky screenshot" "$C_RESET" "frozen region screenshot (region|copy|full|all|window|edit)"
+echo
+printf '  %sMangoWM keybinds%s %s(%s)%s:\n' "$C_BOLD" "$C_RESET" "$C_DIM" "$mango_quicky" "$C_RESET"
+printf '    Super (start menu) | Super+D (launcher) | Super+Escape (settings)\n'
+printf '    Super+V (clipboard) | Super+P (power) | Super+Shift+S (screenshot)\n'
+echo
+printf '  %sNotes:%s\n' "$C_BOLD" "$C_RESET"
+printf '    %s Stop other bars or notification daemons (noctalia, mako, dunst) first.\n' "$SYM_BULLET"
+printf '    %s Settings live in %s/config.json and survive updates.\n' "$SYM_BULLET" "$INSTALL_DIR"
 if [[ "$installed_bin" == "$HOME/.local/bin/quicky" && ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
-  echo "Note: add \$HOME/.local/bin to your PATH to run 'quicky' from anywhere."
+  warn "Add \$HOME/.local/bin to your PATH to run 'quicky' from anywhere."
 fi
 if (( removed_src )); then
-  echo "Note: $SRC was removed; run 'cd' if your shell is still inside it."
+  info "Note: $SRC was removed; run 'cd' if your shell is still inside it."
 fi
+echo
