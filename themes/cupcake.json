@@ -1,0 +1,12 @@
+{
+  "name": "Cupcake",
+  "colorIslandBg": "#221A1D",
+  "colorCardBg": "#302429",
+  "colorBadgeFill": "#C97E8D",
+  "colorForeground": "#1E1518",
+  "colorAccent": "#D9AD98",
+  "colorBorder": "#523E46",
+  "colorText": "#EAE0DC",
+  "colorUrgent": "#D44D50",
+  "colorCapsule": "#DEC5B9"
+}

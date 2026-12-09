@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-09 — Antigravity: 2-card Notification layout & muted `Cupcake` theme preset
+- **Summary:** Reworked `NotificationCard` (and `StartNotificationsPage` history items) into two inset rounded cards inside the outer frosted frame: top `Theme.badgeFill` pill (program icon + Source + close) and bottom `Theme.cardBg` text card; added the muted `Cupcake` preset (`themes/cupcake.json` + `ThemeStore.js`) matched to the cupcake mascot without overly bright colors.
+- **Files:** `notifications/NotificationCard.qml`, `menus/start/StartNotificationsPage.qml`, `themes/cupcake.json`, `services/ThemeStore.js`.
+- **Status:** UNVERIFIED (live MangoWM); verified via ThemeStore/themes/*.json tests, visual preview, and QML `< 200`-line audit.
+
 ### 2026-12-09 — Antigravity: Start Menu (Cupcake mascot + sidebar) & Badge-fill Notification popups
 - **Summary:** Added `StartMenu` with left icon sidebar (Dashboard, Network, Sound, Notification Center, Power), Cupcake mascot (`assets/mascot-cupcake.png`) + fastfetch `SystemInfoService`, compact Wi-Fi/Ethernet & Bluetooth quick toggles, thicker Sound slider & Notification Center jump card, CPU/RAM/GPU cards, simple 2-card Network page, and Notification Center history + DND in `NotificationService`; opened via `SUPER` tap (`bindr=SUPER,Super_L,spawn,quicky ipc call bar toggleMenu start` added to `quicky-quickshell.conf`) or clicking the current workspace/window display (`ActiveWindow` / active `TagBar` dot); styled `NotificationCard` with a `Theme.badgeFill` top header bar matching the shell.
 - **Files:** `assets/mascot-cupcake.png`, `assets/icons/{default,minimal}/{bell,dashboard}.svg`, `services/{Theme,NotificationService,SystemInfoService}.qml`, `services/qmldir`, `shell.qml`, `components/MenuCard.qml`, `notifications/NotificationCard.qml`, `menus/StartMenu.qml`, `menus/start/{StartSidebar,StartHomePage,StartQuickToggles,StartNotifPreview,StartStatsRow,StartNetworkPage,StartAudioPage,StartNotificationsPage}.qml`, `bar/{Bar,BarIpc}.qml`, `modules/{ActiveWindow,TagBar}.qml`, `install.sh`.

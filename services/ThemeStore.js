@@ -2,7 +2,7 @@
 
 // Pure parsing, validation, sorting, and serialization helpers for themes/*.json.
 
-var builtinOrder = ["Mockup Green", "Nord Frost", "Stardust"];
+var builtinOrder = ["Mockup Green", "Nord Frost", "Stardust", "Cupcake"];
 
 // Fallback copies so frame 0 always has presets even before themes/*.json finishes loading.
 var builtins = {
@@ -20,6 +20,11 @@ var builtins = {
         colorIslandBg: "#142923", colorCardBg: "#1E3D34", colorBadgeFill: "#E8A355", colorForeground: "#18221D",
         colorAccent: "#8EE4C4", colorBorder: "#3B5E52", colorText: "#EDF7F1",
         colorUrgent: "#E9533A", colorCapsule: "#F2F6B6"
+    },
+    "Cupcake": {
+        colorIslandBg: "#221A1D", colorCardBg: "#302429", colorBadgeFill: "#C97E8D", colorForeground: "#1E1518",
+        colorAccent: "#D9AD98", colorBorder: "#523E46", colorText: "#EAE0DC",
+        colorUrgent: "#D44D50", colorCapsule: "#DEC5B9"
     }
 };
 

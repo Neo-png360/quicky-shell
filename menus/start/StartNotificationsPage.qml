@@ -1,11 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Widgets
 import "../../services"
 import "../../components"
 
 // Notification Center page inside StartMenu (Bell sidebar tab): DND toggle, Clear All,
-// and scrollable history of recent notifications styled with Badge fill headers.
+// and scrollable history styled with the same 2-card notification layout.
 ColumnLayout {
     id: root
 
@@ -63,34 +62,62 @@ ColumnLayout {
             boundsBehavior: Flickable.StopAtBounds
             model: NotificationService.history
 
-            delegate: ClippingRectangle {
+            delegate: Rectangle {
                 id: item
                 required property var modelData
                 readonly property color hdrFill: modelData.critical ? Theme.urgent : Theme.badgeFill
                 readonly property color hdrFg: modelData.critical ? Theme.contrastOn(Theme.urgent) : Theme.badgeFg
+                readonly property real pad: Math.round(Theme.menuPadding * 0.45)
 
                 width: ListView.view.width
-                implicitHeight: itemCol.implicitHeight
+                implicitHeight: itemCol.implicitHeight + pad * 2
                 radius: Theme.badgeRadius
-                color: Theme.surface
+                color: Theme.menuBg
+                border.width: Theme.thinBorderWidth
+                border.color: Theme.border
 
                 ColumnLayout {
                     id: itemCol
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    spacing: 0
+                    anchors.top: parent.top
+                    anchors.margins: item.pad
+                    spacing: Math.round(Theme.menuSpacing * 0.45)
 
+                    // Top inset pill: program icon + Source + time + close
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: Math.round(24 * Theme.fontScale)
+                        implicitHeight: Math.round(26 * Theme.fontScale)
+                        radius: Math.max(5, Theme.badgeRadius - 3)
                         color: item.hdrFill
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: Math.round(Theme.menuPadding * 0.65)
-                            anchors.rightMargin: Math.round(Theme.menuPadding * 0.5)
+                            anchors.leftMargin: Math.round(Theme.menuPadding * 0.5)
+                            anchors.rightMargin: Math.round(Theme.menuPadding * 0.45)
                             spacing: 6
 
+                            Item {
+                                implicitWidth: Math.round(Theme.menuIconSize * 0.95)
+                                implicitHeight: implicitWidth
+
+                                Image {
+                                    id: histImg
+                                    anchors.fill: parent
+                                    visible: ConfigService.options.notifShowIcons && item.modelData.iconSource !== "" && status === Image.Ready
+                                    source: ConfigService.options.notifShowIcons ? item.modelData.iconSource : ""
+                                    sourceSize: Qt.size(width * 2, height * 2)
+                                    fillMode: Image.PreserveAspectFit
+                                    asynchronous: true; cache: false
+                                }
+                                ThemedIcon {
+                                    anchors.centerIn: parent
+                                    visible: !histImg.visible
+                                    name: "bell"
+                                    size: Math.round(Theme.menuIconSize * 0.75)
+                                    color: item.hdrFg
+                                }
+                            }
                             StyledText {
                                 Layout.fillWidth: true
                                 text: item.modelData.appName
@@ -117,10 +144,11 @@ ColumnLayout {
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.margins: Math.round(Theme.menuPadding * 0.65)
+                    // Bottom inset card: TEXT
+                    MenuCard {
+                        pad: Math.round(Theme.menuPadding * 0.55)
                         spacing: 2
+                        radius: Math.max(5, Theme.badgeRadius - 3)
 
                         StyledText {
                             Layout.fillWidth: true
