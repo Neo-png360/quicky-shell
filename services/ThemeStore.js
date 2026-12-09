@@ -32,7 +32,7 @@ var builtinWallpapers = {
     "Mockup Green": "assets/wallpapers/green.png",
     "Nord Frost": "assets/wallpapers/blue.png",
     "Stardust": "assets/wallpapers/sdc.png",
-    "Cupcake": "assets/wallpapers/pink.png"
+    "Cupcake": "assets/wallpapers/cupcake.png"
 };
 
 var _hexRe = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;

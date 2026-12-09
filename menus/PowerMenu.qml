@@ -3,12 +3,21 @@ import QtQuick.Layouts
 import "../services"
 import "../components"
 
-// Session actions from PowerService. Actions flagged `confirm` arm on the first click
-// (red "Click again to …" row) and run on a second click within 3 s.
+// Power dropdown matching CalendarMenu's card language:
+//   1. Top Power banner (Badge fill) with user/host + uptime
+//   2. Power profile card (Card background; shown when power-profiles-daemon is available)
+//   3. Session actions card (Card background) with two-click confirm for destructive actions
 DropdownPopup {
     id: root
 
     property string armedId: ""
+    property bool _holding: false
+    readonly property string subtitle: {
+        const who = SystemInfoService.userHost;
+        const up = SystemInfoService.uptime;
+        if (who && up) return who + " · up " + up;
+        return who || (up ? "Up " + up : "Session & power");
+    }
 
     function disarm() {
         armedId = "";
@@ -26,20 +35,21 @@ DropdownPopup {
         root.close();
     }
 
-    panelWidth: Math.round(280 * Theme.fontScale)
-
-    Timer {
-        id: disarmTimer
-        interval: 3000
-        onTriggered: root.armedId = ""
-    }
-
-    property bool _holding: false
     function _hold(on) {
         if (on === root._holding)
             return;
         root._holding = on;
         PowerProfileService.setMenuOpen(on);
+        if (on)
+            SystemInfoService.refresh();
+    }
+
+    panelWidth: Math.round(300 * Theme.fontScale)
+
+    Timer {
+        id: disarmTimer
+        interval: 3000
+        onTriggered: root.armedId = ""
     }
 
     Component.onCompleted: if (root.isOpen) root._hold(true)
@@ -50,15 +60,71 @@ DropdownPopup {
     }
     Component.onDestruction: root._hold(false)
 
-    // ── Power profile (power-profiles-daemon; hidden if unavailable) ──
-    ColumnLayout {
-        visible: PowerProfileService.available
-        Layout.fillWidth: true
-        spacing: 6
+    // ── 1. Top Power Banner (Badge fill, matching CalendarMenu) ─
+    MenuCard {
+        fill: Theme.badgeFill
+        showBorder: false
+        pad: Math.round(Theme.menuPadding * 0.9)
 
-        SectionHeader {
+        RowLayout {
             Layout.fillWidth: true
-            text: "Power profile"
+            spacing: Theme.menuSpacing
+
+            Rectangle {
+                implicitWidth: Math.round(38 * Theme.fontScale)
+                implicitHeight: implicitWidth
+                radius: implicitHeight / 2
+                color: Qt.alpha(Theme.badgeFg, 0.14)
+
+                ThemedIcon {
+                    anchors.centerIn: parent
+                    name: "power"
+                    size: Math.round(20 * Theme.fontScale)
+                    color: Theme.badgeFg
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 1
+
+                StyledText {
+                    text: "POWER"
+                    color: Theme.badgeFg
+                    font.pixelSize: Theme.menuFontSizeLarge
+                    font.weight: Font.Bold
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: root.subtitle
+                    color: Qt.alpha(Theme.badgeFg, 0.74)
+                    font.pixelSize: Theme.menuFontSizeSmall
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
+    // ── 2. Power Profile Card (Card background; laptops/PPD) ────
+    MenuCard {
+        visible: PowerProfileService.available
+        spacing: Math.round(Theme.menuSpacing * 0.85)
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Math.round(8 * Theme.fontScale)
+
+            StyledText {
+                text: "POWER PROFILE"
+                font.weight: Font.Bold
+                font.pixelSize: Theme.menuFontSizeSmall
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.border
+            }
         }
 
         TabStrip {
@@ -75,36 +141,51 @@ DropdownPopup {
             wrapMode: Text.WordWrap
             font.pixelSize: Theme.menuFontSizeSmall
         }
-
-        SectionHeader {
-            Layout.fillWidth: true
-            Layout.topMargin: 4
-            text: "Session"
-        }
     }
 
-    Repeater {
-        model: PowerService.actions
+    // ── 3. Session Actions Card (Card background) ───────────────
+    MenuCard {
+        spacing: Math.round(Theme.menuSpacing * 0.7)
 
-        delegate: MenuButton {
-            required property var modelData
-            readonly property bool armed: root.armedId === modelData.id
-
+        RowLayout {
             Layout.fillWidth: true
-            icon: modelData.icon
-            text: armed ? "Click again to " + String(modelData.label).toLowerCase() : modelData.label
-            danger: armed
-            highlighted: armed           // highlighted + danger = urgent-colored row
-            onClicked: root.activate(modelData)
-        }
-    }
+            spacing: Math.round(8 * Theme.fontScale)
 
-    StyledText {
-        visible: !PowerService.live
-        Layout.fillWidth: true
-        text: "Dry run — nothing is executed. Enable livePower in config.json"
-        dim: true
-        wrapMode: Text.WordWrap
-        font.pixelSize: Theme.menuFontSizeSmall
+            StyledText {
+                text: "SESSION"
+                font.weight: Font.Bold
+                font.pixelSize: Theme.menuFontSizeSmall
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.border
+            }
+        }
+
+        Repeater {
+            model: PowerService.actions
+
+            delegate: MenuButton {
+                required property var modelData
+                readonly property bool armed: root.armedId === modelData.id
+
+                Layout.fillWidth: true
+                icon: modelData.icon
+                text: armed ? "Click again to " + String(modelData.label).toLowerCase() : modelData.label
+                danger: armed
+                highlighted: armed
+                onClicked: root.activate(modelData)
+            }
+        }
+
+        StyledText {
+            visible: !PowerService.live
+            Layout.fillWidth: true
+            text: "Dry run — nothing is executed. Enable livePower in config.json"
+            dim: true
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.menuFontSizeSmall
+        }
     }
 }

@@ -134,3 +134,38 @@ function parseForecast(data, placeName) {
         days: days
     };
 }
+
+var ipGeoUrls = [
+    "https://get.geojs.io/v1/ip/geo.json",
+    "https://ipwho.is/",
+    "https://ipapi.co/json/",
+    "http://ip-api.com/json/?fields=status,lat,lon,city,regionName,country"
+];
+
+function geocodeUrl(city) {
+    return "https://geocoding-api.open-meteo.com/v1/search?name="
+        + encodeURIComponent(city) + "&count=10&language=en&format=json";
+}
+
+function parseIpLocation(data) {
+    if (!data || data.success === false || data.status === "fail")
+        return null;
+    var lat = parseFloat(data.latitude !== undefined ? data.latitude : data.lat);
+    var lon = parseFloat(data.longitude !== undefined ? data.longitude : data.lon);
+    if (!isFinite(lat) || !isFinite(lon))
+        return null;
+    return {
+        lat: lat,
+        lon: lon,
+        place: String(data.city || data.regionName || data.region || data.country || "Local")
+    };
+}
+
+function forecastUrl(lat, lon, unit) {
+    var tUnit = unit === "F" ? "fahrenheit" : "celsius";
+    return "https://api.open-meteo.com/v1/forecast?latitude=" + Number(lat).toFixed(4)
+        + "&longitude=" + Number(lon).toFixed(4)
+        + "&current=temperature_2m,weather_code,is_day"
+        + "&daily=weather_code,temperature_2m_max,temperature_2m_min"
+        + "&timezone=auto&forecast_days=5&temperature_unit=" + tUnit;
+}

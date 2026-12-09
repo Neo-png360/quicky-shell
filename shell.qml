@@ -34,6 +34,7 @@ ShellRoot {
         void ClipboardService.available;
         void MangoThemeService.enabled;
         void WallpaperService.currentWallpaper;
+        void WeatherService.configured;
     }
 
     Variants {

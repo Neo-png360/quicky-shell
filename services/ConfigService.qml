@@ -181,15 +181,18 @@ Singleton {
         }
     }
 
+    function saveNow() {
+        saveTimer.stop();
+        const s = root.snapshot();
+        if (s === root._lastSaved)
+            return;
+        root._lastSaved = s;
+        file.writeAdapter();
+    }
+
     Timer {
         id: saveTimer
         interval: 400
-        onTriggered: {
-            const s = root.snapshot();
-            if (s === root._lastSaved)
-                return;
-            root._lastSaved = s;
-            file.writeAdapter();
-        }
+        onTriggered: root.saveNow()
     }
 }

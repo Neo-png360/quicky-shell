@@ -2,10 +2,12 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "WeatherApi.js" as Api
 
-// Open-Meteo weather + 5-day forecast. Never runs IP lookup unless weatherAutoLocation is true.
-// Fetches only on demand (when CalendarMenu opens and cache is > 30 min old, or on manual refresh).
+// Open-Meteo weather + 5-day forecast via system curl (scripts/fetch-json.sh) so HTTPS uses
+// system OpenSSL/CA certs with automatic IPv4 fallback. Pre-fetches on boot when configured,
+// falls back across 4 IP-geo providers, and retries automatically on transient network errors.
 Singleton {
     id: root
 
@@ -15,6 +17,7 @@ Singleton {
     readonly property string unit: String(o.weatherUnit ?? "C").toUpperCase() === "F" ? "F" : "C"
     readonly property bool configured: manualLocation !== "" || autoLocation
     readonly property string cfgKey: (manualLocation !== "" ? "m:" + manualLocation : autoLocation ? "auto" : "off") + "|" + unit
+    readonly property string _fetchScript: Quickshell.shellPath("scripts/fetch-json.sh")
 
     readonly property bool ready: _ready
     readonly property bool loading: _loading
@@ -35,153 +38,157 @@ Singleton {
     property var _days: []
 
     property int _reqId: 0
+    property int _retryCount: 0
     property real _fetchedAt: 0
     property string _fetchedKey: ""
     property string _coordKey: ""
     property real _lat: 0
     property real _lon: 0
     property string _place: ""
+    property var _activeReq: null
+    property var _queued: null
+    property string _outBuf: ""
+    property string _errBuf: ""
+    property bool _procExited: false
+    property int _procExitCode: 0
+    property bool _outDone: false
+    property bool _errDone: false
+
+    Component.onCompleted: if (root.configured) startupTimer.restart()
 
     onCfgKeyChanged: {
         root._reqId += 1;
-        root._loading = false;
-        root._error = "";
-        root._fetchedAt = 0;
-        root._fetchedKey = "";
-        root._coordKey = "";
+        retryTimer.stop(); startupTimer.stop();
+        root._retryCount = 0; root._loading = false; root._error = "";
+        root._fetchedAt = 0; root._fetchedKey = ""; root._coordKey = "";
+        root._activeReq = null; root._queued = null;
+        if (fetchProc.running) fetchProc.running = false;
         if (!root.configured) {
-            root._ready = false;
-            root._days = [];
-            root._locationName = "";
+            root._ready = false; root._days = []; root._locationName = "";
+        } else {
+            startupTimer.interval = 500;
+            startupTimer.restart();
         }
     }
 
     function ensureFresh() {
-        if (!root.configured || root._loading)
-            return;
+        if (!root.configured || root._loading) return;
         const stale = !root._ready || root._fetchedKey !== root.cfgKey || (Date.now() - root._fetchedAt) > 1800000;
-        if (stale)
-            root.refresh();
+        if (stale) root.refresh();
     }
 
     function refresh() {
-        if (!root.configured)
-            return;
+        if (!root.configured) return;
+        retryTimer.stop(); startupTimer.stop();
+        root._retryCount = 0;
+        root._startFetch();
+    }
+
+    function _startFetch() {
+        if (!root.configured) return;
         const reqId = ++root._reqId;
-        root._loading = true;
-        root._error = "";
+        root._loading = true; root._error = "";
         const locKey = root.manualLocation !== "" ? "m:" + root.manualLocation : "auto";
-        if (root._coordKey === locKey && root._place !== "") {
+        if (root._coordKey === locKey && root._place !== "")
             root._fetchForecast(reqId, root._lat, root._lon, root._place);
-        } else if (root.manualLocation !== "") {
+        else if (root.manualLocation !== "")
             root._geocodeManual(reqId, locKey, root.manualLocation);
-        } else {
+        else
             root._locateByIp(reqId, locKey, 0);
-        }
     }
 
     function _getJson(url, reqId, onOk, onErr) {
-        const xhr = new XMLHttpRequest();
-        xhr.timeout = 10000;
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE || reqId !== root._reqId)
-                return;
-            if (xhr.status >= 200 && xhr.status < 300) {
-                try {
-                    onOk(JSON.parse(xhr.responseText));
-                } catch (e) {
-                    onErr("Invalid weather response");
-                }
-            } else {
-                onErr(xhr.status > 0 ? "HTTP " + xhr.status : "Network unavailable");
-            }
-        };
-        xhr.ontimeout = function() {
-            if (reqId === root._reqId)
-                onErr("Request timed out");
-        };
-        xhr.open("GET", url);
-        xhr.send();
+        root._queued = { url: url, reqId: reqId, onOk: onOk, onErr: onErr };
+        if (fetchProc.running) {
+            root._activeReq = null;
+            fetchProc.running = false;
+        } else {
+            Qt.callLater(root._launchQueued);
+        }
     }
 
-    function _fail(reqId, msg) {
-        if (reqId !== root._reqId)
-            return;
-        root._loading = false;
-        root._error = msg;
+    function _launchQueued() {
+        if (fetchProc.running || !root._queued) return;
+        const q = root._queued;
+        root._queued = null;
+        if (q.reqId !== root._reqId) return;
+        root._activeReq = q;
+        root._outBuf = ""; root._errBuf = "";
+        root._procExited = false; root._outDone = false; root._errDone = false;
+        fetchProc.command = ["bash", root._fetchScript, q.url];
+        fetchProc.running = true;
+    }
+
+    function _finishFetch() {
+        if (!root._procExited || !root._outDone || !root._errDone) return;
+        const req = root._activeReq;
+        root._activeReq = null;
+        if (req && req.reqId === root._reqId) {
+            if (root._procExitCode !== 0)
+                req.onErr(root._errBuf || "Network unavailable");
+            else {
+                try { req.onOk(JSON.parse(root._outBuf)); }
+                catch (e) { req.onErr("Invalid weather response"); }
+            }
+        }
+        if (root._queued) Qt.callLater(root._launchQueued);
+    }
+
+    function _fail(reqId, msg, retryable) {
+        if (reqId !== root._reqId) return;
+        root._loading = false; root._error = msg;
+        if (retryable && root.configured && root._retryCount < 3) {
+            root._retryCount += 1;
+            retryTimer.restart();
+        }
     }
 
     function _geocodeManual(reqId, locKey, raw) {
         const parsed = Api.parseLocation(raw);
-        if (parsed.city === "") {
-            root._fail(reqId, "Enter a city name");
-            return;
-        }
-        const url = "https://geocoding-api.open-meteo.com/v1/search?name="
-            + encodeURIComponent(parsed.city) + "&count=10&language=en&format=json";
-        root._getJson(url, reqId, data => {
+        if (parsed.city === "") { root._fail(reqId, "Enter a city name", false); return; }
+        root._getJson(Api.geocodeUrl(parsed.city), reqId, data => {
             const match = Api.pickGeocodeMatch(data?.results, parsed);
-            if (!match) {
-                root._fail(reqId, "Location not found: " + parsed.city);
-                return;
-            }
-            root._coordKey = locKey;
-            root._lat = match.lat;
-            root._lon = match.lon;
-            root._place = match.name;
+            if (!match) { root._fail(reqId, "Location not found: " + parsed.city, false); return; }
+            root._coordKey = locKey; root._lat = match.lat; root._lon = match.lon; root._place = match.name;
             root._fetchForecast(reqId, match.lat, match.lon, match.name);
-        }, msg => root._fail(reqId, msg));
+        }, msg => root._fail(reqId, msg, true));
     }
 
     function _locateByIp(reqId, locKey, attempt) {
-        const urls = ["https://get.geojs.io/v1/ip/geo.json", "https://ipwho.is/"];
+        const urls = Api.ipGeoUrls;
+        const nextOrFail = msg => attempt + 1 < urls.length
+            ? root._locateByIp(reqId, locKey, attempt + 1)
+            : root._fail(reqId, msg, true);
         root._getJson(urls[attempt], reqId, data => {
-            const lat = parseFloat(data?.latitude);
-            const lon = parseFloat(data?.longitude);
-            if (!isFinite(lat) || !isFinite(lon) || data?.success === false) {
-                if (attempt + 1 < urls.length)
-                    root._locateByIp(reqId, locKey, attempt + 1);
-                else
-                    root._fail(reqId, "Could not detect location");
-                return;
-            }
-            const place = String(data?.city || data?.region || data?.country || "Local");
-            root._coordKey = locKey;
-            root._lat = lat;
-            root._lon = lon;
-            root._place = place;
-            root._fetchForecast(reqId, lat, lon, place);
-        }, msg => {
-            if (attempt + 1 < urls.length)
-                root._locateByIp(reqId, locKey, attempt + 1);
-            else
-                root._fail(reqId, msg);
-        });
+            const loc = Api.parseIpLocation(data);
+            if (!loc) { nextOrFail("Could not detect location"); return; }
+            root._coordKey = locKey; root._lat = loc.lat; root._lon = loc.lon; root._place = loc.place;
+            root._fetchForecast(reqId, loc.lat, loc.lon, loc.place);
+        }, nextOrFail);
     }
 
     function _fetchForecast(reqId, lat, lon, place) {
-        const tUnit = root.unit === "F" ? "fahrenheit" : "celsius";
-        const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(4)
-            + "&longitude=" + lon.toFixed(4)
-            + "&current=temperature_2m,weather_code,is_day"
-            + "&daily=weather_code,temperature_2m_max,temperature_2m_min"
-            + "&timezone=auto&forecast_days=5&temperature_unit=" + tUnit;
-        root._getJson(url, reqId, data => {
+        root._getJson(Api.forecastUrl(lat, lon, root.unit), reqId, data => {
             const f = Api.parseForecast(data, place);
-            if (!f) {
-                root._fail(reqId, "Incomplete weather data");
-                return;
-            }
-            root._temp = f.temp;
-            root._icon = f.icon;
-            root._label = f.label;
-            root._locationName = f.location;
-            root._days = f.days;
-            root._ready = true;
-            root._loading = false;
-            root._error = "";
-            root._fetchedAt = Date.now();
-            root._fetchedKey = root.cfgKey;
-        }, msg => root._fail(reqId, msg));
+            if (!f) { root._fail(reqId, "Incomplete weather data", true); return; }
+            root._temp = f.temp; root._icon = f.icon; root._label = f.label;
+            root._locationName = f.location; root._days = f.days;
+            root._ready = true; root._loading = false; root._error = "";
+            root._retryCount = 0; root._fetchedAt = Date.now(); root._fetchedKey = root.cfgKey;
+        }, msg => root._fail(reqId, msg, true));
+    }
+
+    Timer { id: startupTimer; interval: 2500; onTriggered: root.ensureFresh() }
+    Timer { id: retryTimer; interval: 4000; onTriggered: if (root.configured && !root._loading) root._startFetch() }
+
+    Process {
+        id: fetchProc
+        stdout: StdioCollector { onStreamFinished: { root._outBuf = String(this.text || ""); root._outDone = true; root._finishFetch(); } }
+        stderr: StdioCollector { onStreamFinished: { root._errBuf = String(this.text || "").trim(); root._errDone = true; root._finishFetch(); } }
+        onExited: (exitCode, exitStatus) => {
+            fetchProc.command = [];
+            root._procExitCode = exitCode; root._procExited = true;
+            root._finishFetch();
+        }
     }
 }

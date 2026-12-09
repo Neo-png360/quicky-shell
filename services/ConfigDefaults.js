@@ -151,4 +151,7 @@ function migrate(adapter) {
         }
         adapter.schemaVersion = values.schemaVersion;
     }
+
+    if (adapter.themeWallpaper === "assets/wallpapers/pink.png")
+        adapter.themeWallpaper = "assets/wallpapers/cupcake.png";
 }
