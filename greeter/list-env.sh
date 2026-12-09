@@ -59,14 +59,19 @@ scan_dir() {
 
     local dname="${desktop_names%%;*}"
     [[ -z "$dname" ]] && dname="$id"
+    local dnames="${desktop_names//;/:}"
+    while [[ "$dnames" == :* ]]; do dnames="${dnames#:}"; done
+    while [[ "$dnames" == *: ]]; do dnames="${dnames%:}"; done
+    [[ -z "$dnames" ]] && dnames="$dname"
 
     local item
-    printf -v item '{"id":"%s","name":"%s","exec":"%s","type":"%s","desktop":"%s"}' \
+    printf -v item '{"id":"%s","name":"%s","exec":"%s","type":"%s","desktop":"%s","desktopNames":"%s"}' \
       "$(json_escape "$id")" \
       "$(json_escape "$name")" \
       "$(json_escape "$exec_cmd")" \
       "$(json_escape "$stype")" \
-      "$(json_escape "$dname")"
+      "$(json_escape "$dname")" \
+      "$(json_escape "$dnames")"
     # Put MangoWM sessions at the front so Mango is the default choice.
     if [[ "${id,,}" == *mango* || "${name,,}" == *mango* ]]; then
       sess_json=("$item" "${sess_json[@]+"${sess_json[@]}"}")
@@ -82,10 +87,8 @@ scan_dir "/usr/share/xsessions" "x11"
 scan_dir "/usr/local/share/xsessions" "x11"
 
 # Ensure MangoWM is always selectable even if a distro didn't install mango.desktop.
-if [[ ${#sess_json[@]} -eq 0 ]] && command -v mango >/dev/null 2>&1; then
-  sess_json+=('{"id":"mango","name":"MangoWM","exec":"mango","type":"wayland","desktop":"mango"}')
-elif [[ ${#sess_json[@]} -eq 0 ]]; then
-  sess_json+=('{"id":"mango","name":"MangoWM","exec":"mango","type":"wayland","desktop":"mango"}')
+if [[ ${#sess_json[@]} -eq 0 ]]; then
+  sess_json+=('{"id":"mango","name":"MangoWM","exec":"mango","type":"wayland","desktop":"mango","desktopNames":"mango:wlroots"}')
 fi
 
 # Discover human login accounts (UID 1000..65533 with an interactive login shell).
@@ -104,6 +107,24 @@ while IFS=: read -r uname _ uid _ gecos _ shell; do
   user_json+=("$local_item")
 done < /etc/passwd
 
+# Surface a fresh (<20s old) session launch failure on return to the greeter.
+last_err=""
+err_file="${QUICKY_GREETER_STATE:-/var/lib/quicky-greeter}/last-error"
+if [[ -r "$err_file" ]]; then
+  err_ts="" err_msg=""
+  {
+    IFS= read -r err_ts || true
+    IFS= read -r err_msg || true
+  } < "$err_file"
+  if [[ "$err_ts" =~ ^[0-9]+$ && -n "$err_msg" ]]; then
+    now_ts="$(date +%s)"
+    age=$(( now_ts - err_ts ))
+    if (( age >= 0 && age <= 20 )); then
+      last_err="$err_msg"
+    fi
+  fi
+fi
+
 printf '{"sessions":['
 for i in "${!sess_json[@]}"; do
   (( i > 0 )) && printf ','
@@ -114,4 +135,4 @@ for i in "${!user_json[@]}"; do
   (( i > 0 )) && printf ','
   printf '%s' "${user_json[$i]}"
 done
-printf ']}\n'
+printf '],"lastError":"%s"}\n' "$(json_escape "$last_err")"

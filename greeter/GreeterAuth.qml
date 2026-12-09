@@ -82,16 +82,30 @@ Singleton {
         root._statusIsError = !!isErr;
     }
 
+    function _shArg(str) {
+        const s = String(str ?? "").trim();
+        if (s === "") return "''";
+        if (/^[A-Za-z0-9_./:=+-]+$/.test(s)) return s;
+        return "'" + s.replace(/'/g, "'\\''") + "'";
+    }
+
     function _launchNow() {
         const s = root.currentSession;
+        const stype = s.type === "x11" ? "x11" : "wayland";
         const desktop = s.desktop || s.id || "mango";
+        const desktopNames = s.desktopNames || desktop;
         const env = [
-            "XDG_SESSION_TYPE=" + (s.type === "x11" ? "x11" : "wayland"),
-            "XDG_CURRENT_DESKTOP=" + desktop,
-            "XDG_SESSION_DESKTOP=" + desktop
+            "XDG_SESSION_TYPE=" + stype,
+            "XDG_CURRENT_DESKTOP=" + desktopNames,
+            "XDG_SESSION_DESKTOP=" + desktop,
+            "DESKTOP_SESSION=" + (s.id || desktop)
         ];
+        // greetd joins cmd with spaces and passes it to `/bin/sh -c "exec ..."`, so invoke
+        // launch-session.sh with POSIX-quoted args instead of nested `/bin/sh -c`.
+        const wrapper = Quickshell.shellPath("launch-session.sh");
+        const cmd = [root._shArg(wrapper), stype, root._shArg(s.exec || "mango")];
         if (Greetd.state === GreetdState.ReadyToLaunch)
-            Greetd.launch(["/bin/sh", "-c", "exec " + s.exec], env);
+            Greetd.launch(cmd, env);
     }
 
     function _applyEnv(text) {
@@ -114,6 +128,8 @@ Singleton {
             } else if (root.username === "" && GreeterTheme.defaultUser !== "") {
                 root.username = GreeterTheme.defaultUser;
             }
+            if (Greetd.available && typeof data.lastError === "string" && data.lastError.trim() !== "")
+                root._setStatus(data.lastError, true);
         } catch (e) { console.warn("[GreeterAuth] session list error:", e); }
     }
 

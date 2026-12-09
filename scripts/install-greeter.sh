@@ -86,7 +86,7 @@ install_greeter_files() {
   for f in "$shell_dir/greeter"/*.qml "$shell_dir/greeter/qmldir"; do
     [[ -f "$f" ]] && run_root install -m 644 "$f" "$SHARE_DIR/$(basename "$f")"
   done
-  for f in list-env.sh launch.sh run-qs.sh; do
+  for f in list-env.sh launch.sh run-qs.sh launch-session.sh; do
     [[ -f "$shell_dir/greeter/$f" ]] && run_root install -m 755 "$shell_dir/greeter/$f" "$SHARE_DIR/$f"
   done
 
