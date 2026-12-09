@@ -1,0 +1,136 @@
+.pragma library
+
+// Pure parsing helpers for WeatherService: location strings (/Continent/Country/City or City),
+// Open-Meteo geocoding match selection, WMO weather code mapping, and 5-day forecast extraction.
+
+var _countryAliases = {
+    usa: "united states", us: "united states", uk: "united kingdom", gb: "united kingdom",
+    uae: "united arab emirates", ro: "romania", md: "moldova", de: "germany",
+    fr: "france", es: "spain", it: "italy", nl: "netherlands", pl: "poland",
+    ca: "canada", au: "australia", jp: "japan", br: "brazil", ua: "ukraine"
+};
+
+var _dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Accepts: "/Europe/Moldova/Chisinau", "Europe/Chisinau", "Bucharest, Romania", or "London".
+function parseLocation(raw) {
+    var s = String(raw ?? "").trim().replace(/^\/+|\/+$/g, "");
+    if (s === "")
+        return { city: "", country: "", continent: "" };
+    if (s.indexOf("/") >= 0) {
+        var parts = s.split("/").map(function(p) { return p.trim().replace(/_/g, " "); })
+                     .filter(function(p) { return p !== ""; });
+        if (parts.length >= 3)
+            return { continent: parts[0], country: parts[1], city: parts.slice(2).join(" ") };
+        if (parts.length === 2)
+            return { continent: parts[0], country: "", city: parts[1] };
+        return { continent: "", country: "", city: parts[0] || "" };
+    }
+    if (s.indexOf(",") >= 0) {
+        var cp = s.split(",").map(function(p) { return p.trim(); }).filter(function(p) { return p !== ""; });
+        return { continent: "", city: cp[0] || "", country: cp.slice(1).join(" ") };
+    }
+    return { continent: "", country: "", city: s.replace(/_/g, " ") };
+}
+
+function _norm(s) {
+    return String(s ?? "").trim().toLowerCase();
+}
+
+function pickGeocodeMatch(results, parsed) {
+    if (!Array.isArray(results) || results.length === 0)
+        return null;
+    var wantCountry = _norm(parsed.country);
+    var aliasCountry = _countryAliases[wantCountry] || wantCountry;
+    var wantCont = _norm(parsed.continent);
+    var best = results[0];
+    var bestScore = -1;
+    for (var i = 0; i < results.length; i++) {
+        var r = results[i];
+        if (!r || typeof r.latitude !== "number" || typeof r.longitude !== "number")
+            continue;
+        var score = 0;
+        var rc = _norm(r.country);
+        var rcode = _norm(r.country_code);
+        var rtz = _norm(r.timezone);
+        var radmin = _norm(r.admin1);
+        if (wantCountry !== "") {
+            if (rc === aliasCountry || rc === wantCountry || rcode === wantCountry)
+                score += 10;
+            else if (rc.indexOf(aliasCountry) >= 0 || radmin.indexOf(wantCountry) >= 0)
+                score += 6;
+        }
+        if (wantCont !== "" && rtz.indexOf(wantCont + "/") === 0)
+            score += 5;
+        if (score > bestScore) {
+            bestScore = score;
+            best = r;
+        }
+    }
+    return {
+        lat: best.latitude,
+        lon: best.longitude,
+        name: String(best.name || parsed.city || "")
+    };
+}
+
+function iconForWmo(code, isDay) {
+    var c = Number(code) || 0;
+    if (c === 0) return isDay ? "weather-sun" : "weather-moon";
+    if (c === 1 || c === 2) return isDay ? "weather-partly" : "weather-moon";
+    if (c === 3) return "weather-cloud";
+    if (c === 45 || c === 48) return "weather-fog";
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "weather-rain";
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "weather-snow";
+    if (c >= 95) return "weather-storm";
+    return "weather-cloud";
+}
+
+function labelForWmo(code) {
+    var c = Number(code) || 0;
+    if (c === 0) return "Clear";
+    if (c === 1 || c === 2) return "Partly cloudy";
+    if (c === 3) return "Cloudy";
+    if (c === 45 || c === 48) return "Fog";
+    if (c >= 51 && c <= 57) return "Drizzle";
+    if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return "Rain";
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "Snow";
+    if (c >= 95) return "Thunderstorm";
+    return "Cloudy";
+}
+
+function _weekdayFromIso(isoDate) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate ?? ""));
+    if (!m) return "";
+    var d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+    return _dayNames[d.getDay()] || "";
+}
+
+function parseForecast(data, placeName) {
+    if (!data || !data.current || !data.daily)
+        return null;
+    var cur = data.current;
+    var daily = data.daily;
+    var times = Array.isArray(daily.time) ? daily.time : [];
+    var codes = Array.isArray(daily.weather_code) ? daily.weather_code : [];
+    var highs = Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max : [];
+    var lows = Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min : [];
+    var days = [];
+    var count = Math.min(5, times.length, codes.length, highs.length, lows.length);
+    for (var i = 0; i < count; i++) {
+        days.push({
+            label: _weekdayFromIso(times[i]),
+            icon: iconForWmo(codes[i], true),
+            high: Math.round(Number(highs[i]) || 0),
+            low: Math.round(Number(lows[i]) || 0)
+        });
+    }
+    var isDay = cur.is_day === undefined ? true : Number(cur.is_day) !== 0;
+    return {
+        temp: Math.round(Number(cur.temperature_2m) || 0),
+        icon: iconForWmo(cur.weather_code, isDay),
+        label: labelForWmo(cur.weather_code),
+        location: String(placeName ?? ""),
+        days: days
+    };
+}

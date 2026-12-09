@@ -112,12 +112,13 @@ Singleton {
     readonly property color frostTint: Qt.alpha(o.colorText, 0.12)
 
     readonly property color menuBg: Qt.alpha(o.colorIslandBg, menuOpacity)
+    readonly property color cardBg: menuFrosted ? Qt.alpha(o.colorCardBg, Math.min(0.92, Math.max(0.28, menuOpacity * 1.15)))
+                                                : o.colorCardBg
     readonly property color islandBorder: compositeOver(islandBg, border)
     readonly property color menuBorder: compositeOver(menuBg, border)
-    readonly property color surface: menuFrosted ? Qt.alpha(o.colorText, 0.03 + 0.07 * menuOpacity)
-                                                 : Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.07))
-    readonly property color surfaceHover: menuFrosted ? Qt.alpha(o.colorText, 0.09 + 0.09 * menuOpacity)
-                                                      : Qt.tint(o.colorIslandBg, Qt.alpha(o.colorText, 0.13))
+    readonly property color surface: menuFrosted ? Qt.alpha(o.colorCardBg, Math.min(0.84, Math.max(0.22, menuOpacity * 0.92)))
+                                                 : o.colorCardBg
+    readonly property color surfaceHover: compositeOver(surface, Qt.alpha(o.colorText, 0.1))
     readonly property color badgeHover: Qt.lighter(o.colorBadgeFill, 1.12)
     readonly property color badgePressed: Qt.darker(o.colorBadgeFill, 1.15)
     readonly property color badgeDisabled: Qt.alpha(o.colorBadgeFill, 0.28)
@@ -180,7 +181,9 @@ Singleton {
         "wifi", "wifi-low", "wifi-off", "ethernet", "bluetooth", "bluetooth-off",
         "battery-full", "battery-half", "battery-low", "battery-charging",
         "cpu", "ram", "gpu", "clipboard", "keyboard", "calendar", "power", "lock", "reboot", "logout", "suspend",
-        "chevron-left", "chevron-right", "check", "refresh", "close"
+        "chevron-left", "chevron-right", "check", "refresh", "close",
+        "weather-sun", "weather-moon", "weather-partly", "weather-cloud",
+        "weather-fog", "weather-rain", "weather-snow", "weather-storm"
     ]
     readonly property string iconPack: iconPacks.indexOf(o.iconPack) >= 0 ? o.iconPack : "default"
 

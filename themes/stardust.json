@@ -1,6 +1,7 @@
 {
   "name": "Stardust",
   "colorIslandBg": "#142923",
+  "colorCardBg": "#1E3D34",
   "colorBadgeFill": "#E8A355",
   "colorForeground": "#18221D",
   "colorAccent": "#8EE4C4",

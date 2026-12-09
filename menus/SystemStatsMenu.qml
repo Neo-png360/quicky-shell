@@ -45,7 +45,7 @@ DropdownPopup {
             Layout.fillWidth: true
             implicitHeight: Math.max(4, Math.round(6 * Theme.fontScale))
             radius: height / 2
-            color: Theme.surface
+            color: Theme.surfaceHover
 
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, row.fraction))
@@ -88,35 +88,37 @@ DropdownPopup {
         text: "System"
     }
 
-    StatRow {
-        icon: "cpu"
-        label: "CPU"
-        value: root.visible ? Math.round(SystemStatsService.cpu) + "%" : ""
-        detail: root.visible && SystemStatsService.cpuThreads > 0 ? SystemStatsService.cpuThreads + " threads" : ""
-        fraction: root.visible ? SystemStatsService.cpu / 100 : 0
-    }
+    MenuCard {
+        StatRow {
+            icon: "cpu"
+            label: "CPU"
+            value: root.visible ? Math.round(SystemStatsService.cpu) + "%" : ""
+            detail: root.visible && SystemStatsService.cpuThreads > 0 ? SystemStatsService.cpuThreads + " threads" : ""
+            fraction: root.visible ? SystemStatsService.cpu / 100 : 0
+        }
 
-    StatRow {
-        icon: "ram"
-        label: "Memory"
-        value: root.visible ? Math.round(SystemStatsService.ram) + "%" : ""
-        detail: root.visible ? SystemStatsService.ramUsedGiB.toFixed(1) + " / " + SystemStatsService.ramTotalGiB.toFixed(1) + " GiB" : ""
-        fraction: root.visible ? SystemStatsService.ram / 100 : 0
-    }
+        StatRow {
+            icon: "ram"
+            label: "Memory"
+            value: root.visible ? Math.round(SystemStatsService.ram) + "%" : ""
+            detail: root.visible ? SystemStatsService.ramUsedGiB.toFixed(1) + " / " + SystemStatsService.ramTotalGiB.toFixed(1) + " GiB" : ""
+            fraction: root.visible ? SystemStatsService.ram / 100 : 0
+        }
 
-    StatRow {
-        icon: "gpu"
-        label: "GPU"
-        value: !root.visible ? ""
-             : !SystemStatsService.gpuAvailable ? "N/A"
-             : SystemStatsService.gpuSleeping ? "off"
-             : Math.round(SystemStatsService.gpu) + "%"
-        detail: !root.visible ? ""
-              : !SystemStatsService.gpuAvailable ? "nvidia-smi not found (install nvidia-utils)"
-              : SystemStatsService.gpuSleeping ? "NVIDIA GPU is powered down — not polled, saves battery"
-              : [SystemStatsService.gpuName,
-                 SystemStatsService.gpuMemUsedMiB + " / " + SystemStatsService.gpuMemTotalMiB + " MiB",
-                 SystemStatsService.gpuTemp + " °C"].filter(s => s !== "").join(" · ")
-        fraction: root.visible ? SystemStatsService.gpu / 100 : 0
+        StatRow {
+            icon: "gpu"
+            label: "GPU"
+            value: !root.visible ? ""
+                 : !SystemStatsService.gpuAvailable ? "N/A"
+                 : SystemStatsService.gpuSleeping ? "off"
+                 : Math.round(SystemStatsService.gpu) + "%"
+            detail: !root.visible ? ""
+                  : !SystemStatsService.gpuAvailable ? "nvidia-smi not found (install nvidia-utils)"
+                  : SystemStatsService.gpuSleeping ? "NVIDIA GPU is powered down — not polled, saves battery"
+                  : [SystemStatsService.gpuName,
+                     SystemStatsService.gpuMemUsedMiB + " / " + SystemStatsService.gpuMemTotalMiB + " MiB",
+                     SystemStatsService.gpuTemp + " °C"].filter(s => s !== "").join(" · ")
+            fraction: root.visible ? SystemStatsService.gpu / 100 : 0
+        }
     }
 }

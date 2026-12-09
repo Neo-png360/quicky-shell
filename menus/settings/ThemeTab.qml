@@ -11,6 +11,7 @@ ColumnLayout {
 
     readonly property var colorRows: [
         { key: "colorIslandBg", label: "Island background" },
+        { key: "colorCardBg", label: "Card background" },
         { key: "colorBadgeFill", label: "Badge fill" },
         { key: "colorForeground", label: "Badge text / icons" },
         { key: "colorAccent", label: "Active highlight" },

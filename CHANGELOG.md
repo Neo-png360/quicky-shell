@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-09 — Antigravity: Hidden launcher fallback, `Card background` color, Noctalia-style Calendar + Weather
+- **Summary:** Added centered `LauncherMenu` fallback in `Bar.qml` (`Super+D`) when the bar launcher island is hidden; added `colorCardBg` (`Card background` in Settings → Theme & matching colors in all `themes/*.json`) + `MenuCard` for inner cards across floating windows; redesigned `CalendarMenu` + `MonthGrid` in Noctalia's 3-card layout (Badge-fill top date banner, Calendar card with circular Active-highlight today badge, and clean `WeatherCard` with 5-day Open-Meteo forecast & 8 weather icons in both packs); added privacy-first `WeatherService` + `WeatherApi.js` (off by default, opt-in IP geolocation or `/Continent/Country/City` prompt in `install.sh` and **Settings → System**).
+- **Files:** `bar/Bar.qml`, `components/MenuCard.qml`, `services/{ConfigDefaults.js,ConfigService.qml,Theme.qml,ThemeStore.js,WeatherApi.js,WeatherService.qml,qmldir}`, `themes/{mockup-green,nord-frost,stardust}.json`, `menus/{CalendarMenu,SystemStatsMenu}.qml`, `menus/calendar/{MonthGrid,WeatherCard}.qml`, `menus/settings/{FeaturesTab,ThemeTab,SystemTab}.qml`, `assets/icons/{default,minimal}/weather-*.svg`, `install.sh`.
+- **Status:** UNVERIFIED (live MangoWM); verified via WeatherApi/ThemeStore/config-parity Node tests, `bash -n`, icon-pack parity, and QML `< 200`-line audit.
+
 ### 2026-12-09 — Antigravity: External `themes/` folder & in-UI "Save theme as"
 - **Summary:** Moved built-in presets into standalone JSON files under `themes/` (`mockup-green.json`, `nord-frost.json`, `stardust.json`) loaded and saved via `scripts/themes.sh` + `services/ThemeStore.js` + `ThemePresets`; added `ThemeSaveBox` under **Settings → Theme → Colors** (shown only when colors differ from saved themes, expanding a name box + Save button below it) and preserved custom `themes/*.json` files in `install.sh` during `quicky update`.
 - **Files:** `themes/{mockup-green,nord-frost,stardust}.json`, `scripts/themes.sh`, `services/ThemeStore.js`, `services/ThemePresets.qml`, `menus/settings/ThemeSaveBox.qml`, `menus/settings/ThemeTab.qml`, `install.sh`.

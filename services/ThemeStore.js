@@ -7,23 +7,35 @@ var builtinOrder = ["Mockup Green", "Nord Frost", "Stardust"];
 // Fallback copies so frame 0 always has presets even before themes/*.json finishes loading.
 var builtins = {
     "Mockup Green": {
-        colorIslandBg: "#0B0D0C", colorBadgeFill: "#00A859", colorForeground: "#000000",
+        colorIslandBg: "#0B0D0C", colorCardBg: "#161C19", colorBadgeFill: "#00A859", colorForeground: "#000000",
         colorAccent: "#3DFF9A", colorBorder: "#2A2F2C", colorText: "#E6ECE8",
         colorUrgent: "#FF4D4D", colorCapsule: "#E6ECE8"
     },
     "Nord Frost": {
-        colorIslandBg: "#2E3440", colorBadgeFill: "#88C0D0", colorForeground: "#2E3440",
+        colorIslandBg: "#2E3440", colorCardBg: "#3B4252", colorBadgeFill: "#88C0D0", colorForeground: "#2E3440",
         colorAccent: "#ECEFF4", colorBorder: "#4C566A", colorText: "#ECEFF4",
         colorUrgent: "#BF616A", colorCapsule: "#E5E9F0"
     },
     "Stardust": {
-        colorIslandBg: "#142923", colorBadgeFill: "#E8A355", colorForeground: "#18221D",
+        colorIslandBg: "#142923", colorCardBg: "#1E3D34", colorBadgeFill: "#E8A355", colorForeground: "#18221D",
         colorAccent: "#8EE4C4", colorBorder: "#3B5E52", colorText: "#EDF7F1",
         colorUrgent: "#E9533A", colorCapsule: "#F2F6B6"
     }
 };
 
 var _hexRe = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+function _liftHex(hex, amt) {
+    var h = String(hex ?? "").replace("#", "");
+    if (h.length === 8) h = h.slice(2);
+    if (h.length !== 6) return "#3B4252";
+    var out = "#";
+    for (var i = 0; i < 6; i += 2) {
+        var v = Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) + 255 * amt));
+        out += v.toString(16).padStart(2, "0");
+    }
+    return out.toUpperCase();
+}
 
 function cleanName(raw) {
     return String(raw ?? "").trim().replace(/\s+/g, " ");
@@ -79,6 +91,8 @@ function normalizeTheme(raw, filename, defaults, colorKeys) {
     }
     if (validCount === 0)
         return null;
+    if (!_hexRe.test(String(raw.colorCardBg ?? "").trim()) && colors.colorIslandBg)
+        colors.colorCardBg = _liftHex(colors.colorIslandBg, 0.06);
     return { name: name, slug: slug, file: filename, colors: colors };
 }
 

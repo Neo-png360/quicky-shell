@@ -1,6 +1,7 @@
 {
   "name": "Mockup Green",
   "colorIslandBg": "#0B0D0C",
+  "colorCardBg": "#161C19",
   "colorBadgeFill": "#00A859",
   "colorForeground": "#000000",
   "colorAccent": "#3DFF9A",

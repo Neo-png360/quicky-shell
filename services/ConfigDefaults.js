@@ -23,6 +23,7 @@ var values = {
     // ── Theme & colors (hex strings) ───────────────────────────
     themePreset: "Nord Frost",
     colorIslandBg: "#2E3440",
+    colorCardBg: "#3B4252",       // inner widget cards inside floating menus
     colorBadgeFill: "#88C0D0",
     colorForeground: "#2E3440",   // text/icons drawn ON badges
     colorAccent: "#ECEFF4",       // active tag / highlights
@@ -66,6 +67,9 @@ var values = {
     windowPlaceholder: "",
     windowTitleMaxWidth: 360,
     spotifyHideWhenClosed: true,
+    weatherAutoLocation: false,   // opt-in IP geolocation (asked during install.sh or Settings -> System)
+    weatherLocation: "",          // manual location: City or /Continent/Country/City
+    weatherUnit: "C",             // "C" | "F"
     // label shown in the bar  <->  XKB layout name reported by MangoWM.
     // Order must match `xkb_rules_layout` in your mango config
     // (entry i, 0-based -> `mmsg dispatch switch_keyboard_layout,<i+1>`; mango 0.19.9 counts from 1,
@@ -91,7 +95,7 @@ var values = {
 
 // Keys that hold colors (used by the settings color editor and presets).
 var colorKeys = [
-    "colorIslandBg", "colorBadgeFill", "colorForeground", "colorAccent",
+    "colorIslandBg", "colorCardBg", "colorBadgeFill", "colorForeground", "colorAccent",
     "colorBorder", "colorText", "colorUrgent", "colorCapsule"
 ];
 

@@ -52,10 +52,12 @@ Singleton {
         adapter.themePreset = name;
     }
 
-    readonly property bool hasStatusIsland:
-        (adapter.layoutLeft ?? []).indexOf("status") >= 0
-        || (adapter.layoutCenter ?? []).indexOf("status") >= 0
-        || (adapter.layoutRight ?? []).indexOf("status") >= 0
+    function hasIsland(id) {
+        return (adapter.layoutLeft ?? []).indexOf(id) >= 0
+            || (adapter.layoutCenter ?? []).indexOf(id) >= 0
+            || (adapter.layoutRight ?? []).indexOf(id) >= 0;
+    }
+    readonly property bool hasStatusIsland: hasIsland("status")
 
     // True when the status island is on the bar and contains badge `id` (gates background polling).
     function statusBadgeShown(id) {
@@ -115,6 +117,7 @@ Singleton {
             // Theme & colors
             property string themePreset: Defaults.values.themePreset
             property string colorIslandBg: Defaults.values.colorIslandBg
+            property string colorCardBg: Defaults.values.colorCardBg
             property string colorBadgeFill: Defaults.values.colorBadgeFill
             property string colorForeground: Defaults.values.colorForeground
             property string colorAccent: Defaults.values.colorAccent
@@ -158,6 +161,9 @@ Singleton {
             property string windowPlaceholder: Defaults.values.windowPlaceholder
             property int windowTitleMaxWidth: Defaults.values.windowTitleMaxWidth
             property bool spotifyHideWhenClosed: Defaults.values.spotifyHideWhenClosed
+            property bool weatherAutoLocation: Defaults.values.weatherAutoLocation
+            property string weatherLocation: Defaults.values.weatherLocation
+            property string weatherUnit: Defaults.values.weatherUnit
             property var keyboardLayouts: Defaults.clone(Defaults.values.keyboardLayouts)
 
             // Backends

@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Monday-first month view: weekday header + 6×7 day cells (42, incl. adjacent months).
-// Controlled by the owner: `year`, `month` (0-based, like JS Date), `todayKey` (yyyymmdd).
+// Monday-first month view: uppercase 2-letter weekday header + 6x7 day cells.
+// Today is drawn as a circular Active highlight badge with contrasting text.
 GridLayout {
     id: root
 
@@ -13,7 +13,8 @@ GridLayout {
     property int todayKey: 0
     property bool active: true
 
-    readonly property real cellHeight: Math.round(Theme.menuRowHeight * 0.8)
+    readonly property real cellSize: Math.round(Theme.menuRowHeight * 0.88)
+    readonly property var dayHeaders: ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 
     // Recomputed only when year/month change (todayKey is compared per cell).
     readonly property var cells: {
@@ -27,7 +28,6 @@ GridLayout {
             out.push({
                 day: d.getDate(),
                 inMonth: d.getMonth() === root.month,
-                weekend: i % 7 >= 5,
                 key: d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
             });
         }
@@ -35,22 +35,23 @@ GridLayout {
     }
 
     columns: 7
-    rowSpacing: 2
-    columnSpacing: 2
+    rowSpacing: Math.round(4 * Theme.fontScale)
+    columnSpacing: Math.round(2 * Theme.fontScale)
     Layout.fillWidth: true
 
-    // ── Weekday header (Mon … Sun) ──────────────────────────────
+    // ── Weekday header (MO … SU) ────────────────────────────────
     Repeater {
-        model: 7
+        model: root.dayHeaders
 
         delegate: StyledText {
-            required property int index
+            required property string modelData
 
             Layout.fillWidth: true
-            Layout.preferredWidth: 1          // equal-width columns
+            Layout.preferredWidth: 1
+            Layout.bottomMargin: 2
             horizontalAlignment: Text.AlignHCenter
-            text: Qt.locale().dayName((index + 1) % 7, Locale.ShortFormat)
-            color: index >= 5 ? Theme.textFaint : Theme.textDim
+            text: modelData
+            color: Theme.badgeFill
             font.pixelSize: Theme.menuFontSizeSmall
             font.weight: Font.Bold
         }
@@ -60,7 +61,7 @@ GridLayout {
     Repeater {
         model: root.cells
 
-        delegate: Rectangle {
+        delegate: Item {
             id: cell
 
             required property var modelData
@@ -68,18 +69,23 @@ GridLayout {
 
             Layout.fillWidth: true
             Layout.preferredWidth: 1
-            implicitHeight: root.cellHeight
-            radius: Theme.badgeRadius
-            color: isToday ? Theme.badgeFill : "transparent"
+            implicitHeight: root.cellSize
 
-            StyledText {
+            Rectangle {
                 anchors.centerIn: parent
-                text: String(cell.modelData.day)
-                color: cell.isToday ? Theme.badgeFg
-                     : !cell.modelData.inMonth ? Theme.textFaint
-                     : cell.modelData.weekend ? Qt.alpha(Theme.text, 0.75)
-                     : Theme.text
-                font.weight: Theme.fontWeight
+                width: root.cellSize
+                height: root.cellSize
+                radius: height / 2
+                color: cell.isToday ? Theme.accent : "transparent"
+
+                StyledText {
+                    anchors.centerIn: parent
+                    text: String(cell.modelData.day)
+                    color: cell.isToday ? Theme.contrastOn(Theme.accent)
+                         : !cell.modelData.inMonth ? Theme.textFaint
+                         : Theme.text
+                    font.weight: Theme.fontWeight
+                }
             }
         }
     }

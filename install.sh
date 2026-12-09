@@ -562,6 +562,59 @@ else
   echo "Added '$source_line' to $mango_main"
 fi
 
+# ── 5. Weather location (opt-in IP geolocation or manual location) ──
+cfg_file="$INSTALL_DIR/config.json"
+if [[ -t 0 && "$MODE" == "install" ]] && ! grep -q '"weatherAutoLocation"' "$cfg_file" 2>/dev/null; then
+  echo
+  echo "Weather widget (Calendar menu):"
+  weather_auto="false"
+  weather_loc=""
+  if ask_yn "Allow automatic IP geolocation for weather?"; then
+    weather_auto="true"
+  else
+    read -r -p "Enter location (e.g. /Europe/Romania/Bucharest or London; blank to skip): " weather_loc || weather_loc=""
+    weather_loc="${weather_loc#"${weather_loc%%[![:space:]]*}"}"
+    weather_loc="${weather_loc%"${weather_loc##*[![:space:]]}"}"
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "$cfg_file" "$weather_auto" "$weather_loc" <<'PY'
+import json, os, sys
+path, auto_s, loc = sys.argv[1], sys.argv[2], sys.argv[3]
+data = {}
+if os.path.isfile(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+            if isinstance(loaded, dict):
+                data = loaded
+    except Exception:
+        pass
+data["weatherAutoLocation"] = (auto_s == "true")
+data["weatherLocation"] = loc
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=4)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+  elif command -v jq >/dev/null 2>&1; then
+    tmp_cfg="$(mktemp "$INSTALL_DIR/.config.XXXXXX")"
+    if [[ -f "$cfg_file" ]]; then
+      jq --argjson auto "$weather_auto" --arg loc "$weather_loc" \
+        '.weatherAutoLocation = $auto | .weatherLocation = $loc' "$cfg_file" >"$tmp_cfg" \
+        && mv -f "$tmp_cfg" "$cfg_file" || rm -f "$tmp_cfg"
+    else
+      jq -n --argjson auto "$weather_auto" --arg loc "$weather_loc" \
+        '{weatherAutoLocation: $auto, weatherLocation: $loc}' >"$tmp_cfg" \
+        && mv -f "$tmp_cfg" "$cfg_file" || rm -f "$tmp_cfg"
+    fi
+  elif [[ ! -f "$cfg_file" ]]; then
+    esc_loc="${weather_loc//\\/\\\\}"
+    esc_loc="${esc_loc//\"/\\\"}"
+    printf '{\n    "weatherAutoLocation": %s,\n    "weatherLocation": "%s"\n}\n' "$weather_auto" "$esc_loc" >"$cfg_file"
+  fi
+fi
+
 if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v qs >/dev/null 2>&1; then
   killed=0
   qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 && killed=1 || true

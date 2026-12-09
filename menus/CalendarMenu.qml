@@ -4,14 +4,15 @@ import "../services"
 import "../components"
 import "calendar"
 
-// Big clock + month calendar. Chevrons change month; the title jumps back to today.
-// The shown month resets to the current one every time the menu opens.
+// Noctalia-inspired calendar & weather panel:
+//   1. Top date banner (Badge fill)
+//   2. Month calendar card (Card background) with < today > controls and circular today badge
+//   3. Clean weather report card (Card background) with 5-day forecast
 DropdownPopup {
     id: root
 
     property int shownYear: 0
     property int shownMonth: 0      // 0-based, like JS Date
-    // yyyymmdd; only evaluated while visible so closed menus do zero work per second.
     readonly property int todayKey: root.visible
         ? TimeService.now.getFullYear() * 10000
           + (TimeService.now.getMonth() + 1) * 100
@@ -20,6 +21,9 @@ DropdownPopup {
     readonly property bool showingCurrent: root.visible
         && shownYear === TimeService.now.getFullYear()
         && shownMonth === TimeService.now.getMonth()
+    readonly property string shownTitle: root.visible
+        ? Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy").toUpperCase()
+        : ""
 
     function resetMonth() {
         const n = new Date();
@@ -33,27 +37,29 @@ DropdownPopup {
         shownMonth = d.getMonth();
     }
 
-    // Small square icon button used for the month chevrons.
-    component IconButton: Rectangle {
+    // Circular outlined navigation button (< 📅 >).
+    component CircleButton: Rectangle {
         id: btn
 
         property string icon: ""
+        property bool active: false
         signal clicked()
 
-        implicitWidth: Math.round(Theme.menuRowHeight * 0.85)
+        implicitWidth: Math.round(Theme.menuRowHeight * 0.82)
         implicitHeight: implicitWidth
-        radius: Theme.badgeRadius
-        color: btnMouse.containsMouse ? Theme.surfaceHover : Theme.surface
+        radius: implicitHeight / 2
+        color: btn.active ? Theme.accent
+             : btnMouse.containsMouse ? Theme.surfaceHover : "transparent"
+        border.width: 1
+        border.color: btn.active ? Theme.accent : Theme.border
 
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast }
-        }
+        Behavior on color { ColorAnimation { duration: Theme.durFast } }
 
         ThemedIcon {
             anchors.centerIn: parent
             name: btn.icon
-            size: Theme.menuIconSize
-            color: Theme.text
+            size: Math.round(Theme.menuIconSize * 0.85)
+            color: btn.active ? Theme.contrastOn(Theme.accent) : Theme.text
         }
 
         MouseArea {
@@ -70,12 +76,13 @@ DropdownPopup {
         if (on === root._holding)
             return;
         root._holding = on;
-        TimeService.setSecondsActive(on);
-        if (on)
+        if (on) {
             root.resetMonth();
+            WeatherService.ensureFresh();
+        }
     }
 
-    panelWidth: Math.round(300 * Theme.fontScale)
+    panelWidth: Math.round(330 * Theme.fontScale)
     Component.onCompleted: {
         root.resetMonth();
         if (root.isOpen)
@@ -84,65 +91,95 @@ DropdownPopup {
     onIsOpenChanged: root._hold(root.isOpen)
     Component.onDestruction: root._hold(false)
 
-    // ── Clock ───────────────────────────────────────────────────
-    StyledText {
-        Layout.fillWidth: true
-        horizontalAlignment: Text.AlignHCenter
-        text: root.visible ? Qt.formatDateTime(TimeService.now, "HH:mm:ss") : ""
-        font.pixelSize: Theme.menuFontSizeHuge
-        font.weight: Font.Bold
-    }
+    // ── 1. Top Date Banner (Badge fill) ─────────────────────────
+    MenuCard {
+        fill: Theme.badgeFill
+        showBorder: false
+        pad: Math.round(Theme.menuPadding * 0.9)
 
-    StyledText {
-        Layout.fillWidth: true
-        horizontalAlignment: Text.AlignHCenter
-        text: root.visible ? Qt.formatDateTime(TimeService.now, "dddd, d MMMM yyyy") : ""
-        dim: true
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 1
-        color: Theme.border
-    }
-
-    // ── Month navigation ────────────────────────────────────────
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.menuSpacing
-
-        IconButton {
-            icon: "chevron-left"
-            onClicked: root.shiftMonth(-1)
-        }
-
-        StyledText {
+        RowLayout {
             Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: root.visible ? Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy") : ""
-            font.weight: Font.Bold
-            color: titleMouse.containsMouse && !root.showingCurrent ? Theme.accent : Theme.text
+            spacing: Theme.menuSpacing
 
-            MouseArea {
-                id: titleMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: root.showingCurrent ? Qt.ArrowCursor : Qt.PointingHandCursor
+            StyledText {
+                text: root.visible ? Qt.formatDateTime(TimeService.now, "d") : ""
+                color: Theme.badgeFg
+                font.pixelSize: Math.round(Theme.menuFontSizeHuge * 1.25)
+                font.weight: Font.Bold
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 1
+
+                RowLayout {
+                    spacing: Math.round(6 * Theme.fontScale)
+
+                    StyledText {
+                        text: root.visible ? Qt.formatDateTime(TimeService.now, "MMMM").toUpperCase() : ""
+                        color: Theme.badgeFg
+                        font.pixelSize: Theme.menuFontSizeLarge
+                        font.weight: Font.Bold
+                    }
+                    StyledText {
+                        text: root.visible ? Qt.formatDateTime(TimeService.now, "yyyy") : ""
+                        color: Qt.alpha(Theme.badgeFg, 0.72)
+                        font.pixelSize: Theme.menuFontSize
+                        font.weight: Font.Bold
+                    }
+                }
+
+                StyledText {
+                    text: root.visible ? Qt.formatDateTime(TimeService.now, "dddd") : ""
+                    color: Qt.alpha(Theme.badgeFg, 0.72)
+                    font.pixelSize: Theme.menuFontSizeSmall
+                }
+            }
+        }
+    }
+
+    // ── 2. Calendar Card (Card background) ──────────────────────
+    MenuCard {
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Math.round(8 * Theme.fontScale)
+
+            StyledText {
+                text: root.shownTitle
+                font.weight: Font.Bold
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.border
+            }
+
+            CircleButton {
+                icon: "chevron-left"
+                onClicked: root.shiftMonth(-1)
+            }
+            CircleButton {
+                icon: "calendar"
+                active: !root.showingCurrent
                 onClicked: root.resetMonth()
+            }
+            CircleButton {
+                icon: "chevron-right"
+                onClicked: root.shiftMonth(1)
             }
         }
 
-        IconButton {
-            icon: "chevron-right"
-            onClicked: root.shiftMonth(1)
+        MonthGrid {
+            Layout.fillWidth: true
+            active: root.isOpen || root.visible
+            year: root.shownYear
+            month: root.shownMonth
+            todayKey: root.todayKey
         }
     }
 
-    MonthGrid {
-        Layout.fillWidth: true
-        active: root.isOpen || root.visible
-        year: root.shownYear
-        month: root.shownMonth
-        todayKey: root.todayKey
-    }
+    // ── 3. Weather Card (Card background, no background image) ──
+    WeatherCard {}
 }

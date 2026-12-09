@@ -13,6 +13,7 @@ PanelWindow {
     required property var modelData            // ShellScreen from Variants
     readonly property string screenName: modelData ? modelData.name : ""
     readonly property bool hasClipboardWidget: ConfigService.statusBadgeShown("clipboard")
+    readonly property bool hasLauncherWidget: ConfigService.hasIsland("launcher")
 
     screen: modelData
     color: "transparent"
@@ -67,6 +68,19 @@ PanelWindow {
         popup: Component {
             PowerOverlay {
                 menuName: "powerOverlay"
+                screenName: bar.screenName
+                barWindow: bar
+            }
+        }
+    }
+
+    // Centered app launcher overlay (Super+D) when the bar launcher island is hidden.
+    LazyMenu {
+        menuName: bar.hasLauncherWidget ? "" : "launcher"
+        screenName: bar.screenName
+        popup: Component {
+            LauncherMenu {
+                menuName: "launcher"
                 screenName: bar.screenName
                 barWindow: bar
             }

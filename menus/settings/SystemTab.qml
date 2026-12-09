@@ -100,4 +100,29 @@ ColumnLayout {
         value: tab.o.windowTitleMaxWidth
         onMoved: v => ConfigService.set("windowTitleMaxWidth", Math.round(v))
     }
+
+    SectionHeader {
+        text: "Weather"
+        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
+    }
+
+    SwitchRow {
+        label: "Auto-detect location (IP)"
+        description: "Uses IP geolocation only when turned on and no manual location is set."
+        checked: tab.o.weatherAutoLocation
+        onToggled: c => ConfigService.set("weatherAutoLocation", c)
+    }
+
+    SettingsTextField {
+        label: "Location"
+        placeholder: "e.g. /Europe/Romania/Bucharest or London"
+        text: tab.o.weatherLocation
+        onCommitted: t => ConfigService.set("weatherLocation", t.trim())
+    }
+
+    SwitchRow {
+        label: "Use Fahrenheit (°F)"
+        checked: String(tab.o.weatherUnit ?? "C").toUpperCase() === "F"
+        onToggled: c => ConfigService.set("weatherUnit", c ? "F" : "C")
+    }
 }
