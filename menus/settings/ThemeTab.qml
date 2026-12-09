@@ -139,37 +139,5 @@ ColumnLayout {
             checked: ConfigService.options.syncMangoBorders
             onToggled: c => ConfigService.set("syncMangoBorders", c)
         }
-
-        SwitchRow {
-            label: "Matching theme cursor"
-            description: "Windows 11 styled cursor colored for each theme (MangoWM, GTK & greeter)"
-            checked: ConfigService.options.syncCursorTheme
-            onToggled: c => ConfigService.set("syncCursorTheme", c)
-        }
-
-        RowLayout {
-            visible: ConfigService.options.syncCursorTheme
-            Layout.fillWidth: true
-            spacing: Math.round(6 * Theme.fontScale)
-
-            StyledText {
-                Layout.fillWidth: true
-                text: "Cursor size"
-                dim: true
-                font.pixelSize: Theme.menuFontSizeSmall
-            }
-
-            Repeater {
-                model: [24, 32, 48]
-
-                delegate: MenuButton {
-                    required property int modelData
-                    implicitWidth: Math.round(52 * Theme.fontScale)
-                    text: modelData + " px"
-                    highlighted: ConfigService.options.cursorSize === modelData
-                    onClicked: ConfigService.set("cursorSize", modelData)
-                }
-            }
-        }
     }
 }

@@ -32,8 +32,6 @@ var values = {
     colorUrgent: "#BF616A",
     colorCapsule: "#E5E9F0",      // Spotify play/pause capsule
     syncMangoBorders: true,       // sync MangoWM window border colors via scripts/sync-mango-theme.sh
-    syncCursorTheme: true,        // build & sync Windows 11-styled cursor matching each theme
-    cursorSize: 24,               // 24 | 32 | 48 px cursor size
     themeWallpaper: "",           // last wallpaper applied from Start Menu Theme tab (restored via swaybg)
     greeterMonitor: "",           // preferred monitor output name for Quicky Login Manager ("" = auto)
 

@@ -126,8 +126,6 @@ Singleton {
             property string colorUrgent: Defaults.values.colorUrgent
             property string colorCapsule: Defaults.values.colorCapsule
             property bool syncMangoBorders: Defaults.values.syncMangoBorders
-            property bool syncCursorTheme: Defaults.values.syncCursorTheme
-            property int cursorSize: Defaults.values.cursorSize
             property string themeWallpaper: Defaults.values.themeWallpaper
             property string greeterMonitor: Defaults.values.greeterMonitor
             // Blur & transparency
