@@ -116,8 +116,7 @@ Singleton {
                                                 : o.colorCardBg
     readonly property color islandBorder: compositeOver(islandBg, border)
     readonly property color menuBorder: compositeOver(menuBg, border)
-    readonly property color surface: menuFrosted ? Qt.alpha(o.colorCardBg, Math.min(0.84, Math.max(0.22, menuOpacity * 0.92)))
-                                                 : o.colorCardBg
+    readonly property color surface: compositeOver(cardBg, Qt.alpha(o.colorText, 0.06))
     readonly property color surfaceHover: compositeOver(surface, Qt.alpha(o.colorText, 0.1))
     readonly property color badgeHover: Qt.lighter(o.colorBadgeFill, 1.12)
     readonly property color badgePressed: Qt.darker(o.colorBadgeFill, 1.15)

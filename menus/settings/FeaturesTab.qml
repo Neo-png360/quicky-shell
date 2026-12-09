@@ -4,8 +4,8 @@ import "../../services"
 import "../../components"
 import "../../services/ConfigDefaults.js" as Defaults
 
-// Optional features on/off. A feature is "on" while its id is in statusItems (badges) or in
-// layoutLeft/Center/Right (islands); switching it back on restores its default position.
+// Optional features on/off in 4 category cards. A feature is "on" while its id is in
+// statusItems (badges) or layoutLeft/Center/Right (islands); toggling back on restores order.
 ColumnLayout {
     id: tab
 
@@ -63,122 +63,106 @@ ColumnLayout {
             return;
         }
         const cur = tab.o.monitorItems ?? [];
-        if (on === (cur.indexOf(id) >= 0))
-            return;
+        if (on === (cur.indexOf(id) >= 0)) return;
         ConfigService.set("monitorItems", on ? tab.insertRanked(cur, id, Object.keys(ModuleRegistry.monitorBadges))
                                              : cur.filter(x => x !== id));
     }
 
-    function hasBadge(id) {
-        return (tab.o.statusItems ?? []).indexOf(id) >= 0;
-    }
+    function hasBadge(id) { return (tab.o.statusItems ?? []).indexOf(id) >= 0; }
     function setBadge(id, on) {
         const cur = tab.o.statusItems ?? [];
-        if (on === tab.hasBadge(id))
-            return;
+        if (on === tab.hasBadge(id)) return;
         ConfigService.set("statusItems", on ? tab.insertRanked(cur, id, Object.keys(ModuleRegistry.statusBadges))
                                             : cur.filter(x => x !== id));
     }
 
-    function hasIsland(id) {
-        return tab.sections.some(s => (tab.o[s] ?? []).indexOf(id) >= 0);
-    }
+    function hasIsland(id) { return tab.sections.some(s => (tab.o[s] ?? []).indexOf(id) >= 0); }
     function setIsland(id, on) {
-        if (on === tab.hasIsland(id))
-            return;
+        if (on === tab.hasIsland(id)) return;
         if (!on) {
-            for (const s of tab.sections) {
-                if ((tab.o[s] ?? []).indexOf(id) >= 0)
-                    ConfigService.set(s, tab.o[s].filter(x => x !== id));
-            }
+            for (const s of tab.sections)
+                if ((tab.o[s] ?? []).indexOf(id) >= 0) ConfigService.set(s, tab.o[s].filter(x => x !== id));
             return;
         }
         const s = tab.sections.find(k => Defaults.values[k].indexOf(id) >= 0) ?? "layoutRight";
         ConfigService.set(s, tab.insertRanked(tab.o[s] ?? [], id, Defaults.values[s]));
     }
 
-    SectionHeader {
-        text: "Monitoring island"
-    }
+    MenuCard {
+        SectionHeader { text: "Monitoring island" }
 
-    Repeater {
-        model: tab.monitorBadges
+        Repeater {
+            model: tab.monitorBadges
+            delegate: SwitchRow {
+                required property var modelData
+                label: modelData.label
+                description: modelData.description
+                checked: tab.hasMonitor(modelData.id)
+                onToggled: c => tab.setMonitor(modelData.id, c)
+            }
+        }
 
-        delegate: SwitchRow {
-            required property var modelData
-            label: modelData.label
-            description: modelData.description
-            checked: tab.hasMonitor(modelData.id)
-            onToggled: c => tab.setMonitor(modelData.id, c)
+        SliderRow {
+            label: "CPU / RAM / GPU refresh"
+            from: 1000
+            to: 10000
+            stepSize: 500
+            formatter: v => (v / 1000).toFixed(1) + " s"
+            value: tab.o.statsInterval
+            onMoved: v => ConfigService.set("statsInterval", Math.round(v))
         }
     }
 
-    SliderRow {
-        label: "CPU / RAM / GPU refresh"
-        from: 1000
-        to: 10000
-        stepSize: 500
-        formatter: v => (v / 1000).toFixed(1) + " s"
-        value: tab.o.statsInterval
-        onMoved: v => ConfigService.set("statsInterval", Math.round(v))
-    }
+    MenuCard {
+        SectionHeader { text: "Status badges" }
 
-    SectionHeader {
-        text: "Status badges"
-        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
-    }
-
-    Repeater {
-        model: tab.badges
-
-        delegate: SwitchRow {
-            required property var modelData
-            label: modelData.label
-            description: modelData.description
-            checked: tab.hasBadge(modelData.id)
-            onToggled: c => tab.setBadge(modelData.id, c)
+        Repeater {
+            model: tab.badges
+            delegate: SwitchRow {
+                required property var modelData
+                label: modelData.label
+                description: modelData.description
+                checked: tab.hasBadge(modelData.id)
+                onToggled: c => tab.setBadge(modelData.id, c)
+            }
         }
     }
 
-    SectionHeader {
-        text: "Laptop features"
-        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
-    }
+    MenuCard {
+        SectionHeader { text: "Laptop features" }
 
-    Repeater {
-        model: tab.laptopBadges
-
-        delegate: SwitchRow {
-            required property var modelData
-            label: modelData.label
-            description: modelData.description
-            checked: tab.hasBadge(modelData.id)
-            onToggled: c => tab.setBadge(modelData.id, c)
+        Repeater {
+            model: tab.laptopBadges
+            delegate: SwitchRow {
+                required property var modelData
+                label: modelData.label
+                description: modelData.description
+                checked: tab.hasBadge(modelData.id)
+                onToggled: c => tab.setBadge(modelData.id, c)
+            }
         }
     }
 
-    SectionHeader {
-        text: "Islands"
-        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
-    }
+    MenuCard {
+        SectionHeader { text: "Islands" }
 
-    Repeater {
-        model: tab.islands
-
-        delegate: SwitchRow {
-            required property var modelData
-            label: modelData.label
-            description: modelData.description
-            checked: tab.hasIsland(modelData.id)
-            onToggled: c => tab.setIsland(modelData.id, c)
+        Repeater {
+            model: tab.islands
+            delegate: SwitchRow {
+                required property var modelData
+                label: modelData.label
+                description: modelData.description
+                checked: tab.hasIsland(modelData.id)
+                onToggled: c => tab.setIsland(modelData.id, c)
+            }
         }
-    }
 
-    StyledText {
-        dim: true
-        text: "The settings button always stays, so this menu can't be hidden."
-        wrapMode: Text.WordWrap
-        font.pixelSize: Theme.menuFontSizeSmall
-        Layout.fillWidth: true
+        StyledText {
+            dim: true
+            text: "The settings button always stays, so this menu can't be hidden."
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.menuFontSizeSmall
+            Layout.fillWidth: true
+        }
     }
 }

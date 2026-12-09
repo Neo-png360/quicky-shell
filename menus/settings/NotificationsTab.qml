@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Notification popups: on/off, position, size, shape, timing, plus a test button.
+// Notification popups in 2 cards: Card 1 = master toggle, Card 2 = all options + test button.
 ColumnLayout {
     id: tab
 
@@ -13,22 +13,22 @@ ColumnLayout {
 
     spacing: Theme.menuSpacing
 
-    SectionHeader {
-        text: "Notifications"
+    MenuCard {
+        SectionHeader {
+            text: "Notifications"
+        }
+
+        SwitchRow {
+            label: "Show notifications"
+            description: "Only one notification daemon can run: turn this off to keep mako / dunst / "
+                         + "noctalia's popups instead."
+            checked: tab.o.notificationsEnabled
+            onToggled: c => ConfigService.set("notificationsEnabled", c)
+        }
     }
 
-    SwitchRow {
-        label: "Show notifications"
-        description: "Only one notification daemon can run: turn this off to keep mako / dunst / "
-                     + "noctalia's popups instead."
-        checked: tab.o.notificationsEnabled
-        onToggled: c => ConfigService.set("notificationsEnabled", c)
-    }
-
-    ColumnLayout {
+    MenuCard {
         visible: tab.o.notificationsEnabled
-        Layout.fillWidth: true
-        spacing: Theme.menuSpacing
 
         StyledText {
             text: "Position"

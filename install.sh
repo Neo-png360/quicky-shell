@@ -59,6 +59,7 @@ DEPS=(
   "opt|-|bluez|Bluetooth badge/menu (BlueZ daemon over DBus; needs bluetooth.service)"
   "opt|-|noto-fonts|default font (Noto Sans)"
   "opt|fc-list|fontconfig|font list in Settings → Size (hides bitmap and non-Latin fonts)"
+  "opt|cava|cava|audio visualizer in the Spotify popup"
 )
 
 MODE="install"       # install | check | rebuild

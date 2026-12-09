@@ -23,3 +23,4 @@ singleton ClipboardService 1.0 ClipboardService.qml
 singleton TrayService 1.0 TrayService.qml
 singleton MangoThemeService 1.0 MangoThemeService.qml
 singleton WeatherService 1.0 WeatherService.qml
+singleton CavaService 1.0 CavaService.qml

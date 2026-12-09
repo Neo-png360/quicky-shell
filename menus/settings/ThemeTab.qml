@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Color presets (2-column grid with swatch strips) and the per-key color editor.
+// Color presets (2-column grid with swatch strips), per-key color editor, and MangoWM sync.
 ColumnLayout {
     id: tab
 
@@ -35,59 +35,61 @@ ColumnLayout {
 
     spacing: Theme.menuSpacing
 
-    SectionHeader {
-        text: "Presets"
-    }
+    MenuCard {
+        SectionHeader {
+            text: "Presets"
+        }
 
-    GridLayout {
-        Layout.fillWidth: true
-        columns: 2
-        columnSpacing: Math.round(6 * Theme.fontScale)
-        rowSpacing: Math.round(6 * Theme.fontScale)
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: Math.round(6 * Theme.fontScale)
+            rowSpacing: Math.round(6 * Theme.fontScale)
 
-        Repeater {
-            model: ThemePresets.names
+            Repeater {
+                model: ThemePresets.names
 
-            delegate: MenuButton {
-                id: presetBtn
+                delegate: MenuButton {
+                    id: presetBtn
 
-                required property string modelData
-                readonly property var preset: ThemePresets.presets[modelData] ?? ({})
-                readonly property int dot: Math.round(9 * Theme.fontScale)
+                    required property string modelData
+                    readonly property var preset: ThemePresets.presets[modelData] ?? ({})
+                    readonly property int dot: Math.round(9 * Theme.fontScale)
 
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1             // equal column widths
-                text: modelData
-                highlighted: ConfigService.options.themePreset === modelData
-                onClicked: ConfigService.applyPreset(modelData)
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1             // equal column widths
+                    text: modelData
+                    highlighted: ConfigService.options.themePreset === modelData
+                    onClicked: ConfigService.applyPreset(modelData)
 
-                // Swatch strip on a plate of the button color, so a long name never runs under it.
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.rightMargin: Math.round(Theme.menuPadding * 0.5)
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: strip.width + 8
-                    height: strip.height + 4
-                    radius: Math.max(2, Math.round(Theme.badgeRadius / 2))
-                    color: presetBtn.color
+                    // Swatch strip on a plate of the button color, so a long name never runs under it.
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Math.round(Theme.menuPadding * 0.5)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: strip.width + 8
+                        height: strip.height + 4
+                        radius: Math.max(2, Math.round(Theme.badgeRadius / 2))
+                        color: presetBtn.color
 
-                    Row {
-                        id: strip
-                        anchors.centerIn: parent
-                        spacing: 2
+                        Row {
+                            id: strip
+                            anchors.centerIn: parent
+                            spacing: 2
 
-                        Repeater {
-                            model: [presetBtn.preset.colorIslandBg, presetBtn.preset.colorBadgeFill,
-                                    presetBtn.preset.colorAccent]
+                            Repeater {
+                                model: [presetBtn.preset.colorIslandBg, presetBtn.preset.colorBadgeFill,
+                                        presetBtn.preset.colorAccent]
 
-                            delegate: Rectangle {
-                                required property var modelData
-                                width: presetBtn.dot
-                                height: presetBtn.dot
-                                radius: Math.max(2, Math.round(presetBtn.dot / 3))
-                                color: modelData ?? Theme.surface
-                                border.width: 1
-                                border.color: Theme.textFaint
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    width: presetBtn.dot
+                                    height: presetBtn.dot
+                                    radius: Math.max(2, Math.round(presetBtn.dot / 3))
+                                    color: modelData ?? Theme.surface
+                                    border.width: 1
+                                    border.color: Theme.textFaint
+                                }
                             }
                         }
                     }
@@ -96,45 +98,46 @@ ColumnLayout {
         }
     }
 
-    SectionHeader {
-        text: "Colors"
-        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
-    }
-
-    Repeater {
-        model: tab.colorRows
-
-        delegate: ColorRow {
-            required property var modelData
-
-            configKey: modelData.key
-            label: modelData.label
-            expanded: tab.openKey === modelData.key
-            onToggleRequested: tab.openKey = expanded ? "" : modelData.key
+    MenuCard {
+        SectionHeader {
+            text: "Colors"
         }
-    }
 
-    StyledText {
-        dim: true
-        text: "Click a swatch for the picker. Editing any color switches the preset to Custom."
-        wrapMode: Text.WordWrap
-        font.pixelSize: Theme.menuFontSizeSmall
-        Layout.fillWidth: true
-    }
+        Repeater {
+            model: tab.colorRows
 
-    ThemeSaveBox {
-        active: tab.colorsModified
-    }
+            delegate: ColorRow {
+                required property var modelData
 
-    SectionHeader {
-        text: "MangoWM"
-        Layout.topMargin: Math.round(Theme.menuSpacing / 2)
-    }
+                configKey: modelData.key
+                label: modelData.label
+                expanded: tab.openKey === modelData.key
+                onToggleRequested: tab.openKey = expanded ? "" : modelData.key
+            }
+        }
 
-    SwitchRow {
-        label: "Sync window borders"
-        description: "Match MangoWM focus, border & urgent colors to this theme"
-        checked: ConfigService.options.syncMangoBorders
-        onToggled: c => ConfigService.set("syncMangoBorders", c)
+        StyledText {
+            dim: true
+            text: "Click a swatch for the picker. Editing any color switches the preset to Custom."
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.menuFontSizeSmall
+            Layout.fillWidth: true
+        }
+
+        ThemeSaveBox {
+            active: tab.colorsModified
+        }
+
+        SectionHeader {
+            text: "MangoWM"
+            Layout.topMargin: Math.round(Theme.menuSpacing / 2)
+        }
+
+        SwitchRow {
+            label: "Sync window borders"
+            description: "Match MangoWM focus, border & urgent colors to this theme"
+            checked: ConfigService.options.syncMangoBorders
+            onToggled: c => ConfigService.set("syncMangoBorders", c)
+        }
     }
 }
