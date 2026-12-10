@@ -14,6 +14,15 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-10 — Antigravity: Prevent accidental slider wheel scroll, Start Menu auto-focus search bar, Tab switching & multi-manager package counts
+- **Summary:**
+  1. **No accidental slider scrolling:** Disabled mouse-wheel scrolling on `ThemedSlider` / `SliderRow` by default (`wheelEnabled: false`, rejecting wheel events with `event.accepted = false` so parent `Flickable` pages scroll cleanly without moving sliders); kept opt-in `wheelEnabled: true` only on standalone `VolumeMenu` and `BrightnessMenu` sliders.
+  2. **Start Menu main-page app search bar:** Added optional frosted floating `footer` island in `DropdownPopup.qml` and created `menus/start/StartSearchBar.qml`, shown exclusively below Start Menu's main (`home`) tab (hidden on all other tabs). Auto-focuses immediately on `Super` / open so typing searches installed apps right away (`↑`/`↓` to pick, `Enter` to launch & close).
+  3. **All system packages in fastfetch:** Updated `SystemInfoService.qml` to count all installed package managers (`pacman` / `dpkg` / `rpm`, `flatpak` apps matching fastfetch, `snap`, `brew`, `nix`) on the `Packages` line (e.g., `649 (pacman), 7 (flatpak)`).
+  4. **Keyboard `Tab` / `Shift+Tab` tab switching:** Forwarded `Tab` / `Backtab` from `SearchField.qml` to `DropdownPopup.tabRequested(backwards)` and wired `StartMenu.cycleTab()` so pressing `Tab` (or `Shift+Tab`) cycles smoothly through all Start Menu tabs even while a search box is focused.
+- **Files:** `components/{ThemedSlider,SliderRow,SearchField,DropdownPopup,SectionBar}.qml`, `menus/{StartMenu,VolumeMenu,BrightnessMenu}.qml`, `menus/start/{StartSearchBar,StartThemePage}.qml`, `services/SystemInfoService.qml`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via full repo audit (all 152 QML files `< 200` lines, 0 unresolved types, balanced delimiters, 0 raw hex) and live shell test of multi-manager package counting.
+
 ### 2026-12-10 — Antigravity: Bottom App Dock + Start Menu Dock editor tab
 - **Summary:**
   - **Bottom App Dock (`dock/`):** Added a sleek frosted floating dock at the bottom center of the screen (`dock/{DockLayer,DockWindow,DockItem}.qml`, managed by `services/DockService.qml` and lazily mounted in `shell.qml` so it uses zero RAM when off or empty). Renders rounded square app tiles matching the user's sketch with hover lift/scale, floating app-name tooltips, and smooth slide-up/down animations.

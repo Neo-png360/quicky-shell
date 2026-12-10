@@ -44,6 +44,7 @@ DropdownPopup {
         from: 1
         to: 100
         stepSize: 1
+        wheelEnabled: true
         value: BrightnessService.brightness * 100
         formatter: v => Math.round(v) + "%"
         onMoved: v => BrightnessService.setBrightness(v / 100)

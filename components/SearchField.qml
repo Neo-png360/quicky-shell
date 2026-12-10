@@ -65,6 +65,8 @@ Rectangle {
         Keys.onDownPressed: root.moveDown()
         Keys.onReturnPressed: root.accepted()
         Keys.onEnterPressed: root.accepted()
+        Keys.onTabPressed: event => { event.accepted = false; }
+        Keys.onBacktabPressed: event => { event.accepted = false; }
         Keys.onEscapePressed: event => {
             event.accepted = false;
         }

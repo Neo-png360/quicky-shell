@@ -15,6 +15,7 @@ ColumnLayout {
     property string suffix: ""
     // Optional custom readout, e.g. v => Math.round(v * 100) + "%"
     property var formatter: null
+    property bool wheelEnabled: false
 
     signal moved(real value)
     signal released(real value)
@@ -43,6 +44,7 @@ ColumnLayout {
         to: root.to
         value: root.value
         stepSize: root.stepSize
+        wheelEnabled: root.wheelEnabled
         onMoved: v => root.moved(v)
         onReleased: v => root.released(v)
     }

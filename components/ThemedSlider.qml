@@ -12,6 +12,7 @@ Item {
     property real value: 0
     property real stepSize: 0                  // 0 = continuous
     property color fillColor: Theme.badgeFill
+    property bool wheelEnabled: false          // off by default so scrolling pages never hijacks sliders
     readonly property bool pressed: mouse.pressed
     readonly property real shownValue: mouse.pressed ? dragValue : value
     property real dragValue: value
@@ -106,8 +107,10 @@ Item {
         }
         onReleased: root.released(root.dragValue)
         onWheel: event => {
-            if (event.angleDelta.y === 0)
+            if (!root.wheelEnabled || event.angleDelta.y === 0) {
+                event.accepted = false;
                 return;
+            }
             const step = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20;
             const v = root.snap(root.value + (event.angleDelta.y > 0 ? step : -step));
             root.moved(v);

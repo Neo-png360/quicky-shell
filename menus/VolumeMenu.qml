@@ -54,6 +54,7 @@ DropdownPopup {
         from: 0
         to: 100
         stepSize: 1
+        wheelEnabled: true
         value: AudioService.volume * 100
         formatter: v => Math.round(v) + "%"
         onMoved: v => AudioService.setVolume(v / 100)
@@ -90,6 +91,7 @@ DropdownPopup {
         from: 0
         to: 100
         stepSize: 1
+        wheelEnabled: true
         value: AudioService.inputVolume * 100
         formatter: v => Math.round(v) + "%"
         onMoved: v => AudioService.setInputVolume(v / 100)

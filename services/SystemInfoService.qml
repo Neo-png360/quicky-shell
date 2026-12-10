@@ -84,9 +84,28 @@ Singleton {
             "  [ -n \"$v\" ] && wm=\"MangoWM $v\"; " +
             "fi; " +
             "printf 'WM=%s\\n' \"$wm\"; " +
+            "pkgs=''; " +
+            "add_pkg() { [ \"${1:-0}\" -gt 0 ] 2>/dev/null && pkgs=\"${pkgs:+$pkgs, }$1 ($2)\"; }; " +
             "if command -v pacman >/dev/null 2>&1; then " +
-            "  printf 'PKGS=%s (pacman)\\n' \"$(pacman -Qq 2>/dev/null | wc -l)\"; " +
-            "fi"
+            "  add_pkg \"$(pacman -Qq 2>/dev/null | wc -l)\" pacman; " +
+            "elif command -v dpkg-query >/dev/null 2>&1; then " +
+            "  add_pkg \"$(dpkg-query -f '.\\n' -W 2>/dev/null | wc -l)\" dpkg; " +
+            "elif command -v rpm >/dev/null 2>&1; then " +
+            "  add_pkg \"$(rpm -qa 2>/dev/null | wc -l)\" rpm; " +
+            "fi; " +
+            "if command -v flatpak >/dev/null 2>&1; then " +
+            "  add_pkg \"$(flatpak list --app --columns=application 2>/dev/null | wc -l)\" flatpak; " +
+            "fi; " +
+            "if command -v snap >/dev/null 2>&1; then " +
+            "  add_pkg \"$(snap list 2>/dev/null | awk 'NR>1{c++}END{print c+0}')\" snap; " +
+            "fi; " +
+            "if command -v brew >/dev/null 2>&1; then " +
+            "  add_pkg \"$(brew list -1 2>/dev/null | wc -l)\" brew; " +
+            "fi; " +
+            "if command -v nix-store >/dev/null 2>&1; then " +
+            "  add_pkg \"$(nix-store -q --requisites /run/current-system/sw \"$HOME/.nix-profile\" 2>/dev/null | sort -u | wc -l)\" nix; " +
+            "fi; " +
+            "[ -n \"$pkgs\" ] && printf 'PKGS=%s\\n' \"$pkgs\""
         ]
         stdout: StdioCollector { onStreamFinished: root._parseStatic(this.text) }
     }

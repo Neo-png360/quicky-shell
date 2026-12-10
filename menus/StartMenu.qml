@@ -28,13 +28,19 @@ DropdownPopup {
         root.activeTab = tabId;
     }
 
+    function cycleTab(delta) {
+        const n = root.tabOrder.length;
+        const cur = root.tabOrder.indexOf(root.activeTab);
+        const nextIdx = cur >= 0 ? (cur + delta + n) % n : 0;
+        root._slideDir = delta >= 0 ? 1 : -1;
+        root.activeTab = root.tabOrder[nextIdx];
+    }
+
     function _playPageEnter() {
         pageEnterAnim.stop();
         if (!Theme.animEnabled) {
-            pageLoader.slideX = 0;
-            pageLoader.slideY = 0;
-            pageLoader.opacity = 1;
-            pageLoader.scale = 1;
+            pageLoader.slideX = 0; pageLoader.slideY = 0;
+            pageLoader.opacity = 1; pageLoader.scale = 1;
             return;
         }
         const dist = Math.round(24 * Theme.fontScale);
@@ -78,6 +84,8 @@ DropdownPopup {
         root._syncBtHold(root.isOpen && root.activeTab === "bluetooth");
         if (root.isOpen && root.activeTab === "theme")
             ThemePresets.reload();
+        if (root.isOpen && root.activeTab !== "home")
+            root.focusPanel();
     }
 
     function _hold(on) {
@@ -100,11 +108,16 @@ DropdownPopup {
 
     panelWidth: Math.round(580 * Theme.fontScale)
     centerX: true
+    showFooter: root.activeTab === "home"
 
     Component.onCompleted: if (root.isOpen) root._hold(true)
     onIsOpenChanged: root._hold(root.isOpen)
-    onVisibleChanged: if (!visible) root._morphReady = false
+    onVisibleChanged: {
+        if (!visible) root._morphReady = false;
+        else if (root.isOpen && root.activeTab === "home") Qt.callLater(() => startSearch.focusInput());
+    }
     onActiveTabChanged: root._syncTabHolds()
+    onTabRequested: backwards => root.cycleTab(backwards ? -1 : 1)
     Component.onDestruction: {
         root._syncNetHold(false);
         root._syncBtHold(false);
@@ -161,6 +174,12 @@ DropdownPopup {
             onTabSelected: tabId => root.switchTab(tabId)
             onPowerRequested: PopupService.open(PopupService.makeId("powerOverlay", root.screenName))
         }
+    }
+
+    footer: StartSearchBar {
+        id: startSearch
+        active: root.isOpen && root.activeTab === "home"
+        onLaunchDone: root.close()
     }
 
     Component {
