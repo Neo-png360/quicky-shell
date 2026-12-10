@@ -1,8 +1,4 @@
-# Floating Islands — Quickshell bar for MangoWM
-
-hashtag_quickieshell
-
-This is a ai slop shell 🤯
+# #Quicky — Quickshell bar for MangoWM
 
 A modular, multi-monitor, live-customizable top bar for **MangoWM ≥ 0.19** built on
 **Quickshell ≥ 0.3** (Qt 6). Floating islands: settings, tags 1–9, active window, Spotify
@@ -43,11 +39,7 @@ pull-down menu.
   falls back to Noto Sans.
 
 ## Install (Arch, CachyOS and other Arch-based systems)
-No GitHub account or `git` required:
-```bash
-tmp=$(mktemp -d) && curl -fsSL https://github.com/Neo-png360/quicky-shell/archive/refs/heads/experimental.tar.gz | tar -xz --strip-components=1 -C "$tmp" && bash "$tmp/install.sh"
-```
-Or via `git`:
+
 ```bash
 git clone -b experimental https://github.com/Neo-png360/quicky-shell.git
 cd quicky-shell
