@@ -19,7 +19,7 @@
 #   bash install.sh --check         report system/dependencies & plan only, change nothing
 #   bash install.sh --rebuild       rebuild quickshell (fixes "built against Qt x but system has Qt y")
 #   bash install.sh --laptop        force laptop mode   (default: auto-detected from battery/chassis)
-#   bash install.sh --desktop       force desktop mode  (skips power-profiles-daemon, brightnessctl, upower)
+#   bash install.sh --desktop       force desktop mode  (skips tlp, tlp-pd, brightnessctl, upower)
 #   bash install.sh -y, --yes       non-interactive: auto-accept missing deps and installation
 #   bash install.sh --update        update mode (used by `quicky update`; skips file re-confirm)
 #   bash install.sh --greeter       also set up Quicky Login Manager (greetd) non-interactively
@@ -231,7 +231,8 @@ DEPS=(
   "req|wpctl|wireplumber|volume + mic control on PipeWire"
   "alt|pactl|libpulse|volume + mic control on PulseAudio (fallback for wpctl)"
   "net|nmcli|networkmanager|Wi-Fi menu + ethernet name (skipped if iwd/another daemon is active)"
-  "lap|powerprofilesctl|power-profiles-daemon|laptop power profiles (power menu)"
+  "lap|tlp|tlp|laptop power management (better battery saving & AC performance)"
+  "lap|tlpctl|tlp-pd|TLP power profiles daemon (Power Saver / Balanced / Performance)"
   "lap|brightnessctl|brightnessctl|screen brightness badge/menu (laptops)"
   "lap|upower|upower|laptop battery badge (UPower daemon over DBus)"
   "nv|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
@@ -612,6 +613,9 @@ else
       "$C_YELLOW" "$SYM_BULLET" "$C_RESET" "$p" "$C_YELLOW" "$C_RESET" "${pkg_desc[$p]:-}"
   done
   printf '     %sCommand:%s %s %s\n' "$C_DIM" "$C_RESET" "${PM[*]}" "${cand_all[*]}"
+  if (( IS_LAPTOP )) && have_pkg power-profiles-daemon && [[ " ${cand_all[*]} " == *" tlp"* ]]; then
+    printf '     %sNote:%s power-profiles-daemon will be stopped & replaced by tlp + tlp-pd.\n' "$C_YELLOW" "$C_RESET"
+  fi
 fi
 
 if (( COPY_FILES )); then
@@ -748,6 +752,13 @@ if (( ${#chosen_pkgs[@]} > 0 )); then
     info "Install these packages as root: pacman -S --needed ${chosen_pkgs[*]}"
     pkg_rc=127
   else
+    if (( IS_LAPTOP )) && [[ " ${chosen_pkgs[*]} " == *" tlp"* ]] && [[ -d /run/systemd/system ]]; then
+      if systemctl is-enabled --quiet power-profiles-daemon.service 2>/dev/null \
+         || systemctl is-active --quiet power-profiles-daemon.service 2>/dev/null; then
+        info "Stopping power-profiles-daemon before installing TLP (tlp + tlp-pd)..."
+        sudo systemctl disable --now power-profiles-daemon.service 2>/dev/null || true
+      fi
+    fi
     info "Running: ${PM[*]} ${chosen_pkgs[*]}"
     "${PM[@]}" "${chosen_pkgs[@]}" || pkg_rc=$?
   fi
@@ -788,13 +799,21 @@ fi
 
 # ── Services & Quickshell runtime check ─────────────────────────
 if [[ -d /run/systemd/system ]]; then
-  if (( IS_LAPTOP )) && command -v powerprofilesctl >/dev/null 2>&1 \
-     && ! systemctl is-enabled --quiet power-profiles-daemon 2>/dev/null; then
-    if (( ! YES )) && [[ -t 0 ]] && ask_yn "Enable and start power-profiles-daemon now?" "n"; then
-      if sudo systemctl enable --now power-profiles-daemon; then
-        newly_enabled_svcs+=("power-profiles-daemon.service")
-      else
-        warn "Could not enable power-profiles-daemon."
+  if (( IS_LAPTOP )) && have_pkg tlp; then
+    need_tlp_svcs=()
+    systemctl is-enabled --quiet tlp.service 2>/dev/null || need_tlp_svcs+=("tlp.service")
+    if have_pkg tlp-pd && ! systemctl is-enabled --quiet tlp-pd.service 2>/dev/null; then
+      need_tlp_svcs+=("tlp-pd.service")
+    fi
+    if (( ${#need_tlp_svcs[@]} > 0 )); then
+      if (( ! YES )) && [[ -t 0 ]] && ask_yn "Enable and start TLP power management (${need_tlp_svcs[*]}) now?" "y"; then
+        for svc in "${need_tlp_svcs[@]}"; do
+          if sudo systemctl enable --now "$svc"; then
+            newly_enabled_svcs+=("$svc")
+          else
+            warn "Could not enable $svc."
+          fi
+        done
       fi
     fi
   fi
@@ -1144,8 +1163,8 @@ if existed and ver < 4:
     data["schemaVersion"] = 4
     changed = True
 elif (not existed) and is_laptop:
-    data["schemaVersion"] = 4
-    data["statusItems"] = ["clipboard", "layout", "volume", "brightness", "network", "bluetooth", "battery", "clock"]
+    data["schemaVersion"] = 5
+    data["statusItems"] = ["clipboard", "layout", "volume", "brightness", "network", "battery", "clock"]
     changed = True
 if changed:
     tmp = path + ".tmp"
@@ -1262,16 +1281,26 @@ if (( will_remove_src )); then
   removed_src=1
 fi
 
-# Restart running quicky instance (or start in background when --restart is set).
-if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v qs >/dev/null 2>&1; then
-  killed=0
-  qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 && killed=1 || true
-  qs -c quicky kill >/dev/null 2>&1 && killed=1 || true
-  if (( RESTART || killed )); then
+# Auto-start (or restart) Quicky when installed from a graphical session (skip on a pure TTY).
+if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" != "tty" ]]; then
+  if command -v qs >/dev/null 2>&1; then
+    killed=0
+    qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 && killed=1 || true
+    qs -c quicky kill >/dev/null 2>&1 && killed=1 || true
     (( killed )) && sleep 0.5
-    info "Restarting quicky in the background..."
-    (cd "$INSTALL_DIR" && qs -p "$INSTALL_DIR" -d </dev/null >/dev/null 2>&1) || warn "Could not start quicky automatically; run 'quicky' to see logs."
+    if (( killed )); then
+      info "Restarting quicky in the background..."
+    else
+      info "Starting quicky in the background..."
+    fi
+    if (cd "$INSTALL_DIR" && qs -p "$INSTALL_DIR" -d </dev/null >/dev/null 2>&1); then
+      ok_msg "Quicky is now running in the background."
+    else
+      warn "Could not start quicky automatically; run 'quicky' to see logs."
+    fi
   fi
+else
+  info "Installed from a TTY — Quicky will start automatically on your next MangoWM session."
 fi
 
 # ── Completion card ─────────────────────────────────────────────

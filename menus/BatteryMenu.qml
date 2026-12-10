@@ -73,7 +73,7 @@ DropdownPopup {
               .filter(s => s !== "").join(" · ") || " ") : " "
     }
 
-    // ── Power profile (only with power-profiles-daemon) ─────────
+    // ── Power profile (TLP / tlp-pd or power-profiles-daemon) ───
     ColumnLayout {
         visible: PowerProfileService.available
         Layout.fillWidth: true
@@ -81,7 +81,7 @@ DropdownPopup {
 
         SectionHeader {
             Layout.fillWidth: true
-            text: "Power profile"
+            text: PowerProfileService.backend !== "" ? "Power profile (" + PowerProfileService.backend + ")" : "Power profile"
         }
 
         TabStrip {

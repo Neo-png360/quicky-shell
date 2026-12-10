@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Loads the synced Quicky theme palette & wallpaper from /var/lib/quicky-greeter/theme.json
-// (or falls back to the local ../config.json in preview mode, and safe Nord Frost defaults).
+// (or falls back to the local ../config.json in preview mode, and safe Mockup Green defaults).
 // Never fails on missing/corrupt files so the login screen always renders cleanly.
 Singleton {
     id: root
@@ -14,16 +14,16 @@ Singleton {
     readonly property string sharedConfigPath: stateDir + "/theme.json"
     readonly property string previewConfigPath: Quickshell.shellPath("../config.json")
 
-    // Raw parsed theme values (safe defaults = Nord Frost)
-    property string themePreset: "Nord Frost"
-    property color colorIslandBg: "#2E3440"
-    property color colorCardBg: "#3B4252"
-    property color colorBadgeFill: "#88C0D0"
-    property color colorForeground: "#2E3440"
-    property color colorAccent: "#ECEFF4"
-    property color colorBorder: "#4C566A"
-    property color colorText: "#ECEFF4"
-    property color colorUrgent: "#BF616A"
+    // Raw parsed theme values (safe defaults = Mockup Green)
+    property string themePreset: "Mockup Green"
+    property color colorIslandBg: "#0B0D0C"
+    property color colorCardBg: "#161C19"
+    property color colorBadgeFill: "#00A859"
+    property color colorForeground: "#000000"
+    property color colorAccent: "#3DFF9A"
+    property color colorBorder: "#2A2F2C"
+    property color colorText: "#E6ECE8"
+    property color colorUrgent: "#FF4D4D"
     property string fontFamily: "Noto Sans"
     property real fontScale: 1.0
     property int islandRadius: 11
@@ -76,7 +76,7 @@ Singleton {
             "Stardust": "sdc.png",
             "Cupcake": "cupcake.png"
         };
-        const file = byPreset[themePreset] || "blue.png";
+        const file = byPreset[themePreset] || "green.png";
         return "file://" + wallsBase + "/" + file;
     }
 

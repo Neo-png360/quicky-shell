@@ -150,15 +150,15 @@ LayoutMenu shows what MangoWM reports and flags a layout that isn't in the list.
 ### PowerService — dry-run unless `livePower`
 `live actions:[{id,label,icon,confirm}]` (ids `lock suspend logout reboot shutdown`) · `run(id) commandFor(id)`.
 
-### PowerProfileService — power-profiles-daemon (`powerprofilesctl`)
-`available` (false → UI hidden; the CLI/daemon is missing) `profile profiles:[ids low→high] degraded labels shortLabels`
-· `set(id) cycle() refresh()`. Ids: `power-saver balanced performance`. Polls `powerprofilesctl list`
-every 5 s, `set` is optimistic and re-reads 700 ms later. Shown as a TabStrip at the top of PowerMenu;
-IPC: `qs ipc call bar setPowerProfile <id>` / `cyclePowerProfile`.
+### PowerProfileService — TLP (`tlpctl` / `tlp-pd`) with `powerprofilesctl` fallback
+`available` (false → UI hidden; CLI/daemon missing) `profile profiles:[ids low→high] degraded backend:("TLP"|"PPD"|"") labels shortLabels`
+· `set(id) cycle() refresh()`. Ids: `power-saver balanced performance`. Prefers `tlpctl list/set` (`tlp-pd`),
+falling back to `powerprofilesctl`; polls every 15 s only while PowerMenu or BatteryMenu is open, `set` is
+optimistic and re-reads 700 ms later. IPC: `qs ipc call bar setPowerProfile <id>` / `cyclePowerProfile`.
 
 ### WidgetRegistry & WidgetService — Draggable Desktop / Background Widgets (`widgets/`)
-- `WidgetRegistry`: maps widget `type` ids (`"clock"` → `widgets/ClockWidget.qml`, `"spotify"` → `widgets/SpotifyWidget.qml`) to `{ label, description, file, defaultX, defaultY, defaultScale, minScale, maxScale, interactive, frosted }`; helpers `types`, `has(type)`, `meta(type)`, `widgetUrl(type)`. Adding a future widget = create `widgets/<Name>Widget.qml` + add one entry in `WidgetRegistry.widgets`.
-- `WidgetService`: persisted state backed by `ConfigService.options` (`desktopWidgetsEnabled`, `desktopWidgetsLocked`, `desktopWidgets:[{ id, type, screen, x, y, scale, enabled }]`) with pure layout/normalization math in `services/WidgetLayout.js`. Normalized `[0..1]` coordinates adapt cleanly across screen resolutions and font scales; per-screen ID lists (`idsForScreen`) stay structurally stable across drags/scales so delegates never recreate mid-drag.
+- `WidgetRegistry`: maps widget `type` ids (`"clock"` → `widgets/ClockWidget.qml`, `"spotify"` → `widgets/SpotifyWidget.qml`, `"monitor"` → `widgets/MonitorWidget.qml`) to `{ label, description, file, defaultX, defaultY, defaultScale, minScale, maxScale, interactive, frosted }`; helpers `types`, `has(type)`, `meta(type)`, `widgetUrl(type)`. Adding a future widget = create `widgets/<Name>Widget.qml` + add one entry in `WidgetRegistry.widgets`.
+- `WidgetService`: persisted state backed by `ConfigService.options` (`desktopWidgetsEnabled`, `desktopWidgetsLocked`, `desktopWidgets:[{ id, type, screen, x, y, scale, enabled }]`) with pure layout/normalization math in `services/WidgetLayout.js` (`toArray` handles both JS arrays and Qt `QVariantList` wrappers from `JsonAdapter`). Normalized `[0..1]` coordinates adapt cleanly across screen resolutions and font scales; per-screen ID lists (`idsForScreen`) stay structurally stable across drags/scales so delegates never recreate mid-drag.
 - `widgets/DesktopWidgetsLayer.qml` (loaded lazily in `shell.qml` only while enabled & non-empty): switches via `LazyLoader` between **Locked mode** (`LockedWidgetWindow` — tightly sized `WlrLayer.Bottom` `PanelWindow` per widget, click-through `mask: Region {}` unless `interactive`, minimal VRAM & damage) and **Unlocked mode** (`WidgetsEditCanvas` + `DraggableWidgetFrame` + `WidgetToolbar` — smooth native-refresh drag, 10 px magnetic center-alignment snap guides bypassed with `Shift`, and hover scale/reset/lock pill).
 - Desktop widget contract (properties injected by the host `Loader`): `widgetData` (object), `screenName` (string), `widgetScale` (real), `editing` (bool).
 - IPC (`bar/BarIpc.qml`): `toggleWidgets`, `toggleWidgetsLock`, `resetWidgets`.

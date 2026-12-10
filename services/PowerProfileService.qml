@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Laptop power profiles from power-profiles-daemon, via `powerprofilesctl`.
-// `available` stays false (and the UI hides + polling stops) when the daemon/CLI isn't active.
+// Laptop power profiles via TLP (`tlpctl` / `tlp-pd`) with fallback to `powerprofilesctl`
+// (`power-profiles-daemon`). `available` stays false (UI hides + polling stops) when absent.
 Singleton {
     id: root
 
@@ -13,6 +13,8 @@ Singleton {
     readonly property string profile: _profile          // "power-saver" | "balanced" | "performance"
     readonly property var profiles: _profiles           // supported ids, low → high power
     readonly property string degraded: _degraded        // why performance is limited, "" if not
+    readonly property string backend: _ctl === "tlpctl" ? "TLP"
+                                    : _ctl === "powerprofilesctl" ? "PPD" : ""
     readonly property var labels: ({
         "power-saver": "Power Saver",
         "balanced": "Balanced",
@@ -28,7 +30,8 @@ Singleton {
     property var _profiles: []
     property string _profile: ""
     property string _degraded: ""
-    property bool _missing: false                       // powerprofilesctl could not be started
+    property string _ctl: ""                            // "tlpctl" | "powerprofilesctl"
+    property bool _missing: false                       // neither tlpctl nor powerprofilesctl found
     property int _menuOpenCount: 0
 
     function setMenuOpen(open) {
@@ -39,10 +42,10 @@ Singleton {
     }
 
     function set(id) {
-        if (root._profiles.indexOf(id) < 0 || id === root._profile)
+        if (root._ctl === "" || root._profiles.indexOf(id) < 0 || id === root._profile)
             return;
         root._profile = id;                             // optimistic
-        Quickshell.execDetached(["powerprofilesctl", "set", id]);
+        Quickshell.execDetached([root._ctl, "set", id]);
         settle.restart();
     }
 
@@ -58,17 +61,32 @@ Singleton {
             listProc.running = true;
     }
 
-    // `powerprofilesctl list` output:
-    //   * balanced:            <- "*" marks the active profile
+    // Parses both `tlpctl list` and `powerprofilesctl list`:
+    //   * balanced:  (or `* balanced` / `  balanced`)
     //       Degraded:  yes (lap-detected)
     function _parse(text) {
+        const lines = String(text ?? "").split("\n");
         const found = [];
         let active = "", degraded = "", current = "";
-        for (const line of String(text ?? "").split("\n")) {
-            const head = /^(\*)?\s*([a-z][a-z-]*):\s*$/.exec(line);
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (line === "MISSING") {
+                root._missing = true;
+                root._ctl = "";
+                root._profiles = [];
+                root._profile = "";
+                root._degraded = "";
+                return;
+            }
+            if (line.startsWith("BACKEND=")) {
+                root._ctl = line.slice(8).trim();
+                continue;
+            }
+            const head = /^\s*(\*)?\s*(power-saver|balanced|performance)\b:?/i.exec(line);
             if (head) {
-                current = head[2];
-                found.push(current);
+                current = head[2].toLowerCase();
+                if (found.indexOf(current) < 0)
+                    found.push(current);
                 if (head[1] === "*")
                     active = current;
                 continue;
@@ -87,26 +105,18 @@ Singleton {
 
     Process {
         id: listProc
-        property bool began: false
-        command: ["powerprofilesctl", "list"]
+        command: ["sh", "-c",
+            "if command -v tlpctl >/dev/null 2>&1; then echo BACKEND=tlpctl; exec tlpctl list; " +
+            "elif command -v powerprofilesctl >/dev/null 2>&1; then echo BACKEND=powerprofilesctl; exec powerprofilesctl list; " +
+            "else echo MISSING; fi"]
         environment: ({ LC_ALL: "C" })
         stdout: StdioCollector { onStreamFinished: root._parse(this.text) }
-        onStarted: listProc.began = true
         onExited: (exitCode, exitStatus) => {
             if (exitCode !== 0) {
                 root._profiles = [];
                 root._profile = "";
                 root._degraded = "";
             }
-        }
-        onRunningChanged: {
-            if (listProc.running)
-                return;
-            if (!listProc.began) {
-                root._missing = true;
-                console.warn("[PowerProfileService] powerprofilesctl not found; power profiles hidden");
-            }
-            listProc.began = false;
         }
     }
 

@@ -34,6 +34,18 @@ Singleton {
             maxScale: 1.5,
             interactive: true,
             frosted: true
+        },
+        "monitor": {
+            label: "System Monitor",
+            description: "Live CPU, RAM, and GPU usage with temperatures.",
+            file: "MonitorWidget.qml",
+            defaultX: 0.04,
+            defaultY: 0.85,
+            defaultScale: 1.0,
+            minScale: 0.7,
+            maxScale: 1.6,
+            interactive: false,
+            frosted: true
         }
     })
 

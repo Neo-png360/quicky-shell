@@ -106,7 +106,7 @@ DropdownPopup {
         }
     }
 
-    // ── 2. Power Profile Card (Card background; laptops/PPD) ────
+    // ── 2. Power Profile Card (Card background; laptops / TLP / PPD) ─
     MenuCard {
         visible: PowerProfileService.available
         spacing: Math.round(Theme.menuSpacing * 0.85)
@@ -116,7 +116,7 @@ DropdownPopup {
             spacing: Math.round(8 * Theme.fontScale)
 
             StyledText {
-                text: "POWER PROFILE"
+                text: PowerProfileService.backend !== "" ? "POWER PROFILE · " + PowerProfileService.backend : "POWER PROFILE"
                 font.weight: Font.Bold
                 font.pixelSize: Theme.menuFontSizeSmall
             }

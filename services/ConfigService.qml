@@ -14,14 +14,9 @@ Singleton {
     readonly property var colorKeys: Defaults.colorKeys
     property string _lastSaved: ""
 
-    // Serialized view of every known key; used to skip redundant writes and to break
-    // write -> fileChanged -> reload -> adapterUpdated -> write cycles.
-    function snapshot() {
-        const o = {};
-        for (const key of Object.keys(Defaults.values))
-            o[key] = adapter[key];
-        return JSON.stringify(o);
-    }
+    signal configLoaded()
+
+    function snapshot() { return Defaults.snapshot(adapter); }
 
     // Write one setting. Arrays/objects must be passed as NEW values (reassign, don't mutate).
     function set(key, value) {
@@ -30,6 +25,7 @@ Singleton {
             return;
         }
         adapter[key] = value;
+        saveTimer.restart();
     }
 
     function setColor(key, hex) {
@@ -38,18 +34,17 @@ Singleton {
             return false;
         adapter[key] = h.toUpperCase();
         adapter.themePreset = "Custom";
+        saveTimer.restart();
         return true;
     }
 
     function applyPreset(name) {
         const p = ThemePresets.get(name);
-        if (!p)
-            return;
-        for (const key of colorKeys) {
-            if (p[key] !== undefined)
-                adapter[key] = p[key];
-        }
+        if (!p) return;
+        for (const key of colorKeys)
+            if (p[key] !== undefined) adapter[key] = p[key];
         adapter.themePreset = name;
+        saveTimer.restart();
     }
 
     function hasIsland(id) {
@@ -59,7 +54,6 @@ Singleton {
     }
     readonly property bool hasStatusIsland: hasIsland("status")
 
-    // True when the status island is on the bar and contains badge `id` (gates background polling).
     function statusBadgeShown(id) {
         return root.hasStatusIsland && (adapter.statusItems ?? []).indexOf(id) >= 0;
     }
@@ -68,6 +62,7 @@ Singleton {
         for (const key of Object.keys(Defaults.values))
             adapter[key] = Defaults.clone(Defaults.values[key]);
         adapter.statusItems = Defaults.defaultStatusItems(BrightnessService.available, BatteryService.available);
+        saveTimer.restart();
     }
 
     FileView {
@@ -80,6 +75,7 @@ Singleton {
             root._lastSaved = root.snapshot();
             Defaults.migrate(adapter);
             if (root.snapshot() !== root._lastSaved) saveTimer.restart();
+            root.configLoaded();
         }
         onFileChanged: reload()
         onLoadFailed: error => {
@@ -91,6 +87,7 @@ Singleton {
             } else {
                 console.warn("[ConfigService] failed to load config.json, using defaults (error", error, ")");
             }
+            root.configLoaded();
         }
         onAdapterUpdated: saveTimer.restart()   // debounce rapid slider updates
 

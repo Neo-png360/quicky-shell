@@ -133,13 +133,13 @@ seed_initial_theme() {
 import json, os, sys
 cfg_path, shell_dir, user = sys.argv[1], sys.argv[2], sys.argv[3]
 defaults = {
-    "themePreset": "Nord Frost",
-    "colorIslandBg": "#2E3440", "colorCardBg": "#3B4252", "colorBadgeFill": "#88C0D0",
-    "colorForeground": "#2E3440", "colorAccent": "#ECEFF4", "colorBorder": "#4C566A",
-    "colorText": "#ECEFF4", "colorUrgent": "#BF616A",
+    "themePreset": "Mockup Green",
+    "colorIslandBg": "#0B0D0C", "colorCardBg": "#161C19", "colorBadgeFill": "#00A859",
+    "colorForeground": "#000000", "colorAccent": "#3DFF9A", "colorBorder": "#2A2F2C",
+    "colorText": "#E6ECE8", "colorUrgent": "#FF4D4D",
     "fontFamily": "Noto Sans", "fontScale": 1.0, "islandRadius": 11, "badgeRadius": 12,
     "borderWidth": 2, "borderOpacity": 0.12, "windowOpacity": 0.75, "iconPack": "minimal",
-    "themeWallpaper": ""
+    "themeWallpaper": "assets/wallpapers/green.png"
 }
 loaded = {}
 if os.path.isfile(cfg_path):
@@ -163,7 +163,7 @@ if not raw_w:
         "Stardust": "assets/wallpapers/sdc.png",
         "Cupcake": "assets/wallpapers/cupcake.png",
     }
-    raw_w = by_preset.get(out["themePreset"], "assets/wallpapers/blue.png")
+    raw_w = by_preset.get(out["themePreset"], "assets/wallpapers/green.png")
 if raw_w.startswith("~/"):
     wall = os.path.expanduser(raw_w)
 elif raw_w.startswith("/"):
@@ -179,8 +179,8 @@ PY
     wall_src="$(head -n1 <<<"$out")"
     payload="$(tail -n +2 <<<"$out")"
   else
-    wall_src="$shell_dir/assets/wallpapers/blue.png"
-    payload="$(printf '{\n  "themePreset": "Nord Frost",\n  "defaultUser": "%s"\n}' "$target_user")"
+    wall_src="$shell_dir/assets/wallpapers/green.png"
+    payload="$(printf '{\n  "themePreset": "Mockup Green",\n  "defaultUser": "%s"\n}' "$target_user")"
   fi
 
   QUICKY_GREETER_STATE="$STATE_DIR" bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src"

@@ -7,7 +7,7 @@
 var maxTags = 9;                  // hard cap on workspace tags shown in the bar
 
 var values = {
-    schemaVersion: 4,             // one-time layout migrations
+    schemaVersion: 5,             // one-time layout migrations
 
     // ── Dimensions ─────────────────────────────────────────────
     barHeight: 34,            // 30..42 px, island height
@@ -21,18 +21,18 @@ var values = {
     fontFamily: "Noto Sans",
 
     // ── Theme & colors (hex strings) ───────────────────────────
-    themePreset: "Nord Frost",
-    colorIslandBg: "#2E3440",
-    colorCardBg: "#3B4252",       // inner widget cards inside floating menus
-    colorBadgeFill: "#88C0D0",
-    colorForeground: "#2E3440",   // text/icons drawn ON badges
-    colorAccent: "#ECEFF4",       // active tag / highlights
-    colorBorder: "#4C566A",
-    colorText: "#ECEFF4",         // text/icons drawn on islands & menus
-    colorUrgent: "#BF616A",
-    colorCapsule: "#E5E9F0",      // Spotify play/pause capsule
+    themePreset: "Mockup Green",
+    colorIslandBg: "#0B0D0C",
+    colorCardBg: "#161C19",       // inner widget cards inside floating menus
+    colorBadgeFill: "#00A859",
+    colorForeground: "#000000",   // text/icons drawn ON badges
+    colorAccent: "#3DFF9A",       // active tag / highlights
+    colorBorder: "#2A2F2C",
+    colorText: "#E6ECE8",         // text/icons drawn on islands & menus
+    colorUrgent: "#FF4D4D",
+    colorCapsule: "#E6ECE8",      // Spotify play/pause capsule
     syncMangoBorders: true,       // sync MangoWM window border colors via scripts/sync-mango-theme.sh
-    themeWallpaper: "",           // last wallpaper applied from Start Menu Theme tab (restored via swaybg)
+    themeWallpaper: "assets/wallpapers/green.png", // default wallpaper applied via swaybg
     greeterMonitor: "",           // preferred monitor output name for Quicky Login Manager ("" = auto)
 
     // ── Blur & transparency ────────────────────────────────────
@@ -54,9 +54,9 @@ var values = {
     layoutCenter: ["launcher", "window", "spotify"],
     layoutRight: ["monitor", "status", "power"],
     monitorItems: ["cpu", "ram", "gpu"],
-    // Laptop features (brightness, battery) are off by default on desktop PCs;
-    // install.sh enables them automatically on laptops and FeaturesTab toggles them anytime.
-    statusItems: ["clipboard", "layout", "volume", "network", "bluetooth", "clock"],
+    // Bluetooth and laptop features (brightness, battery) are off on the bar by default;
+    // install.sh enables laptop badges on laptops and FeaturesTab toggles any badge anytime.
+    statusItems: ["clipboard", "layout", "volume", "network", "clock"],
     statsInterval: 2000,          // ms between CPU/RAM/GPU samples (1000..10000)
     terminal: "",                 // launcher: terminal for Terminal=true apps ("" = auto-detect $TERMINAL or any installed terminal)
     notificationsEnabled: true,   // own the DBus notification daemon (turn off for mako/dunst/noctalia)
@@ -114,6 +114,31 @@ function clone(v) {
     return JSON.parse(JSON.stringify(v));
 }
 
+// Normalize Qt QVariantList / sequence wrappers into plain JS data for deterministic JSON snapshots.
+function toPlain(v) {
+    if (v === null || v === undefined || typeof v !== "object")
+        return v;
+    if (Array.isArray(v) || typeof v.length === "number") {
+        var arr = [];
+        for (var i = 0; i < v.length; i++)
+            arr.push(toPlain(v[i]));
+        return arr;
+    }
+    var obj = {};
+    var keys = Object.keys(v).sort();
+    for (var j = 0; j < keys.length; j++)
+        obj[keys[j]] = toPlain(v[keys[j]]);
+    return obj;
+}
+
+function snapshot(adapter) {
+    var o = {};
+    var keys = Object.keys(values);
+    for (var i = 0; i < keys.length; i++)
+        o[keys[i]] = toPlain(adapter[keys[i]]);
+    return JSON.stringify(o);
+}
+
 function defaultStatusItems(hasBrightness, hasBattery) {
     var out = values.statusItems.slice();
     if (hasBrightness && out.indexOf("brightness") < 0)
@@ -125,20 +150,22 @@ function defaultStatusItems(hasBrightness, hasBattery) {
 
 function hasIsland(adapter, id) {
     return [adapter.layoutLeft, adapter.layoutCenter, adapter.layoutRight]
-        .some(function(arr) { return Array.from(arr || []).indexOf(id) >= 0; });
+        .some(function(arr) { return toPlain(arr || []).indexOf(id) >= 0; });
 }
 
 // One-time safe upgrades for existing config.json files.
 function migrate(adapter) {
+    var ver = Number(adapter.schemaVersion) || 0;
+
     // 1) Move legacy cpu/ram/gpu badges from statusItems into the dedicated `monitor` island.
     var monIds = ["cpu", "ram", "gpu"];
-    var curStatus = Array.from(adapter.statusItems || []);
+    var curStatus = toPlain(adapter.statusItems || []);
     var legacy = curStatus.filter(function(id) { return monIds.indexOf(id) >= 0; });
     if (legacy.length > 0) {
         adapter.monitorItems = legacy;
         adapter.statusItems = curStatus.filter(function(id) { return monIds.indexOf(id) < 0; });
         if (!hasIsland(adapter, "monitor")) {
-            var right = Array.from(adapter.layoutRight || []);
+            var right = toPlain(adapter.layoutRight || []);
             var at = right.indexOf("status");
             if (at >= 0) right.splice(at, 0, "monitor");
             else right.unshift("monitor");
@@ -147,9 +174,9 @@ function migrate(adapter) {
     }
 
     // 2) v2: Add tray after tags once on upgrade.
-    if ((Number(adapter.schemaVersion) || 0) < 2) {
+    if (ver < 2) {
         if (!hasIsland(adapter, "tray")) {
-            var left = Array.from(adapter.layoutLeft || []);
+            var left = toPlain(adapter.layoutLeft || []);
             var tagsAt = left.indexOf("tags");
             if (tagsAt >= 0) left.splice(tagsAt + 1, 0, "tray");
             else left.push("tray");
@@ -158,17 +185,24 @@ function migrate(adapter) {
     }
 
     // 3) v3: Move tray out of layoutRight/layoutCenter into layoutLeft right after tags.
-    if ((Number(adapter.schemaVersion) || 0) < 3) {
+    if (ver < 3) {
         if (hasIsland(adapter, "tray")) {
-            adapter.layoutCenter = Array.from(adapter.layoutCenter || []).filter(function(x) { return x !== "tray"; });
-            adapter.layoutRight = Array.from(adapter.layoutRight || []).filter(function(x) { return x !== "tray"; });
-            var l = Array.from(adapter.layoutLeft || []).filter(function(x) { return x !== "tray"; });
+            adapter.layoutCenter = toPlain(adapter.layoutCenter || []).filter(function(x) { return x !== "tray"; });
+            adapter.layoutRight = toPlain(adapter.layoutRight || []).filter(function(x) { return x !== "tray"; });
+            var l = toPlain(adapter.layoutLeft || []).filter(function(x) { return x !== "tray"; });
             var tAt = l.indexOf("tags");
             if (tAt >= 0) l.splice(tAt + 1, 0, "tray");
             else l.push("tray");
             adapter.layoutLeft = l;
         }
-        adapter.schemaVersion = 3;
+    }
+
+    // 4) v5: Self-heal empty desktopWidgets list caused by earlier QVariantList Array.isArray check.
+    if (ver < 5) {
+        var curW = toPlain(adapter.desktopWidgets || []);
+        if (!Array.isArray(curW) || curW.length === 0)
+            adapter.desktopWidgets = clone(values.desktopWidgets);
+        adapter.schemaVersion = values.schemaVersion;
     }
 
     if (adapter.themeWallpaper === "assets/wallpapers/pink.png")

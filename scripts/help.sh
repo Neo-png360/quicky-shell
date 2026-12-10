@@ -61,7 +61,7 @@ cmd_row() {
 cfg_file="$INSTALL_DIR/config.json"
 mango_quicky="${XDG_CONFIG_HOME:-$HOME/.config}/mango/cfg/quicky-quickshell.conf"
 
-active_theme="Nord Frost (default)"
+active_theme="Mockup Green (default)"
 if [[ -f "$cfg_file" ]]; then
   parsed_theme="$(sed -n 's/.*"themePreset"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg_file" | head -n1 || true)"
   [[ -n "$parsed_theme" ]] && active_theme="$parsed_theme"

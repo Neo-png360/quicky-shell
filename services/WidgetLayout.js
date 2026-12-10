@@ -16,6 +16,20 @@ function clampScale(scale, meta) {
     return Math.round(v * 100) / 100;
 }
 
+function toArray(v) {
+    if (!v)
+        return [];
+    if (Array.isArray(v))
+        return v;
+    if (typeof v === "object" && typeof v.length === "number") {
+        var out = [];
+        for (var i = 0; i < v.length; i++)
+            out.push(v[i]);
+        return out;
+    }
+    return [];
+}
+
 function normalizeItem(raw, idx, metaFn) {
     if (!raw || typeof raw !== "object")
         return null;
@@ -31,12 +45,12 @@ function normalizeItem(raw, idx, metaFn) {
         x: clamp01(raw.x !== undefined ? raw.x : (m.defaultX !== undefined ? m.defaultX : 0.5)),
         y: clamp01(raw.y !== undefined ? raw.y : (m.defaultY !== undefined ? m.defaultY : 0.14)),
         scale: clampScale(raw.scale, m),
-        enabled: raw.enabled !== false
+        enabled: raw.enabled === undefined ? true : Boolean(raw.enabled)
     };
 }
 
 function buildState(rawList, screens, primary, metaFn) {
-    var list = Array.isArray(rawList) ? rawList : [];
+    var list = toArray(rawList);
     var items = [];
     var byId = {};
     var activeCount = 0;

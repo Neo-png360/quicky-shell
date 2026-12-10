@@ -14,7 +14,7 @@ pull-down menu.
 - `mangowm` with `mmsg` (installed, 0.19.9)
 - Audio: `wireplumber` (`wpctl`, PipeWire) **or** `libpulse` (`pactl`, PulseAudio / pipewire-pulse) — auto-detected
 - Wi-Fi + ethernet icon: `networkmanager` (`nmcli`) **or** `iwd` (`iwctl`) — auto-detected so `install.sh` never conflicts with an existing network daemon; ethernet always works via sysfs
-- Brightness & battery (optional, laptops only): `brightnessctl` and `upower` (UPower daemon, DBus). `install.sh` skips both (and `power-profiles-daemon`) on desktops.
+- Brightness & battery (optional, laptops only): `brightnessctl` and `upower` (UPower daemon, DBus). `install.sh` skips both (and `tlp` / `tlp-pd`) on desktops.
 - Clipboard history (optional): `wl-clipboard` (`wl-paste` / `wl-copy`). Stores text and image history strictly in RAM (`tmpfs`, `$XDG_RUNTIME_DIR`), so everything wipes automatically on reboot.
 - System tray: built in (DBus `StatusNotifierItem` via `Quickshell.Services.SystemTray`, no extra packages). Appears as a floating island next to workspace tags whenever background apps run a tray icon, and auto-hides when empty.
 - Screenshots (optional, installed by `install.sh` from Arch's official `extra` repo — no AUR needed): `grim` (capture), `slurp` (region picker), and `hyprpicker` (screen freeze during region selection, official-repo alternative to `wayfreeze`), plus `wl-clipboard` & `libnotify` for clipboard copy and thumbnail notifications. Optional annotation editor for `quicky screenshot edit`: `satty` or `swappy` (also in Arch `extra`).
@@ -27,8 +27,8 @@ pull-down menu.
   the dGPU. Once something else wakes it, polling every few seconds can keep it awake; raise the refresh
   interval in Settings → Features, or turn the GPU badge off, to save battery.
 - Bluetooth (optional): `bluez` with `bluetooth.service` running. Quickshell talks to it over DBus
-  (its `Quickshell.Bluetooth` module), so no CLI tool is needed. Turn the badge on or off in Settings → Features.
-- Laptop power profiles (optional, laptops only): `power-profiles-daemon` (`powerprofilesctl`, service enabled). `install.sh` auto-detects laptop vs desktop and skips it on desktops (`--laptop` / `--desktop` to override).
+  (its `Quickshell.Bluetooth` module), so no CLI tool is needed. The bar button is off by default (toggle in Settings → Features; Start Menu's Bluetooth tab always works).
+- Laptop power management (optional, laptops only): `tlp` + `tlp-pd` (`tlpctl`, replaces `power-profiles-daemon` for deeper battery saving and AC performance delivery; falls back to `powerprofilesctl` if already installed). `install.sh` auto-detects laptop vs desktop and skips it on desktops (`--laptop` / `--desktop` to override).
   Without it the "Power profile" section in the power menu simply stays hidden.
 - Rebuild Quickshell after Qt updates (`bash install.sh --rebuild`), or it may crash
 - Optional: `cava` for the live audio visualizer inside the Spotify popup.
@@ -118,7 +118,7 @@ Volume, Wi-Fi, keyboard layout and power run real commands. Turn any of them off
 | `liveNetwork` | auto-detects active Wi-Fi daemon: `nmcli` (NetworkManager) or `iwctl` (iwd) without conflicting with preinstalled daemons |
 | `liveLayout` | `mmsg dispatch switch_keyboard_layout,<n>` (n from 1) and `mmsg watch keyboardlayout` |
 | `livePower` | `cmdLock`, `cmdSuspend`, `cmdLogout`, `cmdReboot`, `cmdShutdown` (editable strings) |
-| — (always) | `powerprofilesctl list/set` when power-profiles-daemon is installed (hidden otherwise) |
+| — (always) | `tlpctl list/set` when `tlp` + `tlp-pd` are installed (or `powerprofilesctl` fallback; hidden on desktops) |
 | — (always) | Bluetooth via BlueZ DBus when the `bluetooth` badge is enabled (Settings → Features) |
 
 The tags, active window and Spotify are always live: they use `mmsg watch all-monitors` and MPRIS.
