@@ -230,7 +230,7 @@ DEPS=(
   "req|systemctl|systemd|suspend / reboot / shutdown"
   "req|wpctl|wireplumber|volume + mic control on PipeWire"
   "alt|pactl|libpulse|volume + mic control on PulseAudio (fallback for wpctl)"
-  "req|nmcli|networkmanager|Wi-Fi menu + ethernet icon"
+  "net|nmcli|networkmanager|Wi-Fi menu + ethernet name (skipped if iwd/another daemon is active)"
   "lap|powerprofilesctl|power-profiles-daemon|laptop power profiles (power menu)"
   "lap|brightnessctl|brightnessctl|screen brightness badge/menu (laptops)"
   "lap|upower|upower|laptop battery badge (UPower daemon over DBus)"
@@ -382,6 +382,32 @@ if detect_nvidia; then HAS_NVIDIA=1; else HAS_NVIDIA=0; fi
 if command -v wpctl >/dev/null 2>&1; then HAS_WPCTL=1; else HAS_WPCTL=0; fi
 if command -v pactl >/dev/null 2>&1; then HAS_PACTL=1; else HAS_PACTL=0; fi
 
+# Detect active/enabled network daemons so we never install or suggest a conflicting Wi-Fi stack.
+svc_on() {
+  [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1 || return 1
+  systemctl is-active --quiet "$1" 2>/dev/null || systemctl is-enabled --quiet "$1" 2>/dev/null
+}
+NET_NM=0; NET_IWD=0; NET_WPA=0; NET_NETD=0; NET_DHCP=0; NET_CONNMAN=0; NET_NM_IWD=0
+svc_on NetworkManager && NET_NM=1
+svc_on iwd && NET_IWD=1
+svc_on wpa_supplicant && NET_WPA=1
+svc_on systemd-networkd && NET_NETD=1
+svc_on dhcpcd && NET_DHCP=1
+svc_on connman && NET_CONNMAN=1
+if (( NET_NM )) && grep -Eiq '^[[:space:]]*wifi\.backend[[:space:]]*=[[:space:]]*iwd([[:space:]]|$)' \
+     /etc/NetworkManager/NetworkManager.conf /etc/NetworkManager/conf.d/*.conf 2>/dev/null; then
+  NET_NM_IWD=1
+fi
+NET_ALT_NAME=""
+if (( ! NET_NM )); then
+  if (( NET_IWD )); then NET_ALT_NAME="iwd"
+  elif (( NET_CONNMAN )); then NET_ALT_NAME="connman"
+  elif (( NET_NETD )); then NET_ALT_NAME="systemd-networkd"
+  elif (( NET_DHCP )); then NET_ALT_NAME="dhcpcd"
+  elif (( NET_WPA )); then NET_ALT_NAME="wpa_supplicant"
+  fi
+fi
+
 old_root="$HOME/.config/quickshell"
 real_old="$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")"
 real_dst="$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")"
@@ -425,10 +451,18 @@ if (( HAS_WPCTL )); then audio_label="PipeWire (wpctl)"
 elif (( HAS_PACTL )); then audio_label="PulseAudio (pactl)"
 fi
 
+net_label="none detected"
+if (( NET_NM && NET_NM_IWD )); then net_label="NetworkManager (iwd backend)"
+elif (( NET_NM )); then net_label="NetworkManager"
+elif [[ -n "$NET_ALT_NAME" ]]; then net_label="$NET_ALT_NAME (kept, no conflict)"
+fi
+
 printf '  %s%-14s%s %s %s(%s; override with --laptop / --desktop)%s\n' \
   "$C_DIM" "Machine:" "$C_RESET" "$( (( IS_LAPTOP )) && echo laptop || echo desktop )" "$C_DIM" "$how" "$C_RESET"
 printf '  %s%-14s%s %s\n' \
   "$C_DIM" "GPU / Audio:" "$C_RESET" "$( (( HAS_NVIDIA )) && echo 'NVIDIA GPU' || echo 'No NVIDIA GPU' )  |  $audio_label"
+printf '  %s%-14s%s %s\n' \
+  "$C_DIM" "Network:" "$C_RESET" "$net_label"
 printf '  %s%-14s%s %s\n' \
   "$C_DIM" "Package mgr:" "$C_RESET" "${PM[*]}"
 if (( COPY_FILES )); then
@@ -471,6 +505,7 @@ for entry in "${DEPS[@]}"; do
     case "$kind" in
       lap) (( ! IS_LAPTOP )) && skip_reason="skipped: desktop" ;;
       nv)  (( ! HAS_NVIDIA )) && skip_reason="skipped: no NVIDIA GPU" ;;
+      net) [[ -n "$NET_ALT_NAME" ]] && skip_reason="skipped: $NET_ALT_NAME active" ;;
       alt)
         if (( HAS_WPCTL )); then
           skip_reason="skipped: wpctl present"
@@ -524,10 +559,10 @@ for entry in "${DEPS[@]}"; do
     note=" ${C_DIM}[$skip_reason]${C_RESET}"
   else
     case "$kind" in
-      opt|alt) note=" ${C_DIM}[optional]${C_RESET}" ;;
-      lap)     note=" ${C_DIM}[optional, laptop]${C_RESET}" ;;
-      nv)      note=" ${C_DIM}[optional, NVIDIA]${C_RESET}" ;;
-      *)       note="" ;;
+      opt|alt|net) note=" ${C_DIM}[optional]${C_RESET}" ;;
+      lap)         note=" ${C_DIM}[optional, laptop]${C_RESET}" ;;
+      nv)          note=" ${C_DIM}[optional, NVIDIA]${C_RESET}" ;;
+      *)           note="" ;;
     esac
   fi
   printf '  %s%s%s%s%-17s %-23s %s%s\n' "$st_color" "$st_sym" "$C_RESET" "$SYM_GAP" "$cmd" "$pkg" "$desc" "$note"
@@ -698,8 +733,14 @@ if (( COPY_FILES && ! UPDATE_MODE && ! YES )); then
 fi
 
 # ── Execute dependency installation ─────────────────────────────
+newly_installed_pkgs=()
+newly_enabled_svcs=()
 if (( ${#chosen_pkgs[@]} > 0 )); then
   echo
+  declare -A pre_install_have=()
+  for p in "${chosen_pkgs[@]}"; do
+    have_pkg "$p" && pre_install_have["$p"]=1
+  done
   pkg_rc=0
   if [[ "$PM_NAME" == "pacman" ]] && ! command -v sudo >/dev/null 2>&1; then
     err_msg "'sudo' was not found, so pacman cannot run as a normal user."
@@ -713,7 +754,11 @@ if (( ${#chosen_pkgs[@]} > 0 )); then
 
   still_missing=()
   for p in "${chosen_pkgs[@]}"; do
-    have_pkg "$p" || still_missing+=("$p")
+    if have_pkg "$p"; then
+      [[ -z "${pre_install_have[$p]+x}" ]] && newly_installed_pkgs+=("$p")
+    else
+      still_missing+=("$p")
+    fi
   done
 
   if (( pkg_rc != 0 || ${#still_missing[@]} > 0 )); then
@@ -745,16 +790,32 @@ if [[ -d /run/systemd/system ]]; then
   if (( IS_LAPTOP )) && command -v powerprofilesctl >/dev/null 2>&1 \
      && ! systemctl is-enabled --quiet power-profiles-daemon 2>/dev/null; then
     if (( ! YES )) && [[ -t 0 ]] && ask_yn "Enable and start power-profiles-daemon now?" "n"; then
-      sudo systemctl enable --now power-profiles-daemon || warn "Could not enable power-profiles-daemon."
+      if sudo systemctl enable --now power-profiles-daemon; then
+        newly_enabled_svcs+=("power-profiles-daemon.service")
+      else
+        warn "Could not enable power-profiles-daemon."
+      fi
     fi
   fi
   if have_pkg bluez && ! systemctl is-enabled --quiet bluetooth 2>/dev/null; then
     if (( ! YES )) && [[ -t 0 ]] && ask_yn "Enable and start bluetooth.service now?" "n"; then
-      sudo systemctl enable --now bluetooth || warn "Could not enable bluetooth.service."
+      if sudo systemctl enable --now bluetooth; then
+        newly_enabled_svcs+=("bluetooth.service")
+      else
+        warn "Could not enable bluetooth.service."
+      fi
     fi
   fi
-  if command -v nmcli >/dev/null 2>&1 && ! systemctl is-active --quiet NetworkManager 2>/dev/null; then
-    warn "NetworkManager is installed but not running (run: sudo systemctl enable --now NetworkManager)."
+  # Warn clearly if conflicting network / Wi-Fi daemons are active simultaneously.
+  if (( NET_NM && NET_IWD && ! NET_NM_IWD )); then
+    warn "Conflicting Wi-Fi daemons active: NetworkManager AND iwd (without wifi.backend=iwd)."
+    info "Disable one to prevent drops: 'sudo systemctl disable --now iwd' OR 'sudo systemctl disable --now NetworkManager'."
+  elif (( NET_IWD && NET_WPA )); then
+    warn "Conflicting Wi-Fi daemons active: iwd AND wpa_supplicant — disable one to prevent Wi-Fi drops."
+  elif (( NET_NM && NET_DHCP )); then
+    warn "Conflicting network daemons active: NetworkManager AND dhcpcd — disable one to prevent DHCP fights."
+  elif command -v nmcli >/dev/null 2>&1 && (( ! NET_NM )) && [[ -z "$NET_ALT_NAME" ]]; then
+    warn "NetworkManager is installed and no network daemon is active (enable with: sudo systemctl enable --now NetworkManager)."
   fi
 fi
 
@@ -855,7 +916,7 @@ else
 
   while IFS= read -r -d '' rel; do
     rel="${rel#./}"
-    [[ "$rel" == "config.json" || "$rel" == "$MARKER" || "$rel" == themes/*.json ]] && continue
+    [[ "$rel" == "config.json" || "$rel" == "$MARKER" || "$rel" == ".quicky-manifest" || "$rel" == themes/*.json ]] && continue
     [[ -z "${keep_files[$rel]+x}" ]] && rm -f "$INSTALL_DIR/$rel"
   done < <(cd "$INSTALL_DIR" && find . -type f -print0)
   find "$INSTALL_DIR" -mindepth 1 -type d -empty -delete
@@ -874,6 +935,16 @@ else
   fi
 fi
 
+# Persist exact packages & systemd services installed/enabled by Quicky for clean uninstall.
+manifest_file="$INSTALL_DIR/.quicky-manifest"
+touch "$manifest_file"
+for p in "${newly_installed_pkgs[@]+"${newly_installed_pkgs[@]}"}"; do
+  grep -qx "PKG=$p" "$manifest_file" 2>/dev/null || printf 'PKG=%s\n' "$p" >>"$manifest_file"
+done
+for s in "${newly_enabled_svcs[@]+"${newly_enabled_svcs[@]}"}"; do
+  grep -qx "SVC=$s" "$manifest_file" 2>/dev/null || printf 'SVC=%s\n' "$s" >>"$manifest_file"
+done
+
 # Build the `quicky` launcher CLI wrapper.
 tmp_bin="$(mktemp)"
 if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
@@ -888,6 +959,12 @@ printf -v branch_line 'BRANCH="${QUICKY_BRANCH:-%s}"' "$repo_branch"
   printf '#!/usr/bin/env bash\n'
   printf '%s\n' "$dir_line"
   cat <<'WRAPPER_HEAD'
+if [[ "${1:-}" == "help" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  shift
+  if [[ -f "$DIR/scripts/help.sh" ]]; then
+    exec bash "$DIR/scripts/help.sh" --dir "$DIR" "$@"
+  fi
+fi
 if [[ "${1:-}" == "screenshot" ]]; then
   shift
   exec bash "$DIR/scripts/screenshot.sh" "$@"
@@ -1039,8 +1116,46 @@ if (( mango_changed )) && command -v mmsg >/dev/null 2>&1 && [[ -n "${MANGO_INST
   mmsg dispatch reload_config >/dev/null 2>&1 || true
 fi
 
-# Weather location (opt-in IP geolocation or manual location; skipped with --yes / non-TTY).
+# Hardware-aware laptop feature defaults (v4): on desktop PCs, turn off battery/brightness in
+# statusItems once (schemaVersion < 4); on fresh laptop installs, enable them automatically.
 cfg_file="$INSTALL_DIR/config.json"
+if command -v python3 >/dev/null 2>&1; then
+  python3 - "$cfg_file" "$IS_LAPTOP" <<'PY'
+import json, os, sys
+path, is_laptop = sys.argv[1], sys.argv[2] == "1"
+data = {}
+existed = os.path.isfile(path)
+if existed:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+            if isinstance(loaded, dict):
+                data = loaded
+    except Exception:
+        sys.exit(0)
+changed = False
+ver = int(data.get("schemaVersion") or 0) if isinstance(data.get("schemaVersion"), (int, float)) else 0
+if existed and ver < 4:
+    if not is_laptop and isinstance(data.get("statusItems"), list):
+        filtered = [x for x in data["statusItems"] if x not in ("battery", "brightness")]
+        if filtered != data["statusItems"]:
+            data["statusItems"] = filtered
+    data["schemaVersion"] = 4
+    changed = True
+elif (not existed) and is_laptop:
+    data["schemaVersion"] = 4
+    data["statusItems"] = ["clipboard", "layout", "volume", "brightness", "network", "bluetooth", "battery", "clock"]
+    changed = True
+if changed:
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=4)
+        f.write("\n")
+    os.replace(tmp, path)
+PY
+fi
+
+# Weather location (opt-in IP geolocation or manual location; skipped with --yes / non-TTY).
 if (( ! YES )) && [[ -t 0 ]] && ! grep -q '"weatherAutoLocation"' "$cfg_file" 2>/dev/null; then
   echo
   info "Weather widget (Calendar menu — privacy-first, off by default):"
@@ -1174,6 +1289,7 @@ printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky screenshot"      "$C_RESET" "froze
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter"         "$C_RESET" "set up Quicky Login Manager with greetd (--disable to turn off)"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter-preview" "$C_RESET" "preview the login screen safely (Esc to close)"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky uninstall"       "$C_RESET" "completely remove quicky-shell, hooks & greeter (--keep-config)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky help"            "$C_RESET" "show TUI command, IPC & keybind reference"
 echo
 printf '  %sMangoWM keybinds%s %s(%s)%s:\n' "$C_BOLD" "$C_RESET" "$C_DIM" "$mango_quicky" "$C_RESET"
 printf '    Super (start menu) | Super+D (launcher) | Super+Escape (settings)\n'

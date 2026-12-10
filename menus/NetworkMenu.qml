@@ -108,12 +108,17 @@ DropdownPopup {
         }
 
         StyledText {
-            visible: !NetworkService.live && !NetworkService.wifiEnabled
-            Layout.fillWidth: true
-            text: "Wi-Fi is off by default — toggle Wi-Fi above or enable in Settings → System"
-            dim: true
-            wrapMode: Text.WordWrap
-            font.pixelSize: Theme.menuFontSizeSmall
+            visible: NetworkService.conflictWarning !== ""
+            Layout.fillWidth: true; text: NetworkService.conflictWarning
+            color: Theme.urgent; wrapMode: Text.WordWrap; font.pixelSize: Theme.menuFontSizeSmall
+        }
+
+        StyledText {
+            visible: !NetworkService.wifiEnabled && NetworkService.conflictWarning === ""
+            Layout.fillWidth: true; dim: true; wrapMode: Text.WordWrap; font.pixelSize: Theme.menuFontSizeSmall
+            text: !NetworkService.live ? "Wi-Fi is off by default — toggle above or enable in Settings → System"
+                : NetworkService.backend === "none" ? "No active Wi-Fi daemon detected (NetworkManager or iwd)"
+                : "Backend: " + NetworkService.backendLabel
         }
 
         RowLayout {
@@ -177,20 +182,14 @@ DropdownPopup {
 
         StyledText {
             visible: NetworkService.wifiEnabled && root.shownNetworks.length === 0
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: NetworkService.scanning ? "Scanning…" : "No networks found"
-            dim: true
+            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+            text: NetworkService.scanning ? "Scanning…" : "No networks found"; dim: true
         }
 
         MenuButton {
             visible: NetworkService.wifiEnabled && NetworkService.connected
-            Layout.fillWidth: true
-            icon: "wifi-off"
-            text: "Disconnect"
-            danger: true
-            enabled: !NetworkService.busy
-            onClicked: NetworkService.disconnect()
+            Layout.fillWidth: true; icon: "wifi-off"; text: "Disconnect"; danger: true
+            enabled: !NetworkService.busy; onClicked: NetworkService.disconnect()
         }
     }
 }

@@ -16,6 +16,7 @@ PanelWindow {
     readonly property string widgetType: widgetData ? String(widgetData.type ?? "") : ""
     readonly property var widgetMeta: WidgetRegistry.meta(win.widgetType)
     readonly property bool interactive: Boolean(widgetMeta && widgetMeta.interactive)
+    readonly property bool frosted: Boolean(widgetMeta && widgetMeta.frosted)
     readonly property real widgetScale: widgetData ? Number(widgetData.scale ?? 1.0) : 1.0
     readonly property string screenName: targetScreen ? targetScreen.name : ""
     readonly property real screenW: targetScreen ? targetScreen.width : 1920
@@ -43,8 +44,10 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "quicky-widget"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    BackgroundEffect.blurRegion: win.frosted && Theme.menuFrosted && win.visible ? blurRegion : null
 
     Region { id: emptyMask }
+    Region { id: blurRegion; item: contentLoader }
 
     Loader {
         id: contentLoader

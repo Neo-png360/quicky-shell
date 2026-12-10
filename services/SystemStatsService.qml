@@ -4,19 +4,19 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// CPU / RAM usage from /proc (FileView), NVIDIA GPU from `nvidia-smi`.
-// Polls only while something uses it: badges/menus call acquire(kind) / release(kind).
-// The GPU is NOT queried while the nvidia driver has it runtime-suspended (hybrid laptops):
-// nvidia-smi would wake the dGPU and drain the battery; it then reports `gpuSleeping`.
+// CPU / RAM usage & CPU temp from /proc and sysfs (FileView), NVIDIA GPU from `nvidia-smi`.
+// Polls only while acquired: badges/menus call acquire(kind) / release(kind).
+// Skips nvidia-smi while the dGPU is runtime-suspended so hybrid laptops stay asleep.
 Singleton {
     id: root
 
     readonly property real cpu: _cpu                                  // 0..100
     readonly property int cpuThreads: _threads
+    readonly property int cpuTemp: _cpuTemp                           // °C (-1 if unavailable)
     readonly property real ram: _memTotal > 0 ? (_memTotal - _memAvail) / _memTotal * 100 : 0
     readonly property real ramUsedGiB: (_memTotal - _memAvail) / 1048576
     readonly property real ramTotalGiB: _memTotal / 1048576
-    readonly property bool gpuAvailable: !_gpuMissing                  // nvidia-smi could be started
+    readonly property bool gpuAvailable: !_gpuMissing
     readonly property bool gpuSleeping: _gpuSleeping
     readonly property real gpu: _gpuSleeping ? 0 : _gpuUtil
     readonly property int gpuMemUsedMiB: _gpuMemUsed
@@ -27,10 +27,13 @@ Singleton {
 
     property real _cpu: 0
     property int _threads: 0
-    property real _prevTotal: 0                 // jiffies from the previous sample
+    property int _cpuTemp: -1
+    property string _cpuTempPath: ""
+    property bool _cpuTempProbed: false
+    property real _prevTotal: 0
     property real _prevIdle: 0
-    property real _memTotal: 0                  // kB
-    property real _memAvail: 0                  // kB
+    property real _memTotal: 0
+    property real _memAvail: 0
     property real _gpuUtil: 0
     property int _gpuMemUsed: 0
     property int _gpuMemTotal: 0
@@ -43,34 +46,32 @@ Singleton {
     property int _gpuUsers: 0
 
     // kind: "cpu" | "ram" | "gpu" | "all"
-    function acquire(kind) {
-        root._count(kind, 1);
-        root._tick(kind);
-    }
-    function release(kind) {
-        root._count(kind, -1);
-    }
+    function acquire(kind) { root._count(kind, 1); root._tick(kind); }
+    function release(kind) { root._count(kind, -1); }
 
     function _count(kind, d) {
-        if (kind === "cpu" || kind === "all")
-            root._cpuUsers = Math.max(0, root._cpuUsers + d);
-        if (kind === "ram" || kind === "all")
-            root._ramUsers = Math.max(0, root._ramUsers + d);
-        if (kind === "gpu" || kind === "all")
-            root._gpuUsers = Math.max(0, root._gpuUsers + d);
+        if (kind === "cpu" || kind === "all") root._cpuUsers = Math.max(0, root._cpuUsers + d);
+        if (kind === "ram" || kind === "all") root._ramUsers = Math.max(0, root._ramUsers + d);
+        if (kind === "gpu" || kind === "all") root._gpuUsers = Math.max(0, root._gpuUsers + d);
     }
 
     function _tick(kind) {
         const all = !kind || kind === "all";
-        if (root._cpuUsers > 0 && (all || kind === "cpu"))
+        if (root._cpuUsers > 0 && (all || kind === "cpu")) {
             statFile.reload();
+            if (root._cpuTempPath !== "")
+                cpuTempFile.reload();
+            else if (!root._cpuTempProbed && !cpuTempProbe.running) {
+                root._cpuTempProbed = true;
+                cpuTempProbe.running = true;
+            }
+        }
         if (root._ramUsers > 0 && (all || kind === "ram"))
             memFile.reload();
         if (root._gpuUsers > 0 && (all || kind === "gpu") && !root._gpuMissing && !gpuProc.running)
             gpuProc.running = true;
     }
 
-    // First line: "cpu  user nice system idle iowait irq softirq steal …" (jiffies since boot).
     function _parseStat(text) {
         const s = String(text ?? "");
         const nl = s.indexOf("\n");
@@ -78,8 +79,7 @@ Singleton {
         if (root._threads === 0)
             root._threads = (s.match(/^cpu\d+\s/gm) ?? []).length;
         const f = first.trim().split(/\s+/).slice(1, 9).map(Number);
-        if (f.length < 5 || f.some(isNaN))
-            return;
+        if (f.length < 5 || f.some(isNaN)) return;
         const total = f.reduce((a, b) => a + b, 0);
         const idle = f[3] + f[4];
         if (root._prevTotal > 0 && total > root._prevTotal)
@@ -88,29 +88,27 @@ Singleton {
         root._prevIdle = idle;
     }
 
+    function _parseCpuTemp(text) {
+        const raw = Number(String(text ?? "").trim());
+        if (!isFinite(raw) || raw <= 0) return;
+        const c = raw > 1000 ? Math.round(raw / 1000) : Math.round(raw);
+        if (c > 0 && c < 150) root._cpuTemp = c;
+    }
+
     function _parseMem(text) {
         const s = String(text ?? "");
         root._memTotal = Number((/^MemTotal:\s+(\d+)/m.exec(s) ?? [0, 0])[1]);
         root._memAvail = Number((/^MemAvailable:\s+(\d+)/m.exec(s) ?? [0, 0])[1]);
     }
 
-    // "SUSPENDED" when runtime-suspended, "MISSING" when nvidia-smi absent, else CSV line:
-    // "45, 1234, 6144, 52, NVIDIA GeForce RTX 3060 Laptop GPU"
     function _parseGpu(text) {
         const line = String(text ?? "").split("\n").map(l => l.trim()).find(l => l !== "") ?? "";
-        if (line === "SUSPENDED") {
-            root._gpuSleeping = true;
-            return;
-        }
-        if (line === "MISSING") {
-            root._gpuMissing = true;
-            return;
-        }
+        if (line === "SUSPENDED") { root._gpuSleeping = true; return; }
+        if (line === "MISSING") { root._gpuMissing = true; return; }
         root._gpuSleeping = false;
         const f = line.split(",").map(x => x.trim());
-        if (f.length < 5)
-            return;
-        const n = v => isNaN(Number(v)) ? 0 : Number(v);              // "[N/A]" → 0
+        if (f.length < 5) return;
+        const n = v => isNaN(Number(v)) ? 0 : Number(v);
         root._gpuUtil = n(f[0]);
         root._gpuMemUsed = n(f[1]);
         root._gpuMemTotal = n(f[2]);
@@ -118,20 +116,48 @@ Singleton {
         root._gpuName = f.slice(4).join(",");
     }
 
+    FileView { id: statFile; path: "/proc/stat"; onLoaded: root._parseStat(statFile.text()) }
+    FileView { id: memFile; path: "/proc/meminfo"; onLoaded: root._parseMem(memFile.text()) }
     FileView {
-        id: statFile
-        path: "/proc/stat"
-        onLoaded: root._parseStat(statFile.text())
+        id: cpuTempFile
+        path: root._cpuTempPath
+        printErrors: false
+        onLoaded: root._parseCpuTemp(cpuTempFile.text())
     }
 
-    FileView {
-        id: memFile
-        path: "/proc/meminfo"
-        onLoaded: root._parseMem(memFile.text())
+    // One-shot sysfs CPU thermal sensor discovery (AMD k10temp/zenpower, Intel coretemp, thermal_zone).
+    // Once located, cpuTempFile reads it in-process with zero forks per poll.
+    Process {
+        id: cpuTempProbe
+        command: ["sh", "-c",
+            "pick() { [ -r \"$1\" ] && { echo \"$1\"; exit 0; }; }; " +
+            "for drv in k10temp zenpower coretemp cpu_thermal thinkpad dell_smm asus-ec-sensors nct6775 it87 acpitz; do " +
+            "  for h in /sys/class/hwmon/hwmon*; do " +
+            "    [ -r \"$h/name\" ] || continue; read -r n < \"$h/name\" 2>/dev/null || continue; " +
+            "    [ \"$n\" = \"$drv\" ] || continue; " +
+            "    for lf in \"$h\"/temp*_label; do " +
+            "      [ -r \"$lf\" ] || continue; read -r l < \"$lf\" 2>/dev/null || continue; " +
+            "      case \"$l\" in Tctl|Tdie|'Package id 0'|CPU|CPUTIN) pick \"${lf%_label}_input\" ;; esac; " +
+            "    done; " +
+            "    pick \"$h/temp1_input\"; " +
+            "  done; " +
+            "done; " +
+            "for tz in /sys/class/thermal/thermal_zone*; do " +
+            "  [ -r \"$tz/type\" ] || continue; read -r t < \"$tz/type\" 2>/dev/null || continue; " +
+            "  case \"$t\" in x86_pkg_temp|TCPU|cpu-thermal|acpitz) pick \"$tz/temp\" ;; esac; " +
+            "done; exit 0"]
+        environment: ({ LC_ALL: "C" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = String(this.text ?? "").trim().split("\n")[0] ?? "";
+                if (p.startsWith("/sys/")) {
+                    root._cpuTempPath = p;
+                    cpuTempFile.reload();
+                }
+            }
+        }
     }
 
-    // Single process: checks NVIDIA runtime PM with shell `read` (no `cat` fork) before exec'ing
-    // nvidia-smi, halving process forks while still never waking a suspended dGPU.
     Process {
         id: gpuProc
         command: ["sh", "-c",
@@ -144,10 +170,7 @@ Singleton {
             "exec nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,name --format=csv,noheader,nounits"]
         environment: ({ LC_ALL: "C" })
         stdout: StdioCollector { onStreamFinished: root._parseGpu(this.text) }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0 && root._gpuName === "")
-                root._gpuMissing = true;
-        }
+        onExited: (exitCode, exitStatus) => { if (exitCode !== 0 && root._gpuName === "") root._gpuMissing = true; }
     }
 
     Timer {

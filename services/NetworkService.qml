@@ -4,13 +4,19 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "network"
+import "network/NetworkCommands.js" as NetCmd
 
-// Wi-Fi + wired state. Wi-Fi is off until ConfigService.options.liveNetwork is true (or toggled
-// on from NetworkMenu), then nmcli polls Wi-Fi; Ethernet (WiredStatus) stays active via sysfs.
+// Multi-backend Wi-Fi + wired state. Auto-detects whichever daemon is already active
+// (NetworkManager via nmcli, or iwd via iwctl) without conflicting with preinstalled stacks,
+// and exposes `conflictWarning` if competing network daemons are running simultaneously.
 Singleton {
     id: root
 
     readonly property bool live: ConfigService.options.liveNetwork
+    readonly property string backend: _backend                 // "nm" | "iwd" | "none"
+    readonly property string backendLabel: _backendLabel
+    readonly property string wifiDevice: _wifiDevice
+    readonly property string conflictWarning: _conflictWarning
     readonly property bool wiredConnected: wired.connected
     readonly property string wiredName: wired.connection
     readonly property bool wifiEnabled: _wifiEnabled
@@ -22,43 +28,57 @@ Singleton {
     readonly property bool scanning: _scanning
     readonly property bool busy: _busy
 
-    // No fake networks: without liveNetwork Wi-Fi stays off and the list is empty.
-    property var _networks: []                 // always replaced, never mutated in place
+    property var _networks: []
     property bool _wifiEnabled: false
     property bool _scanning: false
     property bool _busy: false
     property string _actionText: ""
-    property bool _broken: false               // nmcli could not be started: keep current state
+    property string _backend: "none"
+    property string _backendLabel: "Detecting…"
+    property string _wifiDevice: ""
+    property string _conflictWarning: ""
+    property bool _probed: false
+    property bool _broken: false
     property bool _warned: false
     property int _menuOpenCount: 0
     property string _lastListText: ""
-    readonly property bool _polling: live && !_broken
+    readonly property bool _polling: live && !_broken && (_backend === "nm" || (_backend === "iwd" && _wifiDevice !== ""))
     readonly property bool _detailActive: _menuOpenCount > 0
     readonly property bool _needed: _detailActive || ConfigService.statusBadgeShown("network")
 
+    Component.onCompleted: root.redetect()
     onLiveChanged: {
         root._broken = root._warned = false;
         root._lastListText = "";
         if (!root.live) { root._networks = []; root._wifiEnabled = false; }
+        else root.redetect();
     }
     onWiredConnectedChanged: if (!root.wiredConnected && root._polling && root._needed) root.refresh()
+
+    function redetect() { if (!detectProc.running) detectProc.running = true; }
 
     function setMenuOpen(open) {
         const prev = root._menuOpenCount;
         root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
-        if (prev === 0 && root._menuOpenCount > 0) root.refresh();
+        if (prev === 0 && root._menuOpenCount > 0) {
+            if (!root._probed || root._backend === "none" || root._conflictWarning !== "") root.redetect();
+            else root.refresh();
+        }
     }
 
     function setWifiEnabled(b) {
         if (b && !root.live) ConfigService.set("liveNetwork", true);
-        if (root._polling && !root._run(["nmcli", "radio", "wifi", b ? "on" : "off"])) return;
+        const cmd = NetCmd.setWifiCmd(root._backend, root._wifiDevice, !!b);
+        if (root._polling && cmd.length > 0 && !root._run(cmd)) return;
         root._wifiEnabled = !!b;
+        if (b && !root._polling) root.redetect();
     }
     function toggleWifi() { root.setWifiEnabled(!root._wifiEnabled); }
 
     function scan() {
         if (root._scanning || !root._wifiEnabled) return;
-        if (root._polling && !root._run(["nmcli", "device", "wifi", "rescan"])) return;
+        const cmd = NetCmd.scanCmd(root._backend, root._wifiDevice);
+        if (root._polling && cmd.length > 0 && !root._run(cmd)) return;
         root._scanning = true;
         scanTimer.restart();
     }
@@ -66,25 +86,29 @@ Singleton {
     function connect(ssid) {
         const name = String(ssid ?? "");
         if (name === "" || !root._wifiEnabled) return;
-        if (root._polling) root._run(["nmcli", "device", "wifi", "connect", name]);
-        else root._networks = root._sorted(root._networks.map(n => Object.assign({}, n, { active: n.ssid === name })));
+        const cmd = NetCmd.connectCmd(root._backend, root._wifiDevice, name);
+        if (root._polling && cmd.length > 0) root._run(cmd);
     }
 
     function disconnect() {
         const name = root.ssid;
         if (name === "") return;
-        if (root._polling) root._run(["nmcli", "connection", "down", "id", name]);
-        else root._networks = root._networks.map(n => Object.assign({}, n, { active: false }));
+        const cmd = NetCmd.disconnectCmd(root._backend, root._wifiDevice, name);
+        if (root._polling && cmd.length > 0) root._run(cmd);
     }
 
     function _startList() {
         if (!root._wifiEnabled || listProc.running) return;
-        listProc.outText = null; listProc.code = -1; listProc.running = true;
+        const cmd = NetCmd.listCmd(root._backend, root._wifiDevice);
+        if (cmd.length === 0) return;
+        listProc.outText = null; listProc.code = -1;
+        listProc.command = cmd; listProc.running = true;
     }
 
     function refresh() {
         if (!root._polling || (!root._detailActive && root.wiredConnected)) return;
-        if (!radioProc.running) radioProc.running = true;
+        const rcmd = NetCmd.radioCmd(root._backend, root._wifiDevice);
+        if (rcmd.length > 0 && !radioProc.running) { radioProc.command = rcmd; radioProc.running = true; }
         root._startList();
     }
 
@@ -95,93 +119,69 @@ Singleton {
         return true;
     }
 
-    function _warnOnce(msg) {
-        if (!root._warned) console.warn("[NetworkService]", msg, "- keeping current state");
-        root._warned = true;
-    }
+    function _warnOnce(msg) { if (!root._warned) console.warn("[NetworkService]", msg); root._warned = true; }
 
-    // Process.started never fires when the binary is missing: detect that and stop polling.
     function _checkStart(proc) {
         if (proc.running) return;
-        if (!proc.began) { root._warnOnce("could not start nmcli (is NetworkManager installed?)"); root._broken = true; root._wifiEnabled = false; }
+        if (!proc.began) { root._warnOnce("could not start " + root._backendLabel); root._broken = true; root._wifiEnabled = false; }
         proc.began = false;
     }
 
+    function _applyDetect(text) {
+        const d = NetCmd.parseDetect(text);
+        root._probed = true;
+        root._backend = d.backend;
+        root._backendLabel = d.backendLabel;
+        root._wifiDevice = d.wifiDevice;
+        root._conflictWarning = d.conflict;
+        root._broken = false;
+        if (d.conflict !== "") root._warnOnce(d.conflict);
+        if (root._polling && root._needed) root.refresh();
+    }
+
     function _parseRadio(text) {
-        const s = String(text ?? "").trim();
-        if (root._busy || (s !== "enabled" && s !== "disabled" && s !== "missing")) return;
+        const state = NetCmd.parseRadio(root._backend, text);
+        if (root._busy || state === null) return;
         const was = root._wifiEnabled;
-        root._wifiEnabled = s === "enabled";
+        root._wifiEnabled = state;
         if (!was && root._wifiEnabled) root._startList();
     }
 
-    // Apply the list once BOTH the output and the exit code have arrived (their order may vary).
     function _applyList() {
         if (listProc.outText === null || listProc.code < 0) return;
         const ok = listProc.code === 0, text = listProc.outText;
         listProc.outText = null; listProc.code = -1;
-        if (!ok) { root._warnOnce("`nmcli device wifi list` failed"); return; }
+        if (!ok) { root._warnOnce("Wi-Fi scan list failed on " + root._backendLabel); return; }
         if (root._busy || text === root._lastListText) return;
         root._lastListText = text;
-        root._networks = root._parseList(text);
+        root._networks = NetCmd.parseList(root._backend, text);
     }
 
-    // nmcli -t: fields separated by ':'; literal ':' and '\' are escaped as '\:' and '\\'.
-    function _splitTerse(line) {
-        return line.replace(/\\\\/g, "\u0001").replace(/\\:/g, "\u0002").split(":")
-                   .map(s => s.replace(/\u0002/g, ":").replace(/\u0001/g, "\\"));
+    Process {
+        id: detectProc
+        command: NetCmd.detectCmd; environment: ({ LC_ALL: "C.UTF-8" })
+        stdout: StdioCollector { onStreamFinished: root._applyDetect(this.text) }
     }
-
-    // ACTIVE:SSID:SIGNAL:SECURITY -> unique SSIDs (strongest kept), active first, then by signal.
-    function _parseList(text) {
-        const best = {};
-        for (const line of String(text ?? "").split("\n")) {
-            const f = root._splitTerse(line.replace(/\r$/, ""));
-            if (f.length < 4 || f[1] === "") continue;
-            const sec = f[3].trim();
-            const e = { ssid: f[1], strength: Math.max(0, Math.min(100, parseInt(f[2], 10) || 0)),
-                        secure: sec !== "" && sec !== "--", active: f[0] === "yes" };
-            const p = Object.prototype.hasOwnProperty.call(best, e.ssid) ? best[e.ssid] : null;
-            best[e.ssid] = p ? Object.assign({}, e.strength > p.strength ? e : p, { active: e.active || p.active }) : e;
-        }
-        return root._sorted(Object.keys(best).map(k => best[k]));
-    }
-
-    function _sorted(list) {
-        return list.slice().sort((a, b) => (b.active - a.active) || (b.strength - a.strength));
-    }
-
     Process {
         id: radioProc
-        property bool began: false
-        command: ["nmcli", "-t", "-f", "WIFI", "radio"]
-        environment: ({ LC_ALL: "C.UTF-8" })
+        property bool began: false; environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: root._parseRadio(this.text) }
-        onStarted: radioProc.began = true
-        onRunningChanged: root._checkStart(radioProc)
+        onStarted: radioProc.began = true; onRunningChanged: root._checkStart(radioProc)
     }
-
     Process {
         id: listProc
-        property bool began: false
-        property var outText: null
-        property int code: -1
-        command: ["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no"]
+        property bool began: false; property var outText: null; property int code: -1
         environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: { listProc.outText = this.text; root._applyList(); } }
         onStarted: listProc.began = true
         onExited: (exitCode, exitStatus) => { listProc.code = exitCode; root._applyList(); }
         onRunningChanged: root._checkStart(listProc)
     }
-
     Process {
         id: actionProc
-        property bool began: false
-        environment: ({ LC_ALL: "C.UTF-8" })
+        property bool began: false; environment: ({ LC_ALL: "C.UTF-8" })
         onStarted: actionProc.began = true
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) console.warn("[NetworkService]", root._actionText, "exited with code", exitCode);
-        }
+        onExited: (exitCode, exitStatus) => { if (exitCode !== 0) console.warn("[NetworkService]", root._actionText, "exited", exitCode); }
         onRunningChanged: {
             root._checkStart(actionProc);
             if (actionProc.running) return;
@@ -192,5 +192,5 @@ Singleton {
 
     Timer { id: scanTimer; interval: 2500; onTriggered: { root._scanning = false; root._lastListText = ""; root.refresh(); } }
     Timer { interval: root._detailActive ? 10000 : 20000; repeat: true; triggeredOnStart: true; running: root._polling && root._needed; onTriggered: root.refresh() }
-    WiredStatus { id: wired; active: root._needed; useNm: root.live; detailActive: root._detailActive }
+    WiredStatus { id: wired; active: root._needed; useNm: root.live && root.backend === "nm"; detailActive: root._detailActive }
 }

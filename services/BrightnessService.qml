@@ -40,8 +40,10 @@ Singleton {
     function changeBrightness(delta) {
         const d = Number(delta) || 0;
         if (!root.available) {
-            if (!root._missing)
+            if (!root._missing) {
                 root._pendingDelta += d;
+                root.refresh();
+            }
             return;
         }
         root.setBrightness(root._value + d);
@@ -138,8 +140,11 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Probe once on startup; only keep polling when the brightness badge is on the bar.
-    Component.onCompleted: root.refresh()
+    readonly property bool badgeShown: ConfigService.statusBadgeShown("brightness")
+    onBadgeShownChanged: if (root.badgeShown) root.refresh()
+
+    // Probe on startup only if the brightness badge is enabled (avoids wasted fork on desktop PCs).
+    Component.onCompleted: if (root.badgeShown) root.refresh()
 
     Timer {
         interval: 3000

@@ -7,7 +7,7 @@
 var maxTags = 9;                  // hard cap on workspace tags shown in the bar
 
 var values = {
-    schemaVersion: 3,             // one-time layout migrations
+    schemaVersion: 4,             // one-time layout migrations
 
     // ── Dimensions ─────────────────────────────────────────────
     barHeight: 34,            // 30..42 px, island height
@@ -54,7 +54,9 @@ var values = {
     layoutCenter: ["launcher", "window", "spotify"],
     layoutRight: ["monitor", "status", "power"],
     monitorItems: ["cpu", "ram", "gpu"],
-    statusItems: ["clipboard", "layout", "volume", "brightness", "network", "bluetooth", "battery", "clock"],
+    // Laptop features (brightness, battery) are off by default on desktop PCs;
+    // install.sh enables them automatically on laptops and FeaturesTab toggles them anytime.
+    statusItems: ["clipboard", "layout", "volume", "network", "bluetooth", "clock"],
     statsInterval: 2000,          // ms between CPU/RAM/GPU samples (1000..10000)
     terminal: "",                 // launcher: terminal for Terminal=true apps ("" = auto-detect $TERMINAL or any installed terminal)
     notificationsEnabled: true,   // own the DBus notification daemon (turn off for mako/dunst/noctalia)
@@ -112,6 +114,15 @@ function clone(v) {
     return JSON.parse(JSON.stringify(v));
 }
 
+function defaultStatusItems(hasBrightness, hasBattery) {
+    var out = values.statusItems.slice();
+    if (hasBrightness && out.indexOf("brightness") < 0)
+        out.splice(Math.max(0, out.indexOf("network")), 0, "brightness");
+    if (hasBattery && out.indexOf("battery") < 0)
+        out.splice(Math.max(0, out.indexOf("clock")), 0, "battery");
+    return out;
+}
+
 function hasIsland(adapter, id) {
     return [adapter.layoutLeft, adapter.layoutCenter, adapter.layoutRight]
         .some(function(arr) { return Array.from(arr || []).indexOf(id) >= 0; });
@@ -157,7 +168,7 @@ function migrate(adapter) {
             else l.push("tray");
             adapter.layoutLeft = l;
         }
-        adapter.schemaVersion = values.schemaVersion;
+        adapter.schemaVersion = 3;
     }
 
     if (adapter.themeWallpaper === "assets/wallpapers/pink.png")

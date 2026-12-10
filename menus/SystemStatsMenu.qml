@@ -93,7 +93,10 @@ DropdownPopup {
             icon: "cpu"
             label: "CPU"
             value: root.visible ? Math.round(SystemStatsService.cpu) + "%" : ""
-            detail: root.visible && SystemStatsService.cpuThreads > 0 ? SystemStatsService.cpuThreads + " threads" : ""
+            detail: !root.visible ? ""
+                  : [SystemStatsService.cpuThreads > 0 ? SystemStatsService.cpuThreads + " threads" : "",
+                     SystemStatsService.cpuTemp > 0 ? SystemStatsService.cpuTemp + " °C" : ""]
+                    .filter(s => s !== "").join(" · ")
             fraction: root.visible ? SystemStatsService.cpu / 100 : 0
         }
 

@@ -143,13 +143,19 @@ ColumnLayout {
         }
 
         StyledText {
-            visible: !NetworkService.live && !NetworkService.wifiEnabled
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: "Click Wi-Fi above to turn it on"
-            dim: true
-            font.pixelSize: Theme.menuFontSizeSmall
+            visible: NetworkService.conflictWarning !== ""
+            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap; text: NetworkService.conflictWarning
+            color: Theme.urgent; font.pixelSize: Theme.menuFontSizeSmall
+        }
+
+        StyledText {
+            visible: !NetworkService.wifiEnabled && NetworkService.conflictWarning === ""
+            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+            text: !NetworkService.live ? "Click Wi-Fi above to turn it on"
+                : NetworkService.backend === "none" ? "No active Wi-Fi daemon (NetworkManager or iwd)"
+                : "Backend: " + NetworkService.backendLabel
+            dim: true; font.pixelSize: Theme.menuFontSizeSmall
         }
 
         Repeater {

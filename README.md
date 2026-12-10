@@ -17,7 +17,7 @@ pull-down menu.
 - `qt6-svg` (installed), `qt6-declarative` (installed)
 - `mangowm` with `mmsg` (installed, 0.19.9)
 - Audio: `wireplumber` (`wpctl`, PipeWire) **or** `libpulse` (`pactl`, PulseAudio / pipewire-pulse) — auto-detected
-- Wi-Fi + ethernet icon: `networkmanager` (`nmcli`)
+- Wi-Fi + ethernet icon: `networkmanager` (`nmcli`) **or** `iwd` (`iwctl`) — auto-detected so `install.sh` never conflicts with an existing network daemon; ethernet always works via sysfs
 - Brightness & battery (optional, laptops only): `brightnessctl` and `upower` (UPower daemon, DBus). `install.sh` skips both (and `power-profiles-daemon`) on desktops.
 - Clipboard history (optional): `wl-clipboard` (`wl-paste` / `wl-copy`). Stores text and image history strictly in RAM (`tmpfs`, `$XDG_RUNTIME_DIR`), so everything wipes automatically on reboot.
 - System tray: built in (DBus `StatusNotifierItem` via `Quickshell.Services.SystemTray`, no extra packages). Appears as a floating island next to workspace tags whenever background apps run a tray icon, and auto-hides when empty.
@@ -74,7 +74,8 @@ quicky update
 quicky screenshot          # frozen region (also: copy | full | all | window | edit)
 quicky greeter             # set up Quicky Login Manager with greetd (--disable to turn off)
 quicky greeter-preview     # preview the login screen safely (Esc to close)
-quicky uninstall           # completely remove quicky-shell, hooks & greeter (--keep-config)
+quicky uninstall           # completely remove quicky-shell, hooks, greeter & Quicky-installed pkgs
+quicky help                # TUI command, IPC & keybind reference
 quicky kill
 ```
 Quickshell hot-reloads on save, so a restart is rarely needed. To see the bar alone, stop
@@ -122,7 +123,7 @@ Volume, Wi-Fi, keyboard layout and power run real commands. Turn any of them off
 | flag | runs |
 |---|---|
 | `liveAudio` | output + input volume/mute via `wpctl` (PipeWire) or `pactl` (PulseAudio); pick in the volume menu (`audioBackend`: auto / pipewire / pulseaudio) |
-| `liveNetwork` | `nmcli radio wifi`, `nmcli device wifi list/connect/rescan` |
+| `liveNetwork` | auto-detects active Wi-Fi daemon: `nmcli` (NetworkManager) or `iwctl` (iwd) without conflicting with preinstalled daemons |
 | `liveLayout` | `mmsg dispatch switch_keyboard_layout,<n>` (n from 1) and `mmsg watch keyboardlayout` |
 | `livePower` | `cmdLock`, `cmdSuspend`, `cmdLogout`, `cmdReboot`, `cmdShutdown` (editable strings) |
 | — (always) | `powerprofilesctl list/set` when power-profiles-daemon is installed (hidden otherwise) |

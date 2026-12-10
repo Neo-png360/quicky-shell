@@ -9,9 +9,10 @@ MenuCard {
     id: root
 
     property bool active: false
+    property real barHeight: Math.round(34 * Theme.fontScale)
     property bool _acquired: false
 
-    readonly property real maxBarHeight: Math.round(34 * Theme.fontScale)
+    readonly property real maxBarHeight: barHeight
     readonly property int count: CavaService.barCount
 
     function _syncHold(on) {

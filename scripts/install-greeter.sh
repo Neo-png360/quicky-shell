@@ -186,6 +186,9 @@ PY
   QUICKY_GREETER_STATE="$STATE_DIR" bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src"
 }
 
+GREETD_WAS_INSTALLED=0
+PREV_DMS_LIST=""
+
 ensure_greetd_installed() {
   [[ -n "$ROOT" ]] && return 0
   if command -v greetd >/dev/null 2>&1; then
@@ -202,6 +205,7 @@ ensure_greetd_installed() {
     echo "Error: cannot install greetd automatically (no paru/yay/pacman)." >&2
     exit 1
   fi
+  GREETD_WAS_INSTALLED=1
 }
 
 ensure_greeter_user() {
@@ -253,11 +257,39 @@ PLYMOUTH_DROPIN
   rm -f "$tmp_dropin"
 }
 
+record_greeter_manifest() {
+  local shell_dir="$1"
+  local state_manifest="$STATE_DIR/install-manifest"
+  local tmp_m
+  tmp_m="$(mktemp)"
+  # Preserve earlier facts if greeter is re-installed over itself.
+  if [[ -f "$state_manifest" ]]; then
+    cat "$state_manifest" >"$tmp_m"
+  fi
+  if (( GREETD_WAS_INSTALLED )) && ! grep -qx 'PKG=greetd' "$tmp_m" 2>/dev/null; then
+    printf 'PKG=greetd\n' >>"$tmp_m"
+  fi
+  if ! grep -q '^PREV_DMS=' "$tmp_m" 2>/dev/null; then
+    printf 'PREV_DMS=%s\n' "$PREV_DMS_LIST" >>"$tmp_m"
+  fi
+  run_root install -m 644 "$tmp_m" "$state_manifest"
+  if [[ -d "$shell_dir" && -w "$shell_dir" ]]; then
+    if (( GREETD_WAS_INSTALLED )) && ! grep -qx 'PKG=greetd' "$shell_dir/.quicky-manifest" 2>/dev/null; then
+      printf 'PKG=greetd\n' >>"$shell_dir/.quicky-manifest"
+    fi
+  fi
+  rm -f "$tmp_m"
+}
+
 switch_display_manager() {
   local other_dms=() dm
   while IFS= read -r dm; do
     [[ -n "$dm" ]] && other_dms+=("$dm")
   done < <(detect_dms 0)
+  if (( ${#other_dms[@]} > 0 )); then
+    local IFS=,
+    PREV_DMS_LIST="${other_dms[*]}"
+  fi
 
   if [[ -n "$ROOT" ]]; then
     # Sandbox verification mode: simulate disabling competing DM symlinks and enabling greetd.
@@ -305,6 +337,7 @@ case "$mode" in
     seed_initial_theme "$shell_dir" "$target_user"
     write_greetd_config
     switch_display_manager
+    record_greeter_manifest "$shell_dir"
     echo "  Quicky Login Manager installed. Recovery tip: press Ctrl+Alt+F2 for a TTY if needed."
     ;;
   --update-files)

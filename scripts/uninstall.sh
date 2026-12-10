@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
-# Completely removes Quicky Shell (Floating Islands), its MangoWM config hooks,
-# the `quicky` CLI launcher, and (if installed) Quicky Login Manager (greetd).
+# Completely removes Quicky Shell (Floating Islands), returning the system to its pre-install state:
+# stops Quicky & Quicky-spawned swaybg, removes MangoWM hooks & empty dirs, removes Quicky Login
+# Manager (greetd) & restores any previous DM (or bare TTY), disables systemd services enabled by
+# Quicky, optionally removes ONLY the exact packages Quicky itself installed (never preinstalled
+# programs), cleans empty Quickshell cache/state/config directories, and removes the `quicky` CLI.
 #
 # Usage:
 #   quicky uninstall [options]
 #   bash scripts/uninstall.sh [options]
 #
 # Options:
-#   --keep-config    save a backup copy of config.json before removing the shell folder
-#   -y, --yes        skip confirmation prompts
-#   --no-color       disable ANSI colors
-#   --dir <path>     override install directory (default: ~/.config/quickshell/quicky)
-#   --bin <path>     override launcher binary path
-#   -h, --help       show this help
+#   --keep-config      save a backup copy of config.json before removing the shell folder
+#   --keep-packages    skip removing packages that Quicky installed
+#   -y, --yes          skip confirmation prompts (also removes Quicky-installed packages unless --keep-packages)
+#   --no-color         disable ANSI colors
+#   --dir <path>       override install directory (default: ~/.config/quickshell/quicky)
+#   --bin <path>       override launcher binary path
+#   -h, --help         show this help
 
 set -euo pipefail
 
@@ -20,6 +24,7 @@ ROOT="${UNINSTALL_ROOT:-}"
 INSTALL_DIR="${INSTALL_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky}"
 BIN_PATH=""
 KEEP_CONFIG=0
+KEEP_PACKAGES=0
 YES=0
 USE_COLOR=1
 SELF_CLEANUP=0
@@ -27,14 +32,15 @@ SELF_PATH="$0"
 
 while (( $# > 0 )); do
   case "$1" in
-    --dir)          INSTALL_DIR="${2:-}"; shift 2 ;;
-    --bin)          BIN_PATH="${2:-}"; shift 2 ;;
-    --keep-config)  KEEP_CONFIG=1; shift ;;
-    -y|--yes)       YES=1; shift ;;
-    --no-color)     USE_COLOR=0; shift ;;
-    --self-cleanup) SELF_CLEANUP=1; shift ;;
-    -h|--help)      sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)              printf 'Unknown option: %s\nRun with --help to see available options.\n' "$1" >&2; exit 2 ;;
+    --dir)           INSTALL_DIR="${2:-}"; shift 2 ;;
+    --bin)           BIN_PATH="${2:-}"; shift 2 ;;
+    --keep-config)   KEEP_CONFIG=1; shift ;;
+    --keep-packages) KEEP_PACKAGES=1; shift ;;
+    -y|--yes)        YES=1; shift ;;
+    --no-color)      USE_COLOR=0; shift ;;
+    --self-cleanup)  SELF_CLEANUP=1; shift ;;
+    -h|--help)       sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *)               printf 'Unknown option: %s\nRun with --help to see available options.\n' "$1" >&2; exit 2 ;;
   esac
 done
 
@@ -64,8 +70,8 @@ hr_line() {
 }
 
 box_line() {
-  local bc="$1" tc="$2" text="$3" width="${4:-62}"
-  local pad=$(( width - 2 - ${#text} ))
+  local bc="$1" tc="$2" text="$3" width="${4:-64}"
+  local pad=$(( width - 1 - ${#text} ))
   (( pad < 0 )) && pad=0
   printf '%s%s%s %s%s%s%*s%s%s%s\n' \
     "$bc" "$BOX_V" "$C_RESET" "$tc" "$text" "$C_RESET" "$pad" "" "$bc" "$BOX_V" "$C_RESET"
@@ -127,19 +133,32 @@ is_safe_shell_dir() {
   case "$real_d" in
     ""|"/"|"$real_home"|"$real_cfg"|"$real_qs") return 1 ;;
   esac
-  [[ -f "$real_d/.quicky-shell-managed" ]] && return 0
+  [[ -f "$real_d/.floating-islands" || -f "$real_d/.quicky-shell-managed" ]] && return 0
   [[ -f "$real_d/shell.qml" && -f "$real_d/services/ConfigDefaults.js" ]] && return 0
   return 1
 }
 
-# ── Discover installed Quicky components ────────────────────────
-mango_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mango"
+# Packages that must NEVER be auto-uninstalled even if somehow listed in a manifest.
+is_protected_pkg() {
+  case "$1" in
+    systemd|bash|glibc|coreutils|pacman|sudo|linux|linux-*|filesystem|base|mango|mangowm|wayland|wlroots*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# ── Discover installed Quicky components & install manifests ────
+cfg_root="${XDG_CONFIG_HOME:-$HOME/.config}"
+cache_root="${XDG_CACHE_HOME:-$HOME/.cache}"
+state_root="${XDG_STATE_HOME:-$HOME/.local/state}"
+data_root="${XDG_DATA_HOME:-$HOME/.local/share}"
+
+mango_dir="$cfg_root/mango"
 mango_cfg_dir="$mango_dir/cfg"
 mango_main="$mango_dir/config.conf"
 mango_quicky="$mango_cfg_dir/quicky-quickshell.conf"
 mango_theme="$mango_cfg_dir/quicky-theme.conf"
 mango_cursor="$mango_cfg_dir/quicky-cursor.conf"
-user_greeter_state="${XDG_STATE_HOME:-$HOME/.local/state}/quicky-greeter"
+user_greeter_state="$state_root/quicky-greeter"
 
 greeter_share="${ROOT}/usr/share/quicky-greeter"
 greeter_etc="${ROOT}/etc/quicky-greeter"
@@ -177,32 +196,76 @@ fi
 has_user_state=0
 [[ -d "$user_greeter_state" ]] && has_user_state=1
 
+# Parse manifests written by install.sh & install-greeter.sh (exact packages/services Quicky added).
+declare -a manifest_pkgs=()
+declare -a manifest_svcs=()
+declare -A seen_pkg=()
+declare -A seen_svc=()
+prev_dms_recorded=0
+prev_dms_val=""
+
+for mf in "$INSTALL_DIR/.quicky-manifest" "$greeter_var/install-manifest"; do
+  [[ -f "$mf" && -r "$mf" ]] || continue
+  while IFS='=' read -r k v; do
+    [[ -z "$k" || "$k" == \#* ]] && continue
+    case "$k" in
+      PKG)
+        [[ -z "$v" ]] && continue
+        is_protected_pkg "$v" && continue
+        if [[ -z "${seen_pkg[$v]+x}" ]]; then
+          if [[ -n "$ROOT" ]] || ! command -v pacman >/dev/null 2>&1 || pacman -Qq "$v" >/dev/null 2>&1; then
+            seen_pkg["$v"]=1
+            manifest_pkgs+=("$v")
+          fi
+        fi
+        ;;
+      SVC)
+        [[ -z "$v" ]] && continue
+        if [[ -z "${seen_svc[$v]+x}" ]]; then
+          seen_svc["$v"]=1
+          manifest_svcs+=("$v")
+        fi
+        ;;
+      PREV_DMS)
+        prev_dms_recorded=1
+        prev_dms_val="$v"
+        ;;
+    esac
+  done <"$mf"
+done
+
 # ── Banner & Plan ───────────────────────────────────────────────
-rule="$(hr_line 62)"
+rule="$(hr_line 64)"
 echo
 printf '%s%s%s%s%s\n' "$C_RED" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_RED" "$C_BOLD" "Floating Islands (quicky-shell) — Uninstall" 62
+box_line "$C_RED" "$C_BOLD" "Floating Islands (quicky-shell) — Full Uninstall" 64
 printf '%s%s%s%s%s\n' "$C_RED" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
 
-if (( ! has_shell && ${#bin_targets[@]} == 0 && ! has_mango && ! has_greeter && ! has_user_state )); then
+if (( ! has_shell && ${#bin_targets[@]} == 0 && ! has_mango && ! has_greeter && ! has_user_state && ${#manifest_pkgs[@]} == 0 && ${#manifest_svcs[@]} == 0 )); then
   info "Nothing to remove — quicky-shell does not appear to be installed."
   exit 0
 fi
 
-printf '  %sThe following items will be removed:%s\n' "$C_BOLD" "$C_RESET"
-(( has_shell )) && printf '    %s Shell directory:       %s\n' "$SYM_BULLET" "$INSTALL_DIR"
+printf '  %sThe following Quicky items will be removed:%s\n' "$C_BOLD" "$C_RESET"
+(( has_shell )) && printf '    %s Shell directory:       %s (+ empty parent & Quickshell caches)\n' "$SYM_BULLET" "$INSTALL_DIR"
 (( KEEP_CONFIG && has_shell )) && [[ -f "$INSTALL_DIR/config.json" ]] && \
-  printf '    %s Config backup:         %s/quicky-config.backup.json\n' "$SYM_BULLET" "${XDG_CONFIG_HOME:-$HOME/.config}"
+  printf '    %s Config backup:         %s/quicky-config.backup.json\n' "$SYM_BULLET" "$cfg_root"
 for b in "${bin_targets[@]+"${bin_targets[@]}"}"; do
   printf '    %s Launcher command:      %s\n' "$SYM_BULLET" "$b"
 done
 (( has_mango )) && printf '    %s MangoWM hooks:         %s/quicky-*.conf & source line in config.conf\n' "$SYM_BULLET" "$mango_cfg_dir"
 (( has_user_state )) && printf '    %s Session logs:          %s\n' "$SYM_BULLET" "$user_greeter_state"
-(( has_greeter )) && printf '    %s Login manager (greetd): %s, %s, %s & greetd.service disabled (sudo)\n' \
+(( has_greeter )) && printf '    %s Login manager (greetd): %s, %s, %s, drop-in & greetd.service disabled\n' \
   "$SYM_BULLET" "$greeter_share" "$greeter_etc" "$greeter_var"
+if (( ${#manifest_svcs[@]} > 0 )); then
+  printf '    %s Services enabled by Quicky: %s\n' "$SYM_BULLET" "${manifest_svcs[*]}"
+fi
+if (( ! KEEP_PACKAGES && ${#manifest_pkgs[@]} > 0 )); then
+  printf '    %s Packages installed by Quicky (optional): %s\n' "$SYM_BULLET" "${manifest_pkgs[*]}"
+fi
 echo
-printf '  %sSystem packages installed via pacman/AUR (quickshell, grim, etc.) will NOT be removed.%s\n\n' "$C_DIM" "$C_RESET"
+printf '  %sPreinstalled programs and your personal MangoWM settings are NEVER touched.%s\n\n' "$C_DIM" "$C_RESET"
 
 if (( ! YES )); then
   if ! ask_yn "Proceed with removing Quicky Shell?" "n"; then
@@ -212,14 +275,26 @@ if (( ! YES )); then
   echo
 fi
 
-# ── 1. Stop running Quicky instance ─────────────────────────────
-if [[ -z "$ROOT" ]] && command -v qs >/dev/null 2>&1; then
-  qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 || true
-  qs -c quicky kill >/dev/null 2>&1 || true
-  ok_msg "Stopped running quicky instance (if any)"
+# ── 1. Stop running Quicky instance & Quicky-spawned swaybg ─────
+if [[ -z "$ROOT" ]]; then
+  if command -v qs >/dev/null 2>&1; then
+    qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 || true
+    qs -c quicky kill >/dev/null 2>&1 || true
+  fi
+  # Stop any swaybg whose command line points into Quicky's install folder.
+  if [[ -n "$INSTALL_DIR" ]]; then
+    for pid_dir in /proc/[0-9]*; do
+      [[ -r "$pid_dir/cmdline" ]] || continue
+      cmd_str="$(tr '\0' ' ' <"$pid_dir/cmdline" 2>/dev/null || true)"
+      if [[ "$cmd_str" == *swaybg* && "$cmd_str" == *"$INSTALL_DIR"* ]]; then
+        kill "${pid_dir#/proc/}" 2>/dev/null || true
+      fi
+    done
+  fi
+  ok_msg "Stopped running Quicky processes (if any)"
 fi
 
-# ── 2. Clean MangoWM config hooks ───────────────────────────────
+# ── 2. Clean MangoWM config hooks & empty cfg dir ───────────────
 if (( has_mango )); then
   rm -f "$mango_quicky" "$mango_theme" "$mango_cursor"
   if [[ -f "$mango_main" ]] && grep -Eq 'quicky-(quickshell|theme|cursor)\.conf' "$mango_main" 2>/dev/null; then
@@ -227,6 +302,7 @@ if (( has_mango )); then
     grep -Ev '^[[:space:]]*source(_optional)?[[:space:]]*=.*quicky-(quickshell|theme|cursor)\.conf([[:space:]]|$)' "$mango_main" >"$tmp_m" || true
     mv -f "$tmp_m" "$mango_main"
   fi
+  rmdir "$mango_cfg_dir" 2>/dev/null || true
   ok_msg "Removed MangoWM quicky config hooks"
   if [[ -z "$ROOT" ]] && command -v mmsg >/dev/null 2>&1 && [[ -n "${MANGO_INSTANCE_SIGNATURE:-}" ]]; then
     mmsg dispatch reload_config >/dev/null 2>&1 || true
@@ -240,9 +316,13 @@ if (( has_greeter )); then
     if systemctl is-enabled --quiet greetd.service 2>/dev/null; then
       run_root systemctl disable greetd.service || warn "Could not disable greetd.service automatically."
     fi
-  elif [[ -n "$ROOT" ]]; then
-    rm -f "${ROOT}/etc/systemd/system/display-manager.service" \
-          "${ROOT}/etc/systemd/system/multi-user.target.wants/greetd.service" \
+  fi
+  if [[ -L "${ROOT}/etc/systemd/system/display-manager.service" ]]; then
+    dm_tgt="$(readlink "${ROOT}/etc/systemd/system/display-manager.service" 2>/dev/null || true)"
+    [[ "$(basename "$dm_tgt")" == "greetd.service" ]] && run_root rm -f "${ROOT}/etc/systemd/system/display-manager.service"
+  fi
+  if [[ -n "$ROOT" ]]; then
+    rm -f "${ROOT}/etc/systemd/system/multi-user.target.wants/greetd.service" \
           "${ROOT}/etc/systemd/system/graphical.target.wants/greetd.service"
   fi
 
@@ -262,6 +342,7 @@ if (( has_greeter )); then
       ok_msg "Restored previous greetd config from $(basename "$latest_bak")"
     else
       run_root rm -f "$greetd_toml"
+      run_root rmdir "$(dirname "$greetd_toml")" 2>/dev/null || true
     fi
   fi
 
@@ -270,46 +351,83 @@ if (( has_greeter )); then
   fi
   ok_msg "Removed Quicky Login Manager files and disabled greetd.service"
 
-  # Offer to re-enable another installed display manager so next boot isn't a bare TTY.
+  # Restore previous login manager ONLY if one was previously enabled (never add one on barebone TTY setups).
   if [[ -z "$ROOT" && -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
-    alt_dms=()
-    for dm in sddm.service gdm.service lightdm.service ly.service ly@tty2.service lxdm.service slim.service emptty.service plasma-login-manager.service; do
-      if [[ -f "/usr/lib/systemd/system/$dm" || -f "/etc/systemd/system/$dm" ]]; then
-        alt_dms+=("$dm")
+    if (( prev_dms_recorded )); then
+      if [[ -n "$prev_dms_val" ]]; then
+        IFS=',' read -r -a prev_arr <<<"$prev_dms_val"
+        first_dm="${prev_arr[0]}"
+        if (( ! YES )) && [[ -t 0 ]]; then
+          if ask_yn "Re-enable your previous login manager ($first_dm)?" "y"; then
+            run_root systemctl enable --force "$first_dm" && ok_msg "Re-enabled $first_dm" || warn "Could not enable $first_dm"
+          fi
+        else
+          run_root systemctl enable --force "$first_dm" && ok_msg "Re-enabled previous login manager: $first_dm" || true
+        fi
+      else
+        ok_msg "No login manager was enabled before Quicky — restored bare TTY boot."
       fi
-    done
-    if (( ${#alt_dms[@]} > 0 )); then
-      first_dm="${alt_dms[0]}"
-      if (( ! YES )) && [[ -t 0 ]]; then
-        echo
-        info "Detected other installed login manager(s): ${alt_dms[*]}"
-        if ask_yn "Re-enable $first_dm for your next reboot?" "y"; then
+    else
+      alt_dms=()
+      for dm in sddm.service gdm.service lightdm.service ly.service ly@tty2.service lxdm.service slim.service emptty.service plasma-login-manager.service; do
+        [[ -f "/usr/lib/systemd/system/$dm" || -f "/etc/systemd/system/$dm" ]] && alt_dms+=("$dm")
+      done
+      if (( ${#alt_dms[@]} > 0 )); then
+        first_dm="${alt_dms[0]}"
+        if (( ! YES )) && [[ -t 0 ]] && ask_yn "Detected $first_dm — re-enable it for next reboot?" "y"; then
           run_root systemctl enable --force "$first_dm" && ok_msg "Re-enabled $first_dm" || warn "Could not enable $first_dm"
         fi
       else
-        info "Other login manager(s) detected: ${alt_dms[*]} (re-enable with: sudo systemctl enable $first_dm)"
+        info "No other display manager detected — next reboot will land on a bare TTY login prompt."
       fi
-    else
-      warn "No other display manager detected — next reboot will land on a TTY login prompt."
     fi
   fi
 fi
 
-# ── 4. Remove per-user greeter session logs ─────────────────────
+# ── 4. Disable services that Quicky itself enabled ──────────────
+if (( ${#manifest_svcs[@]} > 0 )) && [[ -z "$ROOT" && -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
+  for svc in "${manifest_svcs[@]}"; do
+    if systemctl is-enabled --quiet "$svc" 2>/dev/null; then
+      if (( YES )) || ask_yn "Disable $svc (enabled during Quicky install)?" "y"; then
+        run_root systemctl disable --now "$svc" 2>/dev/null || run_root systemctl disable "$svc" 2>/dev/null || true
+        ok_msg "Disabled $svc"
+      fi
+    fi
+  done
+fi
+
+# ── 5. Remove per-user state, shell dir & empty Quickshell dirs ─
 if (( has_user_state )); then
   rm -rf "$user_greeter_state"
   ok_msg "Removed $user_greeter_state"
 fi
 
-# ── 5. Remove shell directory (with optional config backup) ─────
 if (( has_shell )); then
   if (( KEEP_CONFIG )) && [[ -f "$INSTALL_DIR/config.json" ]]; then
-    bak_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/quicky-config.backup.json"
+    bak_cfg="$cfg_root/quicky-config.backup.json"
     cp "$INSTALL_DIR/config.json" "$bak_cfg"
     ok_msg "Saved config backup to $bak_cfg"
   fi
   rm -rf "$INSTALL_DIR"
   ok_msg "Removed $INSTALL_DIR"
+fi
+
+# Remove ~/.config/quickshell ONLY if now empty; if no other Quickshell configs exist, clear Quickshell caches too.
+qs_cfg_dir="$cfg_root/quickshell"
+rmdir "$qs_cfg_dir" 2>/dev/null || true
+if [[ ! -d "$qs_cfg_dir" ]]; then
+  removed_qs_cache=0
+  for qd in "$cache_root/quickshell" "$state_root/quickshell" "$data_root/quickshell"; do
+    if [[ -d "$qd" ]]; then
+      rm -rf "$qd"
+      removed_qs_cache=1
+    fi
+  done
+  if [[ -z "$ROOT" && -d "/run/user/$(id -u)/quickshell" ]]; then
+    rm -rf "/run/user/$(id -u)/quickshell" 2>/dev/null || true
+    removed_qs_cache=1
+  fi
+  (( removed_qs_cache )) && ok_msg "Cleaned empty Quickshell cache/state/runtime directories"
 fi
 
 # ── 6. Remove `quicky` CLI launcher(s) ──────────────────────────
@@ -322,8 +440,30 @@ for b in "${bin_targets[@]+"${bin_targets[@]}"}"; do
   ok_msg "Removed launcher command: $b"
 done
 
+# ── 7. Optionally remove ONLY packages that Quicky itself installed ─
+if (( ! KEEP_PACKAGES && ${#manifest_pkgs[@]} > 0 )); then
+  if [[ -n "$ROOT" ]]; then
+    # Sandbox verification marker
+    printf '%s\n' "${manifest_pkgs[@]}" >"${ROOT}/removed-packages.log"
+    ok_msg "Removed Quicky-installed packages (sandbox): ${manifest_pkgs[*]}"
+  elif command -v pacman >/dev/null 2>&1; then
+    echo
+    info "Packages installed by Quicky (preinstalled system programs are excluded):"
+    printf '    %s\n' "${manifest_pkgs[*]}"
+    if (( YES )) || { [[ -t 0 ]] && ask_yn "Remove these Quicky-installed packages via 'pacman -Rns'?" "y"; }; then
+      run_root pacman -Rns --noconfirm "${manifest_pkgs[@]}" \
+        && ok_msg "Removed Quicky-installed packages: ${manifest_pkgs[*]}" \
+        || warn "Some packages could not be removed (another installed package may depend on them)."
+    else
+      info "Kept packages (--keep-packages)."
+    fi
+  fi
+elif (( ! KEEP_PACKAGES && ${#manifest_pkgs[@]} == 0 )); then
+  info "No extra Quicky-installed packages recorded to remove (preinstalled programs untouched)."
+fi
+
 echo
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  Quicky Shell uninstalled cleanly." 62
+box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  Quicky Shell completely uninstalled." 64
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo

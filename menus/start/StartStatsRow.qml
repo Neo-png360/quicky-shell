@@ -78,8 +78,9 @@ RowLayout {
         icon: "cpu"
         title: "CPU"
         value: root.active ? Math.round(SystemStatsService.cpu) + "%" : ""
-        detail: root.active && SystemStatsService.cpuThreads > 0
-              ? SystemStatsService.cpuThreads + " threads" : "—"
+        detail: !root.active ? "—"
+              : SystemStatsService.cpuTemp > 0 ? SystemStatsService.cpuTemp + " °C"
+              : SystemStatsService.cpuThreads > 0 ? SystemStatsService.cpuThreads + " threads" : "—"
         fraction: root.active ? SystemStatsService.cpu / 100 : 0
     }
 

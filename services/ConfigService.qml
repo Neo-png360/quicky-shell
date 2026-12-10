@@ -67,21 +67,19 @@ Singleton {
     function resetDefaults() {
         for (const key of Object.keys(Defaults.values))
             adapter[key] = Defaults.clone(Defaults.values[key]);
+        adapter.statusItems = Defaults.defaultStatusItems(BrightnessService.available, BatteryService.available);
     }
 
     FileView {
         id: file
-
         path: Quickshell.shellPath("config.json")
         watchChanges: true
         blockLoading: true          // settings are available before the first frame
         printErrors: false
-
         onLoaded: {
             root._lastSaved = root.snapshot();
             Defaults.migrate(adapter);
-            if (root.snapshot() !== root._lastSaved)
-                saveTimer.restart();
+            if (root.snapshot() !== root._lastSaved) saveTimer.restart();
         }
         onFileChanged: reload()
         onLoadFailed: error => {
@@ -94,8 +92,7 @@ Singleton {
                 console.warn("[ConfigService] failed to load config.json, using defaults (error", error, ")");
             }
         }
-        // Debounce: sliders emit many changes per second.
-        onAdapterUpdated: saveTimer.restart()
+        onAdapterUpdated: saveTimer.restart()   // debounce rapid slider updates
 
         JsonAdapter {
             id: adapter

@@ -90,18 +90,19 @@ each endpoint is a `services/audio/AudioChannel.qml` helper (sink = output, sour
 - Input: `inputAvailable inputVolume inputMuted inputName inputs:[{id,name,active}]` · `setInputVolume(v) changeInputVolume(delta) setInputMuted(b) toggleInputMute() setDefaultInput(id)`
 - `setMenuOpen(open) setBackend(name) refresh() redetect()` (device lists populated only while `VolumeMenu` is open)
 
-### NetworkService — placeholder unless `liveNetwork` (nmcli)
-`live wifiEnabled connected ssid strength(0..100) networks:[{ssid,strength,secure,active}] scanning busy`
-· `setMenuOpen(open) setWifiEnabled(b) toggleWifi() scan() connect(ssid) disconnect() refresh()`.
-Wired: `wiredConnected wiredName` from `services/network/WiredStatus.qml` (sysfs every 5 s; `nmcli` runs only on link change or while `NetworkMenu` is open). NetworkBadge shows `ethernet` while wired.
+### NetworkService — multi-backend (`NetworkManager` nmcli or `iwd` iwctl; off unless `liveNetwork`)
+`live backend("nm"|"iwd"|"none") backendLabel wifiDevice conflictWarning wifiEnabled connected ssid strength(0..100) networks:[{ssid,strength,secure,active}] scanning busy`
+· `redetect() setMenuOpen(open) setWifiEnabled(b) toggleWifi() scan() connect(ssid) disconnect() refresh()`.
+Command builders & parsers live in `services/network/NetworkCommands.js`. Auto-detects whichever daemon is active without conflicting with preinstalled stacks, and populates `conflictWarning` if competing daemons (`NetworkManager` + `iwd` without `wifi.backend=iwd`, `iwd` + `wpa_supplicant`, or `NetworkManager` + `dhcpcd`) are running simultaneously.
+Wired: `wiredConnected wiredName` from `services/network/WiredStatus.qml` (sysfs every 5 s; `nmcli` runs only when `backend === "nm"`). NetworkBadge shows `ethernet` while wired.
 
 ### BrightnessService — `brightnessctl` (backlight class)
 `available brightness(0..1) device` · `setBrightness(v)` (throttled 80 ms, min 1 %) `changeBrightness(delta) refresh()`.
-Polls `brightnessctl -m -c backlight` every 3 s. Badge `status/BrightnessBadge.qml` (scroll ±5 % + OSD), menu `BrightnessMenu`.
+Disabled by default on desktop PCs (skipped at startup when `brightness` badge is off); probes lazily when enabled or invoked via IPC. Badge `status/BrightnessBadge.qml` (scroll ±5 % + OSD), menu `BrightnessMenu`.
 
 ### BatteryService — UPower (`Quickshell.Services.UPower`, DBus)
 `available` (laptop battery present) `percent(0..100)` (energy/capacity) `charging full onBattery low(<=15 %) watts health icon stateText timeText`.
-Badge `status/BatteryBadge.qml` (`shown` = available), menu `BatteryMenu` (details + power-profile tabs).
+Disabled by default on desktop PCs (`install.sh` enables it automatically on laptops). Badge `status/BatteryBadge.qml` (`shown` = available), menu `BatteryMenu` (details + power-profile tabs).
 
 ### OsdService — which level meter to flash
 `active kind("volume"|"brightness") screenName hideAfter` · `show(kind, screenName) hide()`.
@@ -124,8 +125,8 @@ Window `notifications/NotificationPopups.qml` (top-right of the focused monitor)
 `items` (`SystemTray.items.values`) `count` `hasItems` · `labelFor(item)` `subtitleFor(item)` `needsAttention(item)` `contains(item)`.
 Island `modules/TrayGroup.qml` (id `tray`, placed in `layoutLeft` right after `tags`, `shown: TrayService.hasItems`), tiles `modules/tray/TrayItemTile.qml`, and one shared lazy `menus/TrayMenu.qml` (+ `menus/tray/TrayMenuRow.qml`) rendering DBusMenu entries & nested submenus via `QsMenuOpener`.
 
-### SystemStatsService — /proc (FileView) + `nvidia-smi`
-`cpu ram gpu` (0..100) `cpuThreads ramUsedGiB ramTotalGiB gpuAvailable gpuSleeping gpuMemUsedMiB gpuMemTotalMiB gpuTemp gpuName interval`
+### SystemStatsService — /proc + sysfs (FileView) + `nvidia-smi`
+`cpu` (0..100) `cpuThreads cpuTemp` (°C via 1-shot sysfs `hwmon`/`thermal_zone` discovery + in-process `FileView`) `ram` (0..100) `ramUsedGiB ramTotalGiB gpuAvailable gpuSleeping gpuMemUsedMiB gpuMemTotalMiB gpuTemp gpuName interval`
 · `acquire(kind) release(kind)` (`cpu|ram|gpu|all`); it polls only while acquired, every `statsInterval` ms.
 GPU: reads `/sys/bus/pci/drivers/nvidia/*/power/runtime_status` first and skips `nvidia-smi` while "suspended".
 Badges: `modules/status/StatBadge.qml` (base, `kind`) → `CpuBadge RamBadge GpuBadge` (ids `cpu ram gpu`),
@@ -156,7 +157,7 @@ every 5 s, `set` is optimistic and re-reads 700 ms later. Shown as a TabStrip at
 IPC: `qs ipc call bar setPowerProfile <id>` / `cyclePowerProfile`.
 
 ### WidgetRegistry & WidgetService — Draggable Desktop / Background Widgets (`widgets/`)
-- `WidgetRegistry`: maps widget `type` ids (starting with `"clock"` → `widgets/ClockWidget.qml`) to `{ label, description, file, defaultX, defaultY, defaultScale, minScale, maxScale, interactive }`; helpers `types`, `has(type)`, `meta(type)`, `widgetUrl(type)`. Adding a future widget = create `widgets/<Name>Widget.qml` + add one entry in `WidgetRegistry.widgets`.
+- `WidgetRegistry`: maps widget `type` ids (`"clock"` → `widgets/ClockWidget.qml`, `"spotify"` → `widgets/SpotifyWidget.qml`) to `{ label, description, file, defaultX, defaultY, defaultScale, minScale, maxScale, interactive, frosted }`; helpers `types`, `has(type)`, `meta(type)`, `widgetUrl(type)`. Adding a future widget = create `widgets/<Name>Widget.qml` + add one entry in `WidgetRegistry.widgets`.
 - `WidgetService`: persisted state backed by `ConfigService.options` (`desktopWidgetsEnabled`, `desktopWidgetsLocked`, `desktopWidgets:[{ id, type, screen, x, y, scale, enabled }]`) with pure layout/normalization math in `services/WidgetLayout.js`. Normalized `[0..1]` coordinates adapt cleanly across screen resolutions and font scales; per-screen ID lists (`idsForScreen`) stay structurally stable across drags/scales so delegates never recreate mid-drag.
 - `widgets/DesktopWidgetsLayer.qml` (loaded lazily in `shell.qml` only while enabled & non-empty): switches via `LazyLoader` between **Locked mode** (`LockedWidgetWindow` — tightly sized `WlrLayer.Bottom` `PanelWindow` per widget, click-through `mask: Region {}` unless `interactive`, minimal VRAM & damage) and **Unlocked mode** (`WidgetsEditCanvas` + `DraggableWidgetFrame` + `WidgetToolbar` — smooth native-refresh drag, 10 px magnetic center-alignment snap guides bypassed with `Shift`, and hover scale/reset/lock pill).
 - Desktop widget contract (properties injected by the host `Loader`): `widgetData` (object), `screenName` (string), `widgetScale` (real), `editing` (bool).

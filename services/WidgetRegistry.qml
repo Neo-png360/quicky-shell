@@ -20,7 +20,20 @@ Singleton {
             defaultScale: 1.0,
             minScale: 0.6,
             maxScale: 2.0,
-            interactive: false
+            interactive: false,
+            frosted: false
+        },
+        "spotify": {
+            label: "Spotify",
+            description: "Now playing card, playback controls, and tall Cava visualizer.",
+            file: "SpotifyWidget.qml",
+            defaultX: 0.96,
+            defaultY: 0.85,
+            defaultScale: 1.0,
+            minScale: 0.7,
+            maxScale: 1.5,
+            interactive: true,
+            frosted: true
         }
     })
 

@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Informative TUI reference for Quicky Shell (`quicky help`).
+# Usage: quicky help [--no-color] [--dir <path>]
+
+set -euo pipefail
+
+INSTALL_DIR="${INSTALL_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky}"
+USE_COLOR=1
+
+while (( $# > 0 )); do
+  case "$1" in
+    --dir)      INSTALL_DIR="${2:-$INSTALL_DIR}"; shift 2 ;;
+    --no-color) USE_COLOR=0; shift ;;
+    -h|--help)  shift ;;
+    *)          shift ;;
+  esac
+done
+
+# ── Styling (matches install.sh) ────────────────────────────────
+C_RESET="" C_BOLD="" C_DIM="" C_GREEN="" C_YELLOW="" C_CYAN=""
+if (( USE_COLOR )) && [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != "dumb" ]]; then
+  C_RESET=$'\033[0m' C_BOLD=$'\033[1m' C_DIM=$'\033[2m'
+  C_GREEN=$'\033[32m' C_YELLOW=$'\033[33m' C_CYAN=$'\033[36m'
+fi
+
+BOX_TL="+" BOX_TR="+" BOX_BL="+" BOX_BR="+" BOX_H="-" BOX_V="|"
+SYM_OK="[ok]" SYM_OFF="[--]" SYM_BULLET="*"
+if [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" =~ [Uu][Tt][Ff]-?8 ]]; then
+  BOX_TL="╭" BOX_TR="╮" BOX_BL="╰" BOX_BR="╯" BOX_H="─" BOX_V="│"
+  SYM_OK="✓" SYM_OFF="○" SYM_BULLET="•"
+fi
+
+hr_line() {
+  local w="${1:-66}" out=""
+  printf -v out '%*s' "$w" ''
+  printf '%s' "${out// /$BOX_H}"
+}
+
+box_line() {
+  local bc="$1" tc="$2" text="$3" inner="${4:-66}"
+  local pad=$(( inner - 2 - ${#text} ))
+  (( pad < 0 )) && pad=0
+  printf '%s%s%s  %s%s%s%*s%s%s%s\n' \
+    "$bc" "$BOX_V" "$C_RESET" "$tc" "$text" "$C_RESET" "$pad" "" "$bc" "$BOX_V" "$C_RESET"
+}
+
+section() {
+  local tag="$1" title="$2"
+  local prefix=" [${tag}] ${title} "
+  local rem=$(( 72 - ${#prefix} ))
+  (( rem < 4 )) && rem=4
+  echo
+  printf '%s%s%s%s%s%s\n' "$C_CYAN" "$C_BOLD" "$prefix" "$C_RESET$C_DIM" "$(hr_line "$rem")" "$C_RESET"
+}
+
+cmd_row() {
+  printf '  %s%-25s%s %s\n' "$C_CYAN" "$1" "$C_RESET" "$2"
+}
+
+# ── Quick live status inspection (zero network, minimal forks) ──
+cfg_file="$INSTALL_DIR/config.json"
+mango_quicky="${XDG_CONFIG_HOME:-$HOME/.config}/mango/cfg/quicky-quickshell.conf"
+
+active_theme="Nord Frost (default)"
+if [[ -f "$cfg_file" ]]; then
+  parsed_theme="$(sed -n 's/.*"themePreset"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg_file" | head -n1 || true)"
+  [[ -n "$parsed_theme" ]] && active_theme="$parsed_theme"
+fi
+
+shell_status="${C_DIM}${SYM_OFF} not running${C_RESET}"
+if pgrep -u "$(id -u)" -f "qs.*$INSTALL_DIR|quickshell.*$INSTALL_DIR" >/dev/null 2>&1; then
+  shell_status="${C_GREEN}${SYM_OK} running${C_RESET}"
+fi
+
+greeter_status="${C_DIM}${SYM_OFF} not installed${C_RESET}"
+if [[ -d "/usr/share/quicky-greeter" ]]; then
+  greeter_status="${C_GREEN}${SYM_OK} installed (greetd)${C_RESET}"
+fi
+
+# ── Banner ──────────────────────────────────────────────────────
+rule="$(hr_line 70)"
+echo
+printf '%s%s%s%s%s\n' "$C_CYAN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
+box_line "$C_CYAN" "$C_BOLD" "Floating Islands (quicky-shell)  -  Command Reference" 70
+box_line "$C_CYAN" "$C_DIM"  "Quickshell bar, Start Menu, Desktop Widgets & Greeter for MangoWM" 70
+printf '%s%s%s%s%s\n' "$C_CYAN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
+echo
+
+printf '  %s%-14s%s %s\n'  "$C_DIM" "Shell status:" "$C_RESET" "$shell_status"
+printf '  %s%-14s%s %s\n'  "$C_DIM" "Active theme:" "$C_RESET" "$active_theme"
+printf '  %s%-14s%s %s\n'  "$C_DIM" "Login screen:" "$C_RESET" "$greeter_status"
+printf '  %s%-14s%s %s\n'  "$C_DIM" "Install dir:"  "$C_RESET" "$INSTALL_DIR"
+printf '  %s%-14s%s %s\n'  "$C_DIM" "Config file:"  "$C_RESET" "$cfg_file"
+
+# ── Section 1: CLI Commands ─────────────────────────────────────
+section "1" "CLI Commands"
+cmd_row "quicky"                 "Start the shell in foreground (Ctrl+C stops it)"
+cmd_row "quicky -d"              "Start in background daemon mode"
+cmd_row "quicky kill"            "Stop the running Quicky instance"
+cmd_row "quicky log -f"          "Stream live Quickshell logs"
+cmd_row "quicky update"          "Pull latest updates from GitHub, install & restart"
+cmd_row "quicky screenshot"      "Screenshot tool (region | copy | full | all | window | edit)"
+cmd_row "quicky greeter"         "Set up Quicky Login Manager with greetd (--disable to turn off)"
+cmd_row "quicky greeter-preview" "Preview the login screen safely (Esc to close)"
+cmd_row "quicky uninstall"       "Completely remove Quicky Shell (--keep-config, --keep-packages, -y)"
+cmd_row "quicky help"            "Display this command & shortcut reference"
+
+# ── Section 2: IPC Actions ──────────────────────────────────────
+section "2" "IPC Actions  (quicky ipc call bar <action>)"
+cmd_row "toggleMenu <name>"      "Toggle menu: start, settings, launcher, clipboard, spotify,"
+cmd_row ""                       "             calendar, volume, network, bluetooth, power"
+cmd_row "togglePower"            "Toggle centered floating power overlay"
+cmd_row "toggleWidgets"          "Show or hide desktop background widgets"
+cmd_row "toggleWidgetsLock"      "Lock / unlock dragging desktop widgets"
+cmd_row "resetWidgets"           "Reset desktop widget positions & sizes to defaults"
+cmd_row "volumeUp / volumeDown"  "Adjust volume by ±5% with on-screen OSD"
+cmd_row "toggleMute"             "Mute / unmute audio output with OSD"
+cmd_row "brightnessUp / Down"    "Adjust laptop backlight by ±5% with OSD"
+cmd_row "applyPreset <name>"     "Switch active color theme preset immediately"
+cmd_row "clearNotifications"     "Clear all notification history (also: clearClipboard)"
+
+# ── Section 3: Default MangoWM Keybinds ─────────────────────────
+section "3" "Default MangoWM Keybinds  (${mango_quicky})"
+printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
+  "$C_BOLD" "Super (tap)"   "$C_RESET" "Start Menu" \
+  "$C_BOLD" "Super + V"     "$C_RESET" "Clipboard History"
+printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
+  "$C_BOLD" "Super + D"     "$C_RESET" "App Launcher" \
+  "$C_BOLD" "Super + P"     "$C_RESET" "Power Overlay"
+printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
+  "$C_BOLD" "Super + Esc"   "$C_RESET" "Bar Settings" \
+  "$C_BOLD" "Super+Shift+S" "$C_RESET" "Region Screenshot"
+
+# ── Footer Tips ─────────────────────────────────────────────────
+echo
+printf '%s%s%s%s%s\n' "$C_DIM" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
+box_line "$C_DIM" "$C_RESET" "${SYM_BULLET} Desktop widgets live in Start Menu -> Theme (under Widgets)." 70
+box_line "$C_DIM" "$C_RESET" "${SYM_BULLET} Custom themes & config.json survive updates automatically." 70
+printf '%s%s%s%s%s\n' "$C_DIM" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
+echo
