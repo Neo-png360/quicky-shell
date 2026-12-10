@@ -163,6 +163,11 @@ optimistic and re-reads 700 ms later. IPC: `qs ipc call bar setPowerProfile <id>
 - Desktop widget contract (properties injected by the host `Loader`): `widgetData` (object), `screenName` (string), `widgetScale` (real), `editing` (bool).
 - IPC (`bar/BarIpc.qml`): `toggleWidgets`, `toggleWidgetsLock`, `resetWidgets`.
 
+### DockService & Bottom App Dock (`dock/`)
+- `DockService`: persisted state backed by `ConfigService.options` (`dockMode`: `"off" | "start" | "always"`, `dockApps`: ordered desktop entry ids, `dockIconSize`: `36..64` px). Resolves `entries` against `AppService.apps` in pinned order; `active`, `shownOnScreen(screenName)`, `isPinned(entry)`, `setMode(m)`, `setIconSize(sz)`, `toggleApp(entry)`, `removeEntry(entry)`, `moveEntry(entry, delta)`, `clearApps()`, `launch(entry)`.
+- `dock/{DockLayer,DockWindow,DockItem}.qml`: lazily mounted in `shell.qml` only while `DockService.active`; per-screen frosted bottom `WlrLayer.Top` `PanelWindow` (`ExclusionMode.Ignore`, tight pill click mask) with hover lift & app-name tooltip. `DropdownPopup` punches an exact `Intersection.Subtract` click-through cutout over the dock while non-dim popups (`StartMenu`) are open so dock tiles stay clickable directly underneath.
+- Editor UI: `menus/start/StartDockPage.qml` (Dock tab right next to Theme in `StartNavBar.qml`) with visibility `TabStrip`, tile size slider, reorderable pinned strip, and searchable installed-app toggle list.
+
 ---
 
 ## Components
@@ -217,4 +222,4 @@ Status badges (`modules/status/*.qml`) have a `PillBadge` root plus the same thr
 properties (`screenName barWindow shown`), and own their menu the same way.
 
 ## Icon names (must exist in every pack; keep `Theme.iconNames` in sync)
-`settings apps search spotify prev play pause next speaker speaker-low speaker-mute mic mic-mute brightness wifi wifi-low wifi-off ethernet bluetooth bluetooth-off battery-full battery-half battery-low battery-charging cpu ram gpu clipboard keyboard calendar power lock reboot logout suspend chevron-left chevron-right check refresh close bell dashboard monitor paintbrush weather-sun weather-moon weather-partly weather-cloud weather-fog weather-rain weather-snow weather-storm`
+`settings apps search spotify prev play pause next speaker speaker-low speaker-mute mic mic-mute brightness wifi wifi-low wifi-off ethernet bluetooth bluetooth-off battery-full battery-half battery-low battery-charging cpu ram gpu clipboard keyboard calendar power lock reboot logout suspend chevron-left chevron-right check refresh close bell dashboard dock monitor paintbrush weather-sun weather-moon weather-partly weather-cloud weather-fog weather-rain weather-snow weather-storm`

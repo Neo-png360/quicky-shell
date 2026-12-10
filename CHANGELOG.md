@@ -14,6 +14,14 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-10 — Antigravity: Bottom App Dock + Start Menu Dock editor tab
+- **Summary:**
+  - **Bottom App Dock (`dock/`):** Added a sleek frosted floating dock at the bottom center of the screen (`dock/{DockLayer,DockWindow,DockItem}.qml`, managed by `services/DockService.qml` and lazily mounted in `shell.qml` so it uses zero RAM when off or empty). Renders rounded square app tiles matching the user's sketch with hover lift/scale, floating app-name tooltips, and smooth slide-up/down animations.
+  - **Visibility modes & Start Menu click-through:** Supports `"off"`, `"start"` (shown only when Start Menu is open on that monitor), and `"always"` (always shown at the bottom of the screen). Added an exact `Intersection.Subtract` click-through cutout in `components/DropdownPopup.qml` so dock icons remain directly clickable & hoverable even while Start Menu is open, and reserved dock clearance in panel height clamping.
+  - **Start Menu Dock tab (next to Theme):** Added a `dock` icon to both icon packs (`assets/icons/{minimal,default}/dock.svg` + `Theme.iconNames`), wired `Dock` left of `Theme` in `menus/start/StartNavBar.qml` and `menus/StartMenu.qml`, and built `menus/start/StartDockPage.qml` (visibility `TabStrip`, tile size slider, reorderable/removable pinned app strip, and live searchable app picker across installed desktop entries).
+- **Files:** `assets/icons/{minimal,default}/dock.svg` (added), `services/DockService.qml` (added), `dock/{DockLayer,DockWindow,DockItem}.qml` (added), `menus/start/{StartDockPage,DockPinnedStrip}.qml` (added), `services/{ConfigDefaults.js,ConfigService.qml,Theme.qml,qmldir}`, `menus/start/StartNavBar.qml`, `menus/StartMenu.qml`, `components/DropdownPopup.qml`, `shell.qml`, `ARCHITECTURE.md`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via full repo audit (all QML `< 200` lines, balanced delimiters, 0 raw hex, 53/53 icon parity, 70/70 config key parity, `shell.qml` imports, and `DockService` unit checks).
+
 ### 2026-12-10 — Antigravity: Fix widget boot/persistence bug, add System Monitor widget, switch laptops to TLP, Mockup Green default, Bluetooth badge off & installer auto-run
 - **Summary:**
   1. **Widget boot visibility & persistence fix:** Fixed `WidgetLayout.buildState()` checking `Array.isArray(rawList)` on `ConfigService.options.desktopWidgets`, which returned `false` on Qt 6 `QVariantList` wrappers loaded from `config.json` (causing widgets to disappear on boot and after every 400 ms config reload). Added `WidgetLayout.toArray()`, deterministic `ConfigDefaults.toPlain()`/`snapshot()`, `ConfigService.configLoaded` signal, immediate `saveNow()` flushes for discrete widget actions, and a v5 self-heal migration if an existing `config.json` had `"desktopWidgets": []`.

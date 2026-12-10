@@ -5,7 +5,7 @@ import "../../components"
 
 // Bottom navigation bar for StartMenu with sliding active pill & tactile hover feedback:
 //   Left corner: Power button
-//   Right side:  Theme > Display > Notification Center > Bluetooth > Sound > Wi-Fi > Main
+//   Right side:  Dock > Theme > Display > Notification Center > Bluetooth > Sound > Wi-Fi > Main
 MenuCard {
     id: root
 
@@ -14,6 +14,7 @@ MenuCard {
     signal powerRequested()
 
     readonly property var navItems: [
+        { id: "dock",          icon: "dock",       badge: false },
         { id: "theme",         icon: "paintbrush", badge: false },
         { id: "display",       icon: "monitor",    badge: false },
         { id: "notifications", icon: "bell",       badge: NotificationService.history.length > 0 },

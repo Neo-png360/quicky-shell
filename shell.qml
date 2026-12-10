@@ -26,6 +26,7 @@ import "menus/start"
 import "osd"
 import "notifications"
 import "widgets"
+import "dock"
 
 // Entry point: one floating-island bar per connected monitor.
 ShellRoot {
@@ -51,6 +52,14 @@ ShellRoot {
         onActiveChanged: if (!active) PopupService.scheduleGc()
 
         DesktopWidgetsLayer {}
+    }
+
+    // Bottom App Dock (WlrLayer.Top; unloaded completely when off or no apps pinned).
+    LazyLoader {
+        active: DockService.active
+        onActiveChanged: if (!active) PopupService.scheduleGc()
+
+        DockLayer {}
     }
 
     // Notification popups (loaded only while notifications are visible; frees PanelWindow at rest).

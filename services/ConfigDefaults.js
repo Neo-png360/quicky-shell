@@ -81,6 +81,11 @@ var values = {
     desktopWidgets: [
         { id: "clock-1", type: "clock", screen: "", x: 0.5, y: 0.14, scale: 1.0, enabled: true }
     ],
+
+    // ── Bottom app dock (editable in Start Menu -> Dock tab) ───
+    dockMode: "start",            // "off" | "start" (with Start Menu) | "always"
+    dockApps: [],                 // ordered list of pinned desktop entry ids
+    dockIconSize: 46,             // 36..64 px square tile size
     // label shown in the bar  <->  XKB layout name reported by MangoWM.
     // Order must match `xkb_rules_layout` in your mango config
     // (entry i, 0-based -> `mmsg dispatch switch_keyboard_layout,<i+1>`; mango 0.19.9 counts from 1,

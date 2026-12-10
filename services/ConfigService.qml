@@ -159,6 +159,9 @@ Singleton {
             property bool desktopWidgetsEnabled: Defaults.values.desktopWidgetsEnabled
             property bool desktopWidgetsLocked: Defaults.values.desktopWidgetsLocked
             property var desktopWidgets: Defaults.clone(Defaults.values.desktopWidgets)
+            property string dockMode: Defaults.values.dockMode
+            property var dockApps: Defaults.clone(Defaults.values.dockApps)
+            property int dockIconSize: Defaults.values.dockIconSize
             property var keyboardLayouts: Defaults.clone(Defaults.values.keyboardLayouts)
             // Backends
             property bool liveAudio: Defaults.values.liveAudio
@@ -177,15 +180,10 @@ Singleton {
     function saveNow() {
         saveTimer.stop();
         const s = root.snapshot();
-        if (s === root._lastSaved)
-            return;
+        if (s === root._lastSaved) return;
         root._lastSaved = s;
         file.writeAdapter();
     }
 
-    Timer {
-        id: saveTimer
-        interval: 400
-        onTriggered: root.saveNow()
-    }
+    Timer { id: saveTimer; interval: 400; onTriggered: root.saveNow() }
 }

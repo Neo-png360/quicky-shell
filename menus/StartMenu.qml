@@ -5,12 +5,12 @@ import "../components"
 import "start"
 
 // Start Menu / Control Center: animated page viewport on top + sliding-pill bottom navigation bar
-// (Power on left; Theme > Display > Notifications > Bluetooth > Sound > Wi-Fi > Main on right).
+// (Power on left; Dock > Theme > Display > Notifications > Bluetooth > Sound > Wi-Fi > Main on right).
 // Opened by tapping SUPER or clicking the current workspace display on the bar.
 DropdownPopup {
     id: root
 
-    readonly property var tabOrder: ["theme", "display", "notifications", "bluetooth", "sound", "wifi", "home"]
+    readonly property var tabOrder: ["dock", "theme", "display", "notifications", "bluetooth", "sound", "wifi", "home"]
 
     property string activeTab: "home"
     property int _slideDir: 0
@@ -53,6 +53,7 @@ DropdownPopup {
         case "notifications": return notifComp;
         case "display":       return displayComp;
         case "theme":         return themeComp;
+        case "dock":          return dockComp;
         default:              return homeComp;
         }
     }
@@ -91,6 +92,7 @@ DropdownPopup {
             SystemStatsService.acquire("all");
         } else {
             SystemStatsService.release("all");
+            AppService.releaseCache();
             root._syncNetHold(false);
             root._syncBtHold(false);
         }
@@ -174,4 +176,5 @@ DropdownPopup {
     Component { id: notifComp;   StartNotificationsPage {} }
     Component { id: displayComp; StartDisplayPage { currentScreenName: root.screenName } }
     Component { id: themeComp;   StartThemePage { active: root.isOpen || root.visible } }
+    Component { id: dockComp;    StartDockPage { active: root.isOpen || root.visible } }
 }
