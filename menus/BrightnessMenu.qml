@@ -15,47 +15,39 @@ DropdownPopup {
             BrightnessService.refresh();
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Math.round(Theme.menuSpacing * 0.6)
+    // ── 1. Top Brightness Banner (Badge fill) ───────────────────
+    MenuBanner {
+        icon: "brightness"
+        title: "Brightness"
+        subtitle: BrightnessService.device || "Display backlight"
+        valueText: BrightnessService.available ? Math.round(BrightnessService.brightness * 100) + "%" : "N/A"
+    }
 
-        ThemedIcon {
-            name: "brightness"
-            color: Theme.text
-            size: Theme.menuIconSize
-        }
-        StyledText {
-            text: "Brightness"
-            font.weight: Font.Bold
-        }
-        StyledText {
+    // ── 2. Display Backlight Card ───────────────────────────────
+    MenuCard {
+        spacing: Math.round(Theme.menuSpacing * 0.85)
+
+        SectionHeader { text: "Display" }
+
+        SliderRow {
             Layout.fillWidth: true
-            horizontalAlignment: Text.AlignRight
-            text: BrightnessService.device
+            label: "Screen"
+            from: 1
+            to: 100
+            stepSize: 1
+            wheelEnabled: true
+            value: BrightnessService.brightness * 100
+            formatter: v => Math.round(v) + "%"
+            onMoved: v => BrightnessService.setBrightness(v / 100)
+        }
+
+        StyledText {
+            visible: !BrightnessService.available
+            Layout.fillWidth: true
+            text: "No controllable backlight found (needs brightnessctl)."
             dim: true
-            elide: Text.ElideLeft
+            wrapMode: Text.WordWrap
             font.pixelSize: Theme.menuFontSizeSmall
         }
-    }
-
-    SliderRow {
-        Layout.fillWidth: true
-        label: "Screen"
-        from: 1
-        to: 100
-        stepSize: 1
-        wheelEnabled: true
-        value: BrightnessService.brightness * 100
-        formatter: v => Math.round(v) + "%"
-        onMoved: v => BrightnessService.setBrightness(v / 100)
-    }
-
-    StyledText {
-        visible: !BrightnessService.available
-        Layout.fillWidth: true
-        text: "No controllable backlight found (needs brightnessctl)."
-        dim: true
-        wrapMode: Text.WordWrap
-        font.pixelSize: Theme.menuFontSizeSmall
     }
 }

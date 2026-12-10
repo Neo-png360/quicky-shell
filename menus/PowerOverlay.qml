@@ -91,96 +91,89 @@ DropdownPopup {
                 root.close();
         }
 
-        // ── Header ──────────────────────────────────────────────
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Math.round(Theme.menuSpacing * 0.6)
-
-            ThemedIcon {
-                name: "power"
-                color: root.armedId !== "" ? Theme.urgent : Theme.text
-                size: Theme.menuIconSize
-            }
-            StyledText {
-                text: "Power"
-                font.pixelSize: Theme.menuFontSizeLarge
-                font.weight: Font.Bold
-                Layout.fillWidth: true
-            }
-            StyledText {
-                dim: true
-                font.pixelSize: Theme.menuFontSizeSmall
-                text: root.armedId !== "" ? "Press Enter or click again to confirm" : "←/→ select · Esc close"
-            }
+        // ── 1. Top Power Banner (Badge fill; urgent while armed) ─
+        MenuBanner {
+            icon: "power"
+            title: "Power"
+            subtitle: root.armedId !== "" ? "Press Enter or click again to confirm" : "←/→ select · Esc close"
+            fill: root.armedId !== "" ? Theme.urgent : Theme.badgeFill
+            fg: root.armedId !== "" ? Theme.contrastOn(Theme.urgent) : Theme.badgeFg
         }
 
-        // ── Action cards (Log Out · Reboot · Shut Down) ─────────
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.menuSpacing
+        // ── 2. Session Action Tiles Card ────────────────────────
+        MenuCard {
+            spacing: Math.round(Theme.menuSpacing * 0.85)
 
-            Repeater {
-                model: root.actions
+            SectionHeader { text: "Session" }
 
-                delegate: Rectangle {
-                    id: tile
-                    required property var modelData
-                    required property int index
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.menuSpacing
 
-                    readonly property bool isSelected: index === root.selected
-                    readonly property bool armed: root.armedId === modelData.id
+                Repeater {
+                    model: root.actions
 
-                    Layout.fillWidth: true
-                    implicitHeight: Math.round(92 * Theme.fontScale)
-                    radius: Theme.menuRadius
-                    color: armed ? Theme.urgent
-                         : tileMouse.pressed ? Theme.badgePressed
-                         : isSelected ? Theme.surfaceHover : Theme.surface
-                    border.width: isSelected && !armed ? Math.max(1, Theme.thinBorderWidth) : 0
-                    border.color: Theme.accent
-                    scale: tileMouse.pressed ? 0.96 : 1.0
+                    delegate: Rectangle {
+                        id: tile
+                        required property var modelData
+                        required property int index
 
-                    Behavior on color { ColorAnimation { duration: Theme.durFast } }
-                    Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
+                        readonly property bool isSelected: index === root.selected
+                        readonly property bool armed: root.armedId === modelData.id
 
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: Math.round(Theme.menuSpacing * 0.6)
+                        Layout.fillWidth: true
+                        implicitHeight: Math.round(92 * Theme.fontScale)
+                        radius: Theme.menuRadius
+                        color: armed ? Theme.urgent
+                             : tileMouse.pressed ? Theme.badgePressed
+                             : isSelected ? Theme.surfaceHover : Theme.surface
+                        border.width: isSelected && !armed ? Math.max(1, Theme.thinBorderWidth) : 0
+                        border.color: Theme.accent
+                        scale: tileMouse.pressed ? 0.96 : 1.0
 
-                        ThemedIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            name: tile.modelData.icon
-                            size: Math.round(Theme.menuIconSize * 1.45)
-                            color: tile.armed ? Theme.badgeFg : tile.isSelected ? Theme.accent : Theme.text
+                        Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                        Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
+
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            spacing: Math.round(Theme.menuSpacing * 0.6)
+
+                            ThemedIcon {
+                                Layout.alignment: Qt.AlignHCenter
+                                name: tile.modelData.icon
+                                size: Math.round(Theme.menuIconSize * 1.45)
+                                color: tile.armed ? Theme.contrastOn(Theme.urgent)
+                                     : tile.isSelected ? Theme.accent : Theme.text
+                            }
+                            StyledText {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: tile.armed ? "Confirm" : tile.modelData.label
+                                font.weight: Font.Bold
+                                color: tile.armed ? Theme.contrastOn(Theme.urgent) : Theme.text
+                            }
                         }
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: tile.armed ? "Confirm" : tile.modelData.label
-                            font.weight: Font.Bold
-                            color: tile.armed ? Theme.badgeFg : Theme.text
-                        }
-                    }
 
-                    MouseArea {
-                        id: tileMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: root.selected = tile.index
-                        onClicked: root.activate(tile.index)
+                        MouseArea {
+                            id: tileMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: root.selected = tile.index
+                            onClicked: root.activate(tile.index)
+                        }
                     }
                 }
             }
-        }
 
-        StyledText {
-            visible: !PowerService.live
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: "Dry run — nothing is executed. Enable livePower in Settings → System"
-            dim: true
-            wrapMode: Text.WordWrap
-            font.pixelSize: Theme.menuFontSizeSmall
+            StyledText {
+                visible: !PowerService.live
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: "Dry run — nothing is executed. Enable livePower in Settings → System"
+                dim: true
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.menuFontSizeSmall
+            }
         }
     }
 }

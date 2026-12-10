@@ -16,11 +16,11 @@ DropdownPopup {
     readonly property int currentTab: Math.max(0, Math.min(PopupService.settingsTab, tabPages.length - 1))
     property bool confirmReset: false
 
-    // Tallest the tab body may get before it scrolls; the rest is title, tabs, reset
-    // button and padding. Matters at large font scales on small screens.
+    // Tallest the tab body may get before it scrolls; the rest is banner, tabs, reset
+    // card and padding. Matters at large font scales on small screens.
     readonly property real maxBodyHeight: Math.max(Math.round(200 * Theme.fontScale),
         (root.barWindow?.screen?.height ?? 1080) - Theme.barOuterHeight
-        - Math.round(190 * Theme.fontScale))
+        - Math.round(245 * Theme.fontScale))
 
     panelWidth: Math.round(440 * Theme.fontScale)
     panelBorderWidth: Theme.thinBorderWidth
@@ -30,39 +30,28 @@ DropdownPopup {
             confirmReset = false;
     }
 
-    // ── Title ───────────────────────────────────────────────────
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.menuSpacing
+    // ── 1. Top Settings Banner (Badge fill) ─────────────────────
+    MenuBanner {
+        icon: "settings"
+        title: "Bar Settings"
+        subtitle: "Theme · " + ConfigService.options.themePreset
+    }
 
-        ThemedIcon {
-            name: "settings"
-            color: Theme.text
-            size: Theme.menuIconSize
-        }
-        StyledText {
-            text: "Bar Settings"
-            font.pixelSize: Theme.menuFontSizeLarge
-            font.weight: Font.Bold
-            Layout.fillWidth: true
-        }
-        StyledText {
-            dim: true
-            text: ConfigService.options.themePreset
-            font.pixelSize: Theme.menuFontSizeSmall
+    // ── 2. Section Tabs Card ────────────────────────────────────
+    MenuCard {
+        pad: Math.round(Theme.menuPadding * 0.45)
+
+        TabStrip {
+            model: root.tabNames
+            currentIndex: root.currentTab
+            onSelected: index => {
+                PopupService.settingsTab = index;
+                body.contentY = 0;
+            }
         }
     }
 
-    TabStrip {
-        model: root.tabNames
-        currentIndex: root.currentTab
-        onSelected: index => {
-            PopupService.settingsTab = index;
-            body.contentY = 0;
-        }
-    }
-
-    // ── Active tab (loaded only while the menu is shown) ───────
+    // ── 3. Active Tab (loaded only while the menu is shown) ─────
     Flickable {
         id: body
 
@@ -83,19 +72,23 @@ DropdownPopup {
         }
     }
 
-    // ── Reset (two clicks within 3 s) ───────────────────────────
-    MenuButton {
-        icon: "refresh"
-        danger: true
-        horizontalAlignment: Qt.AlignHCenter
-        text: root.confirmReset ? "Click again to reset" : "Reset to Defaults"
-        onClicked: {
-            if (root.confirmReset) {
-                root.confirmReset = false;
-                ConfigService.resetDefaults();
-            } else {
-                root.confirmReset = true;
-                resetTimer.restart();
+    // ── 4. Reset Card (two clicks within 3 s) ───────────────────
+    MenuCard {
+        pad: Math.round(Theme.menuPadding * 0.5)
+
+        MenuButton {
+            icon: "refresh"
+            danger: true
+            horizontalAlignment: Qt.AlignHCenter
+            text: root.confirmReset ? "Click again to reset" : "Reset to Defaults"
+            onClicked: {
+                if (root.confirmReset) {
+                    root.confirmReset = false;
+                    ConfigService.resetDefaults();
+                } else {
+                    root.confirmReset = true;
+                    resetTimer.restart();
+                }
             }
         }
     }

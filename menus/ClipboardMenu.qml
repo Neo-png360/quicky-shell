@@ -17,7 +17,7 @@ DropdownPopup {
 
     readonly property bool active: root.isOpen || root.visible
     readonly property var items: root.active ? ClipboardService.search(root.query, root.filterIds[root.filterIndex]) : []
-    readonly property real maxListHeight: Math.round(360 * Theme.fontScale)
+    readonly property real maxListHeight: Math.round(300 * Theme.fontScale)
 
     function pick(i) {
         const entry = root.items[i];
@@ -65,99 +65,97 @@ DropdownPopup {
         onTriggered: root.confirmClear = false
     }
 
-    // ── Header ──────────────────────────────────────────────────
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Math.round(Theme.menuSpacing * 0.6)
+    // ── 1. Top Clipboard Banner (Badge fill) ────────────────────
+    MenuBanner {
+        icon: "clipboard"
+        title: "Clipboard"
+        subtitle: ClipboardService.count + " in RAM · " + ClipboardService.formatBytes(ClipboardService.totalBytes)
+    }
 
-        ThemedIcon {
-            name: "clipboard"
-            color: Theme.text
-            size: Theme.menuIconSize
+    // ── 2. Search & Filter Card ─────────────────────────────────
+    MenuCard {
+        spacing: Math.round(Theme.menuSpacing * 0.8)
+
+        SearchField {
+            id: search
+            placeholder: "Search clipboard…"
+            onTextChanged: root.query = text
+            onMoveUp: root.move(-1)
+            onMoveDown: root.move(1)
+            onAccepted: root.pick(root.selected)
         }
-        StyledText {
-            text: "Clipboard"
-            font.weight: Font.Bold
+
+        TabStrip {
+            model: ["All", "Text", "Images"]
+            currentIndex: root.filterIndex
+            onSelected: index => root.filterIndex = index
+        }
+    }
+
+    // ── 3. History Card ─────────────────────────────────────────
+    MenuCard {
+        spacing: Math.round(Theme.menuSpacing * 0.8)
+
+        SectionHeader {
+            text: root.query !== "" ? ("Matches · " + root.items.length) : "History"
+        }
+
+        ListView {
+            id: list
+
             Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, root.maxListHeight)
+            visible: root.items.length > 0
+            clip: true
+            spacing: Math.round(Theme.menuSpacing * 0.5)
+            boundsBehavior: Flickable.StopAtBounds
+            model: root.items
+            currentIndex: root.selected
+            highlightFollowsCurrentItem: false
+            onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+
+            delegate: ClipboardRow {
+                required property var modelData
+                required property int index
+
+                width: list.width
+                entry: modelData
+                selected: index === root.selected
+                active: root.active
+                onHovered: root.selected = index
+                onActivated: root.pick(index)
+                onRemoved: ClipboardService.remove(modelData)
+            }
         }
+
         StyledText {
+            visible: root.items.length === 0
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
             dim: true
-            font.pixelSize: Theme.menuFontSizeSmall
-            text: ClipboardService.count + " in RAM · " + ClipboardService.formatBytes(ClipboardService.totalBytes)
+            text: !ClipboardService.available ? "wl-clipboard not installed (install wl-clipboard)"
+                : ClipboardService.count === 0 ? "Clipboard is empty (RAM-only, wipes on reboot)"
+                : "No matching entries"
         }
-    }
 
-    SearchField {
-        id: search
-        placeholder: "Search clipboard…"
-        onTextChanged: root.query = text
-        onMoveUp: root.move(-1)
-        onMoveDown: root.move(1)
-        onAccepted: root.pick(root.selected)
-    }
-
-    TabStrip {
-        model: ["All", "Text", "Images"]
-        currentIndex: root.filterIndex
-        onSelected: index => root.filterIndex = index
-    }
-
-    // ── History list ────────────────────────────────────────────
-    ListView {
-        id: list
-
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, root.maxListHeight)
-        visible: root.items.length > 0
-        clip: true
-        spacing: Math.round(Theme.menuSpacing * 0.5)
-        boundsBehavior: Flickable.StopAtBounds
-        model: root.items
-        currentIndex: root.selected
-        highlightFollowsCurrentItem: false
-        onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
-
-        delegate: ClipboardRow {
-            required property var modelData
-            required property int index
-
-            width: list.width
-            entry: modelData
-            selected: index === root.selected
-            active: root.active
-            onHovered: root.selected = index
-            onActivated: root.pick(index)
-            onRemoved: ClipboardService.remove(modelData)
-        }
-    }
-
-    StyledText {
-        visible: root.items.length === 0
-        Layout.fillWidth: true
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
-        dim: true
-        text: !ClipboardService.available ? "wl-clipboard not installed (install wl-clipboard)"
-            : ClipboardService.count === 0 ? "Clipboard is empty (RAM-only, wipes on reboot)"
-            : "No matching entries"
-    }
-
-    MenuButton {
-        visible: ClipboardService.count > 0
-        Layout.fillWidth: true
-        icon: "close"
-        danger: true
-        highlighted: root.confirmClear
-        horizontalAlignment: Qt.AlignHCenter
-        text: root.confirmClear ? "Click again to clear all" : "Clear history"
-        onClicked: {
-            if (root.confirmClear) {
-                root.confirmClear = false;
-                clearTimer.stop();
-                ClipboardService.clear();
-            } else {
-                root.confirmClear = true;
-                clearTimer.restart();
+        MenuButton {
+            visible: ClipboardService.count > 0
+            Layout.fillWidth: true
+            icon: "close"
+            danger: true
+            highlighted: root.confirmClear
+            horizontalAlignment: Qt.AlignHCenter
+            text: root.confirmClear ? "Click again to clear all" : "Clear history"
+            onClicked: {
+                if (root.confirmClear) {
+                    root.confirmClear = false;
+                    clearTimer.stop();
+                    ClipboardService.clear();
+                } else {
+                    root.confirmClear = true;
+                    clearTimer.restart();
+                }
             }
         }
     }

@@ -14,6 +14,14 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-10 — Antigravity: Unify all bar-island popups to match Calendar (Time & Date) & Power card theme
+- **Summary:**
+  - Added shared `components/MenuBanner.qml` (Badge-fill top hero card with circular icon medallion, bold title, dim subtitle, and optional right-side readout/custom leading) and `components/CircleIconButton.qml` (circular outlined icon button with optional spin animation, matching `CalendarMenu` and `WeatherCard`).
+  - Upgraded `components/SectionHeader.qml` to the bold uppercase inline-hairline header style from `PowerMenu` & `CalendarMenu` (with optional `trailing` control slot, keeping `showLine: false` compatible), unifying all Settings tabs and menu cards automatically.
+  - Restyled every remaining bar-island popup (`VolumeMenu`, `BrightnessMenu`, `BatteryMenu`, `BluetoothMenu`, `NetworkMenu`, `LayoutMenu`, `ClipboardMenu`, `LauncherMenu`, `SystemStatsMenu`, `TrayMenu`, `SettingsMenu`) plus `PowerOverlay` to use the top `MenuBanner` + `MenuCard`-grouped sections layout while preserving all existing lifecycle holds, wheel-scroll settings, keyboard shortcuts, and two-click confirmations.
+- **Files:** `components/{MenuBanner,CircleIconButton,SectionHeader}.qml`, `menus/{VolumeMenu,BrightnessMenu,BatteryMenu,BluetoothMenu,NetworkMenu,LayoutMenu,ClipboardMenu,LauncherMenu,SystemStatsMenu,TrayMenu,SettingsMenu,PowerOverlay}.qml`, `ARCHITECTURE.md`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via full repo audit (all QML `< 200` lines, 0 unresolved types, balanced delimiters, 0 raw hex, 0 `Process` in UI QML).
+
 ### 2026-12-10 — Antigravity: Prevent accidental slider wheel scroll, Start Menu auto-focus search bar, Tab switching & multi-manager package counts
 - **Summary:**
   1. **No accidental slider scrolling:** Disabled mouse-wheel scrolling on `ThemedSlider` / `SliderRow` by default (`wheelEnabled: false`, rejecting wheel events with `event.accepted = false` so parent `Flickable` pages scroll cleanly without moving sliders); kept opt-in `wheelEnabled: true` only on standalone `VolumeMenu` and `BrightnessMenu` sliders.

@@ -22,9 +22,9 @@ DropdownPopup {
         : TrayService.labelFor(root.trayItem)
     readonly property string subtitle: root.stack.length === 0 ? TrayService.subtitleFor(root.trayItem) : ""
     readonly property var entries: opener.children ? (opener.children.values ?? []) : []
-    readonly property real maxListHeight: Math.round(Theme.menuWidth * 1.45)
+    readonly property real maxListHeight: Math.round(Theme.menuWidth * 1.3)
 
-    panelWidth: Math.round(Theme.menuWidth * 0.92)
+    panelWidth: Math.round(Theme.menuWidth * 0.96)
     align: Qt.AlignHCenter
 
     function pushSubmenu(menuEntry) {
@@ -57,91 +57,80 @@ DropdownPopup {
         interval: 250
     }
 
-    // Header: app icon + name at root, or Back button when inside a submenu.
-    RowLayout {
-        visible: root.stack.length === 0
-        Layout.fillWidth: true
-        spacing: Theme.menuSpacing
+    // ── 1. Top App / Submenu Banner (Badge fill) ────────────────
+    MenuBanner {
+        icon: root.stack.length > 0 ? "chevron-left" : "apps"
+        title: root.currentTitle
+        uppercase: false
+        subtitle: root.stack.length > 0 ? TrayService.labelFor(root.trayItem)
+                : (root.subtitle || "System tray")
+        customLeading: root.stack.length === 0 && headerIcon.visible
 
-        IconImage {
+        leading: IconImage {
             id: headerIcon
-            visible: root.trayItem && String(root.trayItem.icon ?? "") !== "" && status !== Image.Error
-            implicitSize: Theme.menuIconSize + 4
+            anchors.centerIn: parent
+            visible: root.stack.length === 0 && root.trayItem !== null
+                     && String(root.trayItem.icon ?? "") !== "" && status !== Image.Error
+            implicitSize: Math.round(22 * Theme.fontScale)
             source: root.trayItem ? String(root.trayItem.icon ?? "") : ""
             mipmap: true
             asynchronous: true
             Component.onCompleted: if (headerIcon.backer) headerIcon.backer.cache = false
         }
+    }
 
-        ColumnLayout {
+    // ── 2. Actions Card (scrollable for long app menus) ─────────
+    MenuCard {
+        spacing: Math.round(Theme.menuSpacing * 0.7)
+
+        MenuButton {
+            visible: root.stack.length > 0
             Layout.fillWidth: true
-            spacing: 1
-
-            StyledText {
-                text: root.currentTitle
-                font.weight: Font.Bold
-                Layout.fillWidth: true
-            }
-
-            StyledText {
-                visible: root.subtitle !== ""
-                text: root.subtitle
-                dim: true
-                font.pixelSize: Theme.menuFontSizeSmall
-                Layout.fillWidth: true
-            }
+            icon: "chevron-left"
+            text: "Back"
+            onClicked: root.popSubmenu()
         }
-    }
 
-    MenuButton {
-        visible: root.stack.length > 0
-        icon: "chevron-left"
-        text: root.currentTitle
-        onClicked: root.popSubmenu()
-    }
+        SectionHeader {
+            text: root.stack.length > 0 ? "Submenu" : "Actions"
+        }
 
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 1
-        color: Theme.border
-    }
+        Flickable {
+            id: listView
+            visible: root.entries.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(itemsCol.implicitHeight, root.maxListHeight)
+            contentWidth: width
+            contentHeight: itemsCol.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
 
-    // Menu entries (scrollable when an app provides a long list like Steam/Discord)
-    Flickable {
-        id: listView
-        visible: root.entries.length > 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(itemsCol.implicitHeight, root.maxListHeight)
-        contentWidth: width
-        contentHeight: itemsCol.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+            ColumnLayout {
+                id: itemsCol
+                width: listView.width
+                spacing: Math.max(3, Math.round(Theme.menuSpacing * 0.55))
 
-        ColumnLayout {
-            id: itemsCol
-            width: listView.width
-            spacing: Math.max(3, Math.round(Theme.menuSpacing * 0.55))
+                Repeater {
+                    model: opener.children
 
-            Repeater {
-                model: opener.children
-
-                delegate: TrayMenuRow {
-                    required property var modelData
-                    entry: modelData
-                    onActivated: root.close()
-                    onOpenSubmenu: menuEntry => root.pushSubmenu(menuEntry)
+                    delegate: TrayMenuRow {
+                        required property var modelData
+                        entry: modelData
+                        onActivated: root.close()
+                        onOpenSubmenu: menuEntry => root.pushSubmenu(menuEntry)
+                    }
                 }
             }
         }
-    }
 
-    StyledText {
-        visible: root.entries.length === 0
-        dim: true
-        text: loadGrace.running ? "Loading menu…" : "No menu actions"
-        horizontalAlignment: Text.AlignHCenter
-        Layout.fillWidth: true
-        Layout.topMargin: 4
-        Layout.bottomMargin: 4
+        StyledText {
+            visible: root.entries.length === 0
+            dim: true
+            text: loadGrace.running ? "Loading menu…" : "No menu actions"
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+        }
     }
 }

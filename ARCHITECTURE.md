@@ -199,9 +199,11 @@ optimistic and re-reads 700 ms later. IPC: `qs ipc call bar setPowerProfile <id>
   restores the default position (badge order = key order of `ModuleRegistry.statusBadges`). A new optional
   badge/island should get a row in `FeaturesTab.qml`.
 - `StyledText` (`dim`), `MenuButton` (`text icon trailingText highlighted danger`, `clicked()`),
-  `ThemedSlider` / `SliderRow` (controlled: `value`, signals `moved(v) released(v)`; SliderRow adds `label suffix decimals formatter`),
+  `MenuCard` (`pad spacing fill showBorder`), `MenuBanner` (badge-fill top hero banner with circular icon medallion: `icon title subtitle valueText uppercase fill fg customLeading leading trailing`),
+  `CircleIconButton` (circular outlined icon button with optional `spinning` animation: `icon active spinning size iconSize`, `clicked()`),
+  `ThemedSlider` / `SliderRow` (controlled: `value wheelEnabled`, signals `moved(v) released(v)`; SliderRow adds `label suffix decimals formatter`),
   `ThemedSwitch` / `SwitchRow` (controlled: `checked`, `toggled(bool)`; SwitchRow adds `label description`),
-  `SectionHeader` (`text`), `TabStrip` (`model currentIndex`, `selected(index)`), `FrostSheen` (frosted top sheen when `Theme.frosted`).
+  `SectionHeader` (`text showLine trailing` — inline-hairline uppercase card header), `SectionBar` (`title`), `TabStrip` (`model currentIndex`, `selected(index)`), `FrostSheen` (frosted top sheen when `Theme.frosted`).
 
 ## Module contract
 ```qml

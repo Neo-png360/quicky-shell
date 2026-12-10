@@ -83,12 +83,22 @@ DropdownPopup {
     onIsOpenChanged: root.hold(root.isOpen)
     Component.onDestruction: root.hold(false)
 
-    SectionHeader {
-        Layout.fillWidth: true
-        text: "System"
+    // ── 1. Top System Banner (Badge fill) ───────────────────────
+    MenuBanner {
+        icon: "dashboard"
+        title: "System"
+        subtitle: !root.visible ? "Hardware monitor"
+                : "CPU " + Math.round(SystemStatsService.cpu) + "% · RAM " + Math.round(SystemStatsService.ram) + "%"
+                  + (SystemStatsService.gpuAvailable && !SystemStatsService.gpuSleeping
+                     ? " · GPU " + Math.round(SystemStatsService.gpu) + "%" : "")
     }
 
+    // ── 2. Resources Card ───────────────────────────────────────
     MenuCard {
+        spacing: Math.round(Theme.menuSpacing * 0.85)
+
+        SectionHeader { text: "Resources" }
+
         StatRow {
             icon: "cpu"
             label: "CPU"
@@ -100,12 +110,26 @@ DropdownPopup {
             fraction: root.visible ? SystemStatsService.cpu / 100 : 0
         }
 
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Theme.border
+            opacity: 0.55
+        }
+
         StatRow {
             icon: "ram"
             label: "Memory"
             value: root.visible ? Math.round(SystemStatsService.ram) + "%" : ""
             detail: root.visible ? SystemStatsService.ramUsedGiB.toFixed(1) + " / " + SystemStatsService.ramTotalGiB.toFixed(1) + " GiB" : ""
             fraction: root.visible ? SystemStatsService.ram / 100 : 0
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Theme.border
+            opacity: 0.55
         }
 
         StatRow {

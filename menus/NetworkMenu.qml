@@ -16,13 +16,11 @@ DropdownPopup {
     readonly property string topIcon: NetworkService.wiredConnected ? "ethernet"
         : NetworkService.wifiEnabled && NetworkService.connected ? root.iconFor(NetworkService.strength)
         : "wifi-off"
-    readonly property string topTitle: NetworkService.wiredConnected ? "Ethernet"
-        : NetworkService.wifiEnabled && NetworkService.connected ? NetworkService.ssid
-        : "Wi-Fi"
+    readonly property string topTitle: NetworkService.wiredConnected ? "Ethernet" : "Wi-Fi"
     readonly property string topDetail: NetworkService.wiredConnected
         ? (NetworkService.wiredName || "Connected")
-        : !NetworkService.wifiEnabled ? "Disconnected"
-        : NetworkService.connected ? ("Connected · " + NetworkService.strength + "%")
+        : !NetworkService.wifiEnabled ? "Wi-Fi off"
+        : NetworkService.connected ? (NetworkService.ssid + " · " + NetworkService.strength + "%")
         : "Not connected"
 
     function iconFor(strength) {
@@ -41,43 +39,16 @@ DropdownPopup {
     onIsOpenChanged: root._hold(root.isOpen)
     Component.onDestruction: root._hold(false)
 
-    // ── Card 1: Connection status (Ethernet / Wi-Fi) + Wi-Fi toggle ──
+    // ── 1. Top Connection Banner (Badge fill: Ethernet / Wi-Fi) ─
+    MenuBanner {
+        icon: root.topIcon
+        title: root.topTitle
+        subtitle: root.topDetail
+    }
+
+    // ── 2. Wi-Fi Toggle & Networks Card (or "Wi-Fi is off") ─────
     MenuCard {
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Math.round(Theme.menuSpacing * 0.8)
-
-            ThemedIcon {
-                name: root.topIcon
-                color: (NetworkService.wiredConnected || NetworkService.connected) ? Theme.badgeFill : Theme.textDim
-                size: Math.round(Theme.menuIconSize * 1.2)
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 1
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: root.topTitle
-                    font.weight: Font.Bold
-                    elide: Text.ElideRight
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    text: root.topDetail
-                    dim: true
-                    font.pixelSize: Theme.menuFontSizeSmall
-                    elide: Text.ElideRight
-                }
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Theme.border
-        }
+        spacing: Math.round(Theme.menuSpacing * 0.85)
 
         SwitchRow {
             Layout.fillWidth: true
@@ -86,10 +57,14 @@ DropdownPopup {
             enabled: !NetworkService.busy
             onToggled: c => NetworkService.setWifiEnabled(c)
         }
-    }
 
-    // ── Card 2: Wi-Fi networks (or "Wi-Fi is off") ──────────────
-    MenuCard {
+        Rectangle {
+            visible: !NetworkService.wifiEnabled
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Theme.border
+        }
+
         RowLayout {
             visible: !NetworkService.wifiEnabled
             Layout.fillWidth: true
@@ -109,58 +84,32 @@ DropdownPopup {
 
         StyledText {
             visible: NetworkService.conflictWarning !== ""
-            Layout.fillWidth: true; text: NetworkService.conflictWarning
-            color: Theme.urgent; wrapMode: Text.WordWrap; font.pixelSize: Theme.menuFontSizeSmall
+            Layout.fillWidth: true
+            text: NetworkService.conflictWarning
+            color: Theme.urgent
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.menuFontSizeSmall
         }
 
         StyledText {
             visible: !NetworkService.wifiEnabled && NetworkService.conflictWarning === ""
-            Layout.fillWidth: true; dim: true; wrapMode: Text.WordWrap; font.pixelSize: Theme.menuFontSizeSmall
+            Layout.fillWidth: true
+            dim: true
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.menuFontSizeSmall
             text: !NetworkService.live ? "Wi-Fi is off by default — toggle above or enable in Settings → System"
                 : NetworkService.backend === "none" ? "No active Wi-Fi daemon detected (NetworkManager or iwd)"
                 : "Backend: " + NetworkService.backendLabel
         }
 
-        RowLayout {
+        SectionHeader {
             visible: NetworkService.wifiEnabled
-            Layout.fillWidth: true
-
-            SectionHeader {
-                Layout.fillWidth: true
-                text: "Networks"
-                showLine: false
-            }
-
-            Rectangle {
-                implicitWidth: Theme.menuIconSize + 6
-                implicitHeight: implicitWidth
-                radius: Theme.badgeRadius
-                color: refreshMouse.containsMouse ? Theme.surfaceHover : "transparent"
-
-                ThemedIcon {
-                    anchors.centerIn: parent
-                    name: "refresh"
-                    size: Math.round(Theme.menuIconSize * 0.8)
-                    color: refreshMouse.containsMouse ? Theme.text : Theme.textDim
-
-                    // alwaysRunToEnd finishes the turn, so the icon always rests upright.
-                    RotationAnimation on rotation {
-                        running: root.visible && NetworkService.scanning && Theme.animEnabled
-                        from: 0; to: 360
-                        duration: Theme.durSlow * 3
-                        loops: Animation.Infinite
-                        alwaysRunToEnd: true
-                    }
-                }
-
-                MouseArea {
-                    id: refreshMouse
-                    anchors.fill: parent
-                    enabled: !NetworkService.scanning
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: NetworkService.scan()
-                }
+            text: "Networks"
+            trailing: CircleIconButton {
+                icon: "refresh"
+                enabled: !NetworkService.scanning
+                spinning: root.visible && NetworkService.scanning
+                onClicked: NetworkService.scan()
             }
         }
 
@@ -182,14 +131,20 @@ DropdownPopup {
 
         StyledText {
             visible: NetworkService.wifiEnabled && root.shownNetworks.length === 0
-            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
-            text: NetworkService.scanning ? "Scanning…" : "No networks found"; dim: true
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: NetworkService.scanning ? "Scanning…" : "No networks found"
+            dim: true
         }
 
         MenuButton {
             visible: NetworkService.wifiEnabled && NetworkService.connected
-            Layout.fillWidth: true; icon: "wifi-off"; text: "Disconnect"; danger: true
-            enabled: !NetworkService.busy; onClicked: NetworkService.disconnect()
+            Layout.fillWidth: true
+            icon: "wifi-off"
+            text: "Disconnect"
+            danger: true
+            enabled: !NetworkService.busy
+            onClicked: NetworkService.disconnect()
         }
     }
 }
