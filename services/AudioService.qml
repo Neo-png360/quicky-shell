@@ -66,8 +66,6 @@ Singleton {
     function setDefaultOutput(id) { outCh.setDefault(id); }
 
     function setInputVolume(v) { inCh.setVolume(v); }
-    function changeInputVolume(delta) { inCh.setVolume(inCh.volume + (Number(delta) || 0)); }
-    function setInputMuted(b) { inCh.setMuted(b); }
     function toggleInputMute() { inCh.toggleMute(); }
     function setDefaultInput(id) { inCh.setDefault(id); }
 

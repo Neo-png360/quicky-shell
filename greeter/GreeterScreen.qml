@@ -14,7 +14,7 @@ PanelWindow {
 
     property var targetScreen: null
     property bool isPrimary: true
-    property var now: new Date()
+    readonly property date now: wallClock.date
     signal focusRequested()
 
     screen: win.targetScreen
@@ -28,11 +28,9 @@ PanelWindow {
     WlrLayershell.keyboardFocus: win.isPrimary ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: GreeterTheme.colorIslandBg
 
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: win.now = new Date()
+    SystemClock {
+        id: wallClock
+        precision: SystemClock.Minutes
     }
 
     // Fallback gradient when no wallpaper image is available
@@ -50,6 +48,7 @@ PanelWindow {
         anchors.fill: parent
         visible: false
         source: GreeterTheme.wallpaperUrl
+        cache: false
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         smooth: true

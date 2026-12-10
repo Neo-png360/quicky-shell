@@ -47,7 +47,7 @@ Type: `fontFamily fontScale fontWeight fontSize menuFontSize menuFontSizeSmall m
 `requestedFont` (= `fontFamily` setting) and `fontUsable`. A font is used only if `FontService.usable()` lists it and a
 `FontMetrics` probe finds sane sizes (line height, cap height, letter width at 100 px); otherwise `fontFamily` is the default font.
 Menus: `menuPadding menuSpacing menuRadius menuRowHeight menuIconSize menuWidth menuGap`.
-Colors: `islandBg menuOpacity badgeFill badgeFg accent urgent capsule capsuleFg text textDim textFaint border frostTint menuBg surface surfaceHover badgeHover badgePressed badgeDisabled frosted`.
+Colors: `islandBg menuOpacity badgeFill badgeFg accent urgent capsule capsuleFg text textDim textFaint border frostTint menuBg cardBg surface surfaceHover badgeHover badgePressed backdropDim frosted`.
 Motion: `animEnabled durFast durNormal durSlow easing dur(ms)`.
 Icons: `iconPacks iconPack iconUrl(name) iconUrlFor(pack, name)`. Helper: `contrastOn(color)` → black/white.
 
@@ -63,7 +63,7 @@ Icons: `iconPacks iconPack iconUrl(name) iconUrlFor(pack, name)`. Helper: `contr
 Every bar button/badge hosts its `DropdownPopup` inside `components/LazyMenu.qml` (`LazyLoader`) so closed menus allocate zero `PanelWindow` / Wayland swapchain / QML subtree and unload on `closed()`.
 
 ### TimeService
-`now` (date via `SystemClock`, minute precision at rest and 1 s precision only while `CalendarMenu` is open or `clockFormat` includes `s`), `setSecondsActive(on)`, `format(fmt)`.
+`now` (date via `SystemClock`, minute precision at rest and 1 s precision only when `clockFormat` includes `s`), `format(fmt)`.
 
 ### ModuleRegistry
 `islands` (id → file, including `tray` → `TrayGroup.qml` and `monitor` → `MonitorGroup.qml`), `monitorBadges` (`cpu`/`ram`/`gpu`), `statusBadges` (id → file), `islandUrl(id)`, `monitorBadgeUrl(id)`, `statusBadgeUrl(id)`.
@@ -73,9 +73,9 @@ Every bar button/badge hosts its `DropdownPopup` inside `components/LazyMenu.qml
 - `monitors: var` — `{ "<name>": { name, active, tagNum, activeTags:[int], tagsByIndex:{...}, title, appId, keyboardLayout } }`.
 - `focusedMonitor: string`, `keyboardLayout: string` (XKB name, e.g. `"English (US)"`).
 - `tagsForMonitor(screenName)` → array of `ConfigService.options.tagCount` entries (capped at 9); reacts only to tag changes (`_tagsRev`), never window title churn.
-- `activeTitleForMonitor(screenName)` / `activeAppIdForMonitor(screenName)` → react only to title/appid changes (`_titlesRev`).
+- `activeTitleForMonitor(screenName)` → reacts only to title/appid changes (`_titlesRev`).
 - `switchTag(screenName, tagIndex)` — `view,<n>,0` on the focused monitor, else `viewcrossmon,<n>,^<screen>$`.
-- `dispatch(command)` — raw `mmsg dispatch <command>`; `setOption(key, value)` — `setoption,<key>,<value>`.
+- `dispatch(command)` — raw `mmsg dispatch <command>`.
 
 ### SpotifyService — MPRIS, Spotify only
 `available isPlaying title artist album artUrl position length canSeek canGoNext canGoPrevious canControl canTogglePlaying volume volumeSupported player`
@@ -148,7 +148,7 @@ lists the same layouts in the same order as `keyboardLayouts` (e.g. `xkb_rules_l
 LayoutMenu shows what MangoWM reports and flags a layout that isn't in the list.
 
 ### PowerService — dry-run unless `livePower`
-`live actions:[{id,label,icon,confirm}]` (ids `lock suspend logout reboot shutdown`) · `run(id) commandFor(id)`, `lastAction` (id).
+`live actions:[{id,label,icon,confirm}]` (ids `lock suspend logout reboot shutdown`) · `run(id) commandFor(id)`.
 
 ### PowerProfileService — power-profiles-daemon (`powerprofilesctl`)
 `available` (false → UI hidden; the CLI/daemon is missing) `profile profiles:[ids low→high] degraded labels shortLabels`
@@ -217,4 +217,4 @@ Status badges (`modules/status/*.qml`) have a `PillBadge` root plus the same thr
 properties (`screenName barWindow shown`), and own their menu the same way.
 
 ## Icon names (must exist in every pack; keep `Theme.iconNames` in sync)
-`settings spotify prev play pause next speaker speaker-low speaker-mute mic mic-mute wifi wifi-low wifi-off ethernet bluetooth bluetooth-off cpu ram gpu brightness battery-full battery-half battery-low battery-charging apps search power lock reboot logout suspend keyboard calendar chevron-left chevron-right check refresh close`
+`settings apps search spotify prev play pause next speaker speaker-low speaker-mute mic mic-mute brightness wifi wifi-low wifi-off ethernet bluetooth bluetooth-off battery-full battery-half battery-low battery-charging cpu ram gpu clipboard keyboard calendar power lock reboot logout suspend chevron-left chevron-right check refresh close bell dashboard monitor paintbrush weather-sun weather-moon weather-partly weather-cloud weather-fog weather-rain weather-snow weather-storm`

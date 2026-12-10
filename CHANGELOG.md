@@ -14,6 +14,13 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-10 — Antigravity: Pre-share code review, memory/CPU optimizations & dead-code cleanup
+- **Summary:** Completed a full repository audit (286 files) before sharing:
+  - **Memory & CPU optimizations:** Added `cache: false` to wallpaper previews in `menus/start/StartThemePage.qml`, the Cupcake mascot in `menus/start/StartHomePage.qml` (with native-capped `sourceSize`), and the login wallpaper in `greeter/GreeterScreen.qml` so decoded pixmaps release immediately on unload; replaced the 1 s polling `Timer` in `greeter/GreeterScreen.qml` with minute-precision `SystemClock` (60× fewer wakeups); added an in-process `FileView` probe in `services/GreeterSyncService.qml` so machines without Quicky Login Manager never fork `bash scripts/sync-greeter-theme.sh` on startup or slider edits.
+  - **Dead-code & hygiene cleanup:** Added missing `"monitor"` and `"paintbrush"` icons to `Theme.iconNames` (all 52 icons now preview in Settings → Icons); replaced the last raw `#000000` in `components/DropdownPopup.qml` with `Theme.backdropDim`; removed unused `Theme.badgeDisabled`, `TimeService.setSecondsActive`, `PowerService.lastAction`, `MangoService.{activeAppIdForMonitor,setOption}`, `AudioService.{changeInputVolume,setInputMuted}`, and `WidgetService.isTypeEnabled`; added null guard on `Quickshell.screens` loop in `greeter/shell.qml`; added optional `curl` to `install.sh` `DEPS` for ultra-minimal Arch installs.
+- **Files:** `menus/start/{StartThemePage,StartHomePage}.qml`, `greeter/{GreeterScreen,shell}.qml`, `services/{GreeterSyncService,Theme,TimeService,PowerService,MangoService,AudioService,WidgetService}.qml`, `components/DropdownPopup.qml`, `install.sh`, `ARCHITECTURE.md`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via full-repo audit (143 QML files `< 200` lines, 0 raw hex in UI QML, 0 unused imports, 52/52 icon parity, `ConfigDefaults` ↔ `ConfigService` parity, `bash -n`, and balanced braces).
+
 ### 2026-12-10 — Antigravity: Spotify desktop widget, CPU temp, spotless barebone uninstall, `quicky help` TUI, PC defaults & conflict-free Wi-Fi
 - **Summary:**
   1. **Spotify desktop widget:** Added `widgets/SpotifyWidget.qml` (registered in `WidgetRegistry.qml` as `interactive: true, frosted: true`) mirroring the 3-card `SpotifyMenu` with a taller Cava visualizer (`barHeight: 76 * fontScale` via configurable `CavaVisualizer.barHeight`) and frosted compositor blur in `LockedWidgetWindow.qml`.

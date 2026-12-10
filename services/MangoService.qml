@@ -62,7 +62,6 @@ Singleton {
     }
 
     function activeTitleForMonitor(screenName) { void root._titlesRev; return root._monitorRaw(screenName)?.title ?? ""; }
-    function activeAppIdForMonitor(screenName) { void root._titlesRev; return root._monitorRaw(screenName)?.appId ?? ""; }
 
     function switchTag(screenName, tagIndex) {
         const n = Math.round(Number(tagIndex));
@@ -81,7 +80,6 @@ Singleton {
         else console.info("[MangoService] dry-run (mmsg unavailable): mmsg dispatch", cmd);
     }
 
-    function setOption(key, value) { root.dispatch("setoption," + key + "," + value); }
     function _escapeRegex(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
     function _warnParse(msg) { if (!root._warnedParse) console.warn("[MangoService]", msg); root._warnedParse = true; }
 

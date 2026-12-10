@@ -243,8 +243,9 @@ DEPS=(
   "opt|-|bluez|Bluetooth badge/menu (BlueZ daemon over DBus; needs bluetooth.service)"
   "opt|-|noto-fonts|default font (Noto Sans)"
   "opt|fc-list|fontconfig|font list in Settings -> Size (hides bitmap and non-Latin fonts)"
-  "opt|cava|cava|audio visualizer in the Spotify popup"
+  "opt|cava|cava|audio visualizer in the Spotify popup & widget"
   "opt|swaybg|swaybg|desktop wallpaper switcher in the Start Menu Theme tab"
+  "opt|curl|curl|weather forecast (Calendar) + quicky update"
 )
 
 # ── Preflight checks ────────────────────────────────────────────

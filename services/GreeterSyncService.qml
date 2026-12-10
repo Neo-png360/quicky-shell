@@ -28,19 +28,23 @@ Singleton {
     ].join("|")
 
     property bool _ready: false
+    property bool _installed: false
     property string _lastSynced: ""
     property bool _rerun: false
     property int _syncCount: 0
+    readonly property string _stateFile: (Quickshell.env("QUICKY_GREETER_STATE") || "/var/lib/quicky-greeter") + "/theme.json"
 
     Component.onCompleted: {
         root._ready = true;
-        debounce.restart();
+        if (root._installed)
+            debounce.restart();
     }
 
-    onSyncKeyChanged: if (root._ready) debounce.restart()
+    onSyncKeyChanged: if (root._ready && root._installed) debounce.restart()
 
     function syncNow() {
         debounce.stop();
+        root._installed = true;
         root._lastSynced = "";
         root._sync();
     }
@@ -70,6 +74,8 @@ Singleton {
     }
 
     function _sync() {
+        if (!root._installed)
+            return;
         if (syncProc.running) {
             root._rerun = true;
             return;
@@ -80,6 +86,18 @@ Singleton {
         root._lastSynced = key;
         syncProc.command = ["bash", root._scriptPath, root._payload(), root._resolvedWall];
         syncProc.running = true;
+    }
+
+    // In-process probe: avoids spawning bash at startup or on every slider edit when greetd isn't installed.
+    FileView {
+        id: probeFile
+        path: root._stateFile
+        printErrors: false
+        onLoaded: {
+            root._installed = true;
+            if (root._ready) debounce.restart();
+        }
+        onLoadFailed: root._installed = false
     }
 
     Timer { id: debounce; interval: 400; onTriggered: root._sync() }

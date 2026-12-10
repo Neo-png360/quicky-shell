@@ -16,9 +16,6 @@ Singleton {
         { id: "reboot", label: "Reboot", icon: "reboot", confirm: true },
         { id: "shutdown", label: "Shut Down", icon: "power", confirm: true }
     ]
-    readonly property string lastAction: _lastAction    // id of the last action run ("" = none)
-
-    property string _lastAction: ""
 
     function commandFor(id) {
         const o = ConfigService.options;
@@ -38,7 +35,6 @@ Singleton {
             console.warn("[PowerService] unknown action or empty command:", id);
             return;
         }
-        root._lastAction = id;
         if (root.live)
             Quickshell.execDetached(["sh", "-c", cmd]);
         else

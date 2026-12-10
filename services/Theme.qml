@@ -120,7 +120,7 @@ Singleton {
     readonly property color surfaceHover: compositeOver(surface, Qt.alpha(o.colorText, 0.1))
     readonly property color badgeHover: Qt.lighter(o.colorBadgeFill, 1.12)
     readonly property color badgePressed: Qt.darker(o.colorBadgeFill, 1.15)
-    readonly property color badgeDisabled: Qt.alpha(o.colorBadgeFill, 0.28)
+    readonly property color backdropDim: Qt.alpha("#000000", 0.35)
     readonly property color tagOccupied: occupiedShade(o.colorBadgeFill)
     readonly property color tagEmpty: Qt.alpha(o.colorText, 0.45)
 
@@ -132,9 +132,7 @@ Singleton {
     readonly property int easing: Easing.OutCubic
 
     // Scale a base duration (ms) by the animation speed multiplier; 0 when disabled.
-    function dur(ms) {
-        return animEnabled ? Math.round(ms * o.animationSpeed) : 0;
-    }
+    function dur(ms) { return animEnabled ? Math.round(ms * o.animationSpeed) : 0; }
 
     // 20% slider -> 0.03 (almost invisible), 100% -> 1.0 (solid, no blur).
     function frostedAlpha(v) {
@@ -145,8 +143,7 @@ Singleton {
     // Porter-Duff source-over composite of `fg` on top of `bg`.
     function compositeOver(bg, fg) {
         const a = fg.a + bg.a * (1 - fg.a);
-        if (a <= 0)
-            return "transparent";
+        if (a <= 0) return "transparent";
         const k = bg.a * (1 - fg.a);
         return Qt.rgba((fg.r * fg.a + bg.r * k) / a,
                        (fg.g * fg.a + bg.g * k) / a,
@@ -180,7 +177,7 @@ Singleton {
         "wifi", "wifi-low", "wifi-off", "ethernet", "bluetooth", "bluetooth-off",
         "battery-full", "battery-half", "battery-low", "battery-charging",
         "cpu", "ram", "gpu", "clipboard", "keyboard", "calendar", "power", "lock", "reboot", "logout", "suspend",
-        "chevron-left", "chevron-right", "check", "refresh", "close", "bell", "dashboard",
+        "chevron-left", "chevron-right", "check", "refresh", "close", "bell", "dashboard", "monitor", "paintbrush",
         "weather-sun", "weather-moon", "weather-partly", "weather-cloud",
         "weather-fog", "weather-rain", "weather-snow", "weather-storm"
     ]

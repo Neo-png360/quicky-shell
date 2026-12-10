@@ -21,7 +21,7 @@ ShellRoot {
         const want = String(GreeterTheme.loginMonitor || "").trim().toLowerCase();
         if (want !== "") {
             for (let i = 0; i < screens.length; i++) {
-                if (String(screens[i].name || "").toLowerCase() === want)
+                if (screens[i] && String(screens[i].name || "").toLowerCase() === want)
                     return screens[i];
             }
         }

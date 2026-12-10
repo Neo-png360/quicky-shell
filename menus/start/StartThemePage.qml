@@ -142,7 +142,7 @@ ColumnLayout {
                                     id: wallImg
                                     anchors.fill: parent
                                     visible: tile.wallUrl !== "" && status === Image.Ready
-                                    source: tile.wallUrl; sourceSize.width: 560
+                                    source: tile.wallUrl; sourceSize.width: 560; cache: false
                                     fillMode: Image.PreserveAspectCrop; asynchronous: true; smooth: true
                                     scale: tileArea.containsMouse ? 1.05 : 1.0
                                     Behavior on scale { NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing } }

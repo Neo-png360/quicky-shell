@@ -62,6 +62,9 @@ ColumnLayout {
 
                     anchors.fill: parent
                     source: "file://" + Quickshell.shellPath("assets/mascot-cupcake.png")
+                    sourceSize.width: Math.min(256, Math.round(98 * Theme.fontScale * 2))
+                    sourceSize.height: sourceSize.width
+                    cache: false
                     fillMode: Image.PreserveAspectFit
                     smooth: true
                     asynchronous: true

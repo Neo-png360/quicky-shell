@@ -132,7 +132,7 @@ PanelWindow {
         id: catcher
         anchors.fill: parent
         anchors.topMargin: popup.barBottom
-        color: popup.dim ? Qt.alpha("#000000", 0.35) : "transparent"
+        color: popup.dim ? Theme.backdropDim : "transparent"
         opacity: panel.openProgress
 
         MouseArea {

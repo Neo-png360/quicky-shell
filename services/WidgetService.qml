@@ -66,11 +66,6 @@ Singleton {
         return null;
     }
 
-    function isTypeEnabled(type) {
-        const w = firstOfType(type);
-        return w !== null && w.enabled;
-    }
-
     function pixelPos(normX, normY, screenW, screenH, itemW, itemH) {
         return Layout.pixelPos(normX, normY, screenW, screenH, itemW, itemH, root.screenMargin, root.topInset);
     }
