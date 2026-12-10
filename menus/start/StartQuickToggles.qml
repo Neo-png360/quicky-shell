@@ -24,10 +24,11 @@ RowLayout {
         color: on ? (tileArea.containsMouse ? Qt.lighter(Theme.badgeFill, 1.08) : Theme.badgeFill)
              : tileArea.containsMouse ? Theme.surfaceHover : Theme.cardBg
         border.width: Theme.thinBorderWidth
-        border.color: on ? Theme.badgeFill : Theme.border
-        scale: tileArea.pressed ? 0.97 : 1.0
+        border.color: on ? Theme.badgeFill : tileArea.containsMouse ? Theme.textFaint : Theme.border
+        scale: tileArea.pressed ? 0.96 : tileArea.containsMouse ? 1.015 : 1.0
 
         Behavior on color { ColorAnimation { duration: Theme.durFast } }
+        Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
         Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
 
         RowLayout {
@@ -40,6 +41,8 @@ RowLayout {
                 name: tile.icon
                 size: Theme.menuIconSize
                 color: tile.on ? Theme.badgeFg : Theme.badgeFill
+                scale: tileArea.containsMouse ? 1.1 : 1.0
+                Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutBack } }
             }
             StyledText {
                 text: tile.label

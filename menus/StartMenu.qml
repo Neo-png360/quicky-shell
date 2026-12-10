@@ -4,16 +4,46 @@ import "../services"
 import "../components"
 import "start"
 
-// Start Menu / Control Center: page area on top + bottom navigation bar
+// Start Menu / Control Center: animated page viewport on top + sliding-pill bottom navigation bar
 // (Power on left; Theme > Display > Notifications > Bluetooth > Sound > Wi-Fi > Main on right).
 // Opened by tapping SUPER or clicking the current workspace display on the bar.
 DropdownPopup {
     id: root
 
+    readonly property var tabOrder: ["theme", "display", "notifications", "bluetooth", "sound", "wifi", "home"]
+
     property string activeTab: "home"
+    property int _slideDir: 0
+    property bool _morphReady: false
     property bool _holding: false
     property bool _netHolding: false
     property bool _btHolding: false
+
+    function switchTab(tabId) {
+        if (tabId === root.activeTab)
+            return;
+        const fromIdx = root.tabOrder.indexOf(root.activeTab);
+        const toIdx = root.tabOrder.indexOf(tabId);
+        root._slideDir = (fromIdx >= 0 && toIdx >= 0) ? (toIdx > fromIdx ? 1 : -1) : 0;
+        root.activeTab = tabId;
+    }
+
+    function _playPageEnter() {
+        pageEnterAnim.stop();
+        if (!Theme.animEnabled) {
+            pageLoader.slideX = 0;
+            pageLoader.slideY = 0;
+            pageLoader.opacity = 1;
+            pageLoader.scale = 1;
+            return;
+        }
+        const dist = Math.round(24 * Theme.fontScale);
+        pageLoader.slideX = root._slideDir !== 0 ? root._slideDir * dist : 0;
+        pageLoader.slideY = root._slideDir === 0 ? Math.round(10 * Theme.fontScale) : 0;
+        pageLoader.opacity = 0;
+        pageLoader.scale = 0.985;
+        pageEnterAnim.restart();
+    }
 
     function _componentFor(tabId) {
         switch (tabId) {
@@ -28,8 +58,7 @@ DropdownPopup {
     }
 
     function _syncNetHold(on) {
-        if (on === root._netHolding)
-            return;
+        if (on === root._netHolding) return;
         root._netHolding = on;
         NetworkService.setMenuOpen(on);
         if (on && NetworkService.wifiEnabled && !NetworkService.scanning)
@@ -37,13 +66,10 @@ DropdownPopup {
     }
 
     function _syncBtHold(on) {
-        if (on === root._btHolding)
-            return;
+        if (on === root._btHolding) return;
         root._btHolding = on;
-        if (on)
-            BluetoothService.scan();
-        else
-            BluetoothService.stopScan();
+        if (on) BluetoothService.scan();
+        else BluetoothService.stopScan();
     }
 
     function _syncTabHolds() {
@@ -54,11 +80,12 @@ DropdownPopup {
     }
 
     function _hold(on) {
-        if (on === root._holding)
-            return;
+        if (on === root._holding) return;
         root._holding = on;
         AudioService.setMenuOpen(on);
         if (on) {
+            root._slideDir = 0;
+            root._morphReady = false;
             root.activeTab = "home";
             SystemInfoService.refresh();
             SystemStatsService.acquire("all");
@@ -74,6 +101,7 @@ DropdownPopup {
 
     Component.onCompleted: if (root.isOpen) root._hold(true)
     onIsOpenChanged: root._hold(root.isOpen)
+    onVisibleChanged: if (!visible) root._morphReady = false
     onActiveTabChanged: root._syncTabHolds()
     Component.onDestruction: {
         root._syncNetHold(false);
@@ -81,20 +109,54 @@ DropdownPopup {
         root._hold(false);
     }
 
+    ParallelAnimation {
+        id: pageEnterAnim
+        NumberAnimation { target: pageLoader; property: "slideX"; to: 0; duration: Theme.durNormal; easing.type: Theme.easing }
+        NumberAnimation { target: pageLoader; property: "slideY"; to: 0; duration: Theme.durNormal; easing.type: Theme.easing }
+        NumberAnimation { target: pageLoader; property: "opacity"; to: 1; duration: Theme.durNormal; easing.type: Theme.easing }
+        NumberAnimation { target: pageLoader; property: "scale"; to: 1; duration: Theme.durNormal; easing.type: Theme.easing }
+    }
+
     ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.menuSpacing
 
-        Loader {
-            id: pageLoader
+        Item {
+            id: pageViewport
+
+            readonly property real targetH: pageLoader.item ? pageLoader.item.implicitHeight : 0
             Layout.fillWidth: true
-            active: root.isOpen || root.visible
-            sourceComponent: root._componentFor(root.activeTab)
+            Layout.preferredHeight: implicitHeight
+            implicitHeight: targetH
+            clip: true
+
+            Behavior on implicitHeight {
+                enabled: root._morphReady && Theme.animEnabled
+                NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+            }
+
+            Loader {
+                id: pageLoader
+
+                property real slideX: 0
+                property real slideY: 0
+
+                width: pageViewport.width
+                active: root.isOpen || root.visible
+                sourceComponent: root._componentFor(root.activeTab)
+                transform: Translate { x: pageLoader.slideX; y: pageLoader.slideY }
+
+                onLoaded: {
+                    root._playPageEnter();
+                    if (!root._morphReady)
+                        Qt.callLater(() => { if (root && root.isOpen) root._morphReady = true; });
+                }
+            }
         }
 
         StartNavBar {
             activeTab: root.activeTab
-            onTabSelected: tabId => root.activeTab = tabId
+            onTabSelected: tabId => root.switchTab(tabId)
             onPowerRequested: PopupService.open(PopupService.makeId("powerOverlay", root.screenName))
         }
     }
@@ -103,31 +165,13 @@ DropdownPopup {
         id: homeComp
         StartHomePage {
             active: root.isOpen || root.visible
-            onOpenTab: tabId => root.activeTab = tabId
+            onOpenTab: tabId => root.switchTab(tabId)
         }
     }
-    Component {
-        id: netComp
-        StartNetworkPage { active: root.isOpen || root.visible }
-    }
-    Component {
-        id: audioComp
-        StartAudioPage {}
-    }
-    Component {
-        id: btComp
-        StartBluetoothPage { active: root.isOpen || root.visible }
-    }
-    Component {
-        id: notifComp
-        StartNotificationsPage {}
-    }
-    Component {
-        id: displayComp
-        StartDisplayPage { currentScreenName: root.screenName }
-    }
-    Component {
-        id: themeComp
-        StartThemePage { active: root.isOpen || root.visible }
-    }
+    Component { id: netComp;     StartNetworkPage { active: root.isOpen || root.visible } }
+    Component { id: audioComp;   StartAudioPage {} }
+    Component { id: btComp;      StartBluetoothPage { active: root.isOpen || root.visible } }
+    Component { id: notifComp;   StartNotificationsPage {} }
+    Component { id: displayComp; StartDisplayPage { currentScreenName: root.screenName } }
+    Component { id: themeComp;   StartThemePage { active: root.isOpen || root.visible } }
 }

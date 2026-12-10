@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Bottom navigation bar for StartMenu:
+// Bottom navigation bar for StartMenu with sliding active pill & tactile hover feedback:
 //   Left corner: Power button
 //   Right side:  Theme > Display > Notification Center > Bluetooth > Sound > Wi-Fi > Main
 MenuCard {
@@ -37,10 +37,10 @@ MenuCard {
             implicitHeight: implicitWidth
             radius: Theme.badgeRadius
             color: pwrArea.containsMouse ? Theme.urgent : "transparent"
-            scale: pwrArea.pressed ? 0.92 : 1.0
+            scale: pwrArea.pressed ? 0.88 : pwrArea.containsMouse ? 1.08 : 1.0
 
             Behavior on color { ColorAnimation { duration: Theme.durFast } }
-            Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
+            Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutBack } }
 
             ThemedIcon {
                 anchors.centerIn: parent
@@ -60,49 +60,83 @@ MenuCard {
 
         Item { Layout.fillWidth: true }
 
-        // Right side: Theme > Notifications > Bluetooth > Sound > Wi-Fi > Main
-        Repeater {
-            model: root.navItems
+        // Right side: sliding active pill behind Theme > Display > Notifications > Bluetooth > Sound > Wi-Fi > Main
+        Item {
+            id: tabGroup
 
-            delegate: Rectangle {
-                id: navBtn
-                required property var modelData
-                readonly property bool selected: root.activeTab === modelData.id
+            property bool _pillReady: false
+            readonly property int activeIndex: root.navItems.findIndex(it => it.id === root.activeTab)
+            readonly property Item activeBtn: activeIndex >= 0 && activeIndex < navRep.count
+                                              ? navRep.itemAt(activeIndex) : null
 
-                implicitWidth: Math.round(36 * Theme.fontScale)
-                implicitHeight: implicitWidth
+            implicitWidth: tabsRow.implicitWidth
+            implicitHeight: tabsRow.implicitHeight
+            Component.onCompleted: Qt.callLater(() => { if (tabGroup) tabGroup._pillReady = true; })
+
+            Rectangle {
+                visible: tabGroup.activeBtn !== null && tabGroup.activeBtn.width > 0
+                x: tabGroup.activeBtn ? tabGroup.activeBtn.x : 0
+                y: tabGroup.activeBtn ? tabGroup.activeBtn.y : 0
+                width: tabGroup.activeBtn ? tabGroup.activeBtn.width : 0
+                height: tabGroup.activeBtn ? tabGroup.activeBtn.height : 0
                 radius: Theme.badgeRadius
-                color: selected ? Theme.badgeFill
-                     : navArea.containsMouse ? Theme.surfaceHover : "transparent"
-                scale: navArea.pressed ? 0.92 : 1.0
+                color: Theme.badgeFill
 
+                Behavior on x {
+                    enabled: tabGroup._pillReady && Theme.animEnabled
+                    NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
+                }
                 Behavior on color { ColorAnimation { duration: Theme.durFast } }
-                Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
+            }
 
-                ThemedIcon {
-                    anchors.centerIn: parent
-                    name: navBtn.modelData.icon
-                    size: Theme.menuIconSize
-                    color: navBtn.selected ? Theme.badgeFg : Theme.text
-                }
+            Row {
+                id: tabsRow
+                spacing: Math.round(Theme.menuSpacing * 0.6)
 
-                Rectangle {
-                    visible: navBtn.modelData.badge && !navBtn.selected
-                    anchors.top: parent.top
-                    anchors.right: parent.right
-                    anchors.margins: 5
-                    width: 6
-                    height: 6
-                    radius: 3
-                    color: Theme.badgeFill
-                }
+                Repeater {
+                    id: navRep
+                    model: root.navItems
 
-                MouseArea {
-                    id: navArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.tabSelected(navBtn.modelData.id)
+                    delegate: Rectangle {
+                        id: navBtn
+                        required property var modelData
+                        readonly property bool selected: root.activeTab === modelData.id
+
+                        width: Math.round(36 * Theme.fontScale)
+                        height: width
+                        radius: Theme.badgeRadius
+                        color: !selected && navArea.containsMouse ? Theme.surfaceHover : "transparent"
+                        scale: navArea.pressed ? 0.88 : navArea.containsMouse ? 1.08 : 1.0
+
+                        Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                        Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutBack } }
+
+                        ThemedIcon {
+                            anchors.centerIn: parent
+                            name: navBtn.modelData.icon
+                            size: Theme.menuIconSize
+                            color: navBtn.selected ? Theme.badgeFg : Theme.text
+                        }
+
+                        Rectangle {
+                            visible: navBtn.modelData.badge && !navBtn.selected
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 5
+                            width: 6
+                            height: 6
+                            radius: 3
+                            color: Theme.badgeFill
+                        }
+
+                        MouseArea {
+                            id: navArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.tabSelected(navBtn.modelData.id)
+                        }
+                    }
                 }
             }
         }

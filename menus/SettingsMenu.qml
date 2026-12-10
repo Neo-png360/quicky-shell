@@ -10,10 +10,10 @@ import "settings"
 DropdownPopup {
     id: root
 
-    readonly property var tabNames: ["Size", "Theme", "Effects", "Icons", "Features", "Widgets", "Notify", "System"]
-    readonly property var tabPages: [dimensionsTab, themeTab, effectsTab, iconsTab, featuresTab, widgetsTab, notifyTab, systemTab]
+    readonly property var tabNames: ["Size", "Theme", "Effects", "Icons", "Features", "Notify", "System"]
+    readonly property var tabPages: [dimensionsTab, themeTab, effectsTab, iconsTab, featuresTab, notifyTab, systemTab]
     // Stored on PopupService so the active tab survives lazy menu unload/reload.
-    readonly property int currentTab: PopupService.settingsTab
+    readonly property int currentTab: Math.max(0, Math.min(PopupService.settingsTab, tabPages.length - 1))
     property bool confirmReset: false
 
     // Tallest the tab body may get before it scrolls; the rest is title, tabs, reset
@@ -22,7 +22,7 @@ DropdownPopup {
         (root.barWindow?.screen?.height ?? 1080) - Theme.barOuterHeight
         - Math.round(190 * Theme.fontScale))
 
-    panelWidth: Math.round(476 * Theme.fontScale)
+    panelWidth: Math.round(440 * Theme.fontScale)
     panelBorderWidth: Theme.thinBorderWidth
 
     onIsOpenChanged: {
@@ -125,10 +125,6 @@ DropdownPopup {
     Component {
         id: featuresTab
         FeaturesTab {}
-    }
-    Component {
-        id: widgetsTab
-        WidgetsTab {}
     }
     Component {
         id: notifyTab

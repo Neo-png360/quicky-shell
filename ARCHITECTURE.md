@@ -185,10 +185,10 @@ IPC: `qs ipc call bar setPowerProfile <id>` / `cyclePowerProfile`.
   In use: SettingsMenu `align: Qt.AlignLeft`, PowerMenu `align: Qt.AlignRight`, LauncherMenu `centered + dim`.
 - Menu names in use: `settings launcher spotify layout volume brightness network bluetooth battery cpu ram gpu calendar power` (also used by `qs ipc call bar toggleMenu <name>`).
 - Settings tabs (`menus/settings/`): Size (incl. `FontPicker`: inline searchable list of `Qt.fontFamilies()`),
-  Theme, Effects, Icons (previews every name in `Theme.iconNames` per pack), Features, Widgets (`WidgetsTab`:
-  enable/lock/reset desktop widgets + auto-generated toggle/display/scale controls from `WidgetRegistry`), Notify
+  Theme, Effects, Icons (previews every name in `Theme.iconNames` per pack), Features, Notify
   (`NotificationsTab`: on/off, `notifPosition notifWidth notifRadius notificationTimeout notifMaxVisible notifShowIcons`,
-  test button → `NotificationService.sendTest()`), System. **Features** switches
+  test button → `NotificationService.sendTest()`), System. Desktop widget controls live inside `StartMenu`'s Theme tab
+  (`menus/start/StartThemePage.qml` + `StartWidgetsSection.qml`), separated from themes by `"Theme"` / `"Widgets"` bars. **Features** switches
   status badges (ids in `statusItems`) and islands (ids in `layoutLeft/Center/Right`) on/off; re-enabling
   restores the default position (badge order = key order of `ModuleRegistry.statusBadges`). A new optional
   badge/island should get a row in `FeaturesTab.qml`.

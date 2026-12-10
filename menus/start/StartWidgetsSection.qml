@@ -4,12 +4,12 @@ import Quickshell
 import "../../services"
 import "../../components"
 
-// Desktop / background widgets manager in 2 cards:
-//   Card 1: Global toggle, lock/unlock drag mode, and reset layout.
-//   Card 2: Auto-populated list of every widget registered in WidgetRegistry (toggle, screen, scale).
+// Desktop / background widgets section embedded under the "Widgets" bar in StartThemePage.
+// Auto-populates per-widget toggle, display selector, and size slider from WidgetRegistry.
 ColumnLayout {
-    id: tab
+    id: root
 
+    Layout.fillWidth: true
     spacing: Theme.menuSpacing
 
     function screenTargetLabel(screen) {
@@ -21,7 +21,6 @@ ColumnLayout {
         return screen;
     }
 
-    // Cycle screen target: Primary ("") -> All ("*") -> each connected monitor -> Primary.
     function nextScreenTarget(current) {
         const screens = Array.from(Quickshell.screens).map(s => s ? s.name : "").filter(n => n !== "");
         const options = ["", "*"].concat(screens);
@@ -30,8 +29,6 @@ ColumnLayout {
     }
 
     MenuCard {
-        SectionHeader { text: "Desktop widgets" }
-
         SwitchRow {
             label: "Show desktop widgets"
             description: "Draws widgets on the desktop background layer. Off unloads them completely."
@@ -41,7 +38,7 @@ ColumnLayout {
 
         SwitchRow {
             label: "Lock widget positions"
-            description: "On = click-through & minimal RAM. Off = hover any widget to drag, scale, or reset (hold Shift while dragging to disable center snap)."
+            description: "On = click-through & minimal RAM. Off = hover any widget to drag, scale, or reset (Shift skips snap)."
             checked: WidgetService.locked
             onToggled: c => WidgetService.setLocked(c)
         }
@@ -55,8 +52,6 @@ ColumnLayout {
     }
 
     MenuCard {
-        SectionHeader { text: "Available widgets" }
-
         Repeater {
             model: WidgetRegistry.types
 
@@ -88,10 +83,10 @@ ColumnLayout {
                     MenuButton {
                         icon: "monitor"
                         text: "Display"
-                        trailingText: tab.screenTargetLabel(row.entry ? row.entry.screen : "")
+                        trailingText: root.screenTargetLabel(row.entry ? row.entry.screen : "")
                         onClicked: {
                             if (row.entry)
-                                WidgetService.setWidgetScreen(row.entry.id, tab.nextScreenTarget(row.entry.screen));
+                                WidgetService.setWidgetScreen(row.entry.id, root.nextScreenTarget(row.entry.screen));
                         }
                     }
 

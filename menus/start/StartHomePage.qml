@@ -50,14 +50,42 @@ ColumnLayout {
             Layout.preferredWidth: Math.round(128 * Theme.fontScale)
             pad: Math.round(Theme.menuPadding * 0.6)
 
-            Image {
+            Item {
                 Layout.alignment: Qt.AlignCenter
                 Layout.preferredWidth: Math.round(98 * Theme.fontScale)
                 Layout.preferredHeight: Math.round(98 * Theme.fontScale)
-                source: "file://" + Quickshell.shellPath("assets/mascot-cupcake.png")
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-                asynchronous: true
+
+                Image {
+                    id: mascotImg
+                    property real hoverRot: mascotArea.containsMouse ? -5 : 0
+                    property real wiggleRot: 0
+
+                    anchors.fill: parent
+                    source: "file://" + Quickshell.shellPath("assets/mascot-cupcake.png")
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    asynchronous: true
+                    scale: mascotArea.pressed ? 0.92 : mascotArea.containsMouse ? 1.08 : 1.0
+                    rotation: hoverRot + wiggleRot
+
+                    Behavior on scale { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutBack } }
+                    Behavior on hoverRot { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutBack } }
+
+                    SequentialAnimation {
+                        id: mascotWiggle
+                        NumberAnimation { target: mascotImg; property: "wiggleRot"; to: 10; duration: Theme.dur(85); easing.type: Easing.OutQuad }
+                        NumberAnimation { target: mascotImg; property: "wiggleRot"; to: -8; duration: Theme.dur(105); easing.type: Easing.InOutQuad }
+                        NumberAnimation { target: mascotImg; property: "wiggleRot"; to: 0; duration: Theme.dur(120); easing.type: Easing.OutBack }
+                    }
+                }
+
+                MouseArea {
+                    id: mascotArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: if (Theme.animEnabled) mascotWiggle.restart()
+                }
             }
         }
 
@@ -101,8 +129,13 @@ ColumnLayout {
                 name: root.soundIcon
                 size: Theme.menuIconSize
                 color: Theme.badgeFill
+                scale: muteArea.pressed ? 0.86 : muteArea.containsMouse ? 1.14 : 1.0
+                Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutBack } }
+
                 MouseArea {
+                    id: muteArea
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: AudioService.toggleMute()
                 }
@@ -120,9 +153,16 @@ ColumnLayout {
             ThemedIcon {
                 name: "chevron-right"
                 size: Math.round(Theme.menuIconSize * 0.85)
-                color: Theme.textDim
+                color: soundMoreArea.containsMouse ? Theme.text : Theme.textDim
+                transform: Translate {
+                    x: soundMoreArea.containsMouse ? 3 : 0
+                    Behavior on x { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
+                }
+
                 MouseArea {
+                    id: soundMoreArea
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.openTab("sound")
                 }

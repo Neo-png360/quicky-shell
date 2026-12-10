@@ -17,10 +17,11 @@ Rectangle {
     radius: Math.max(8, Theme.menuRadius)
     color: area.containsMouse ? Theme.surfaceHover : Theme.cardBg
     border.width: Theme.thinBorderWidth
-    border.color: Theme.border
-    scale: area.pressed ? 0.99 : 1.0
+    border.color: area.containsMouse ? Theme.textFaint : Theme.border
+    scale: area.pressed ? 0.985 : area.containsMouse ? 1.008 : 1.0
 
     Behavior on color { ColorAnimation { duration: Theme.durFast } }
+    Behavior on border.color { ColorAnimation { duration: Theme.durFast } }
     Behavior on scale { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
 
     ColumnLayout {
@@ -44,6 +45,8 @@ Rectangle {
                 radius: implicitHeight / 2
                 color: root.total > 0 ? Theme.badgeFill : Theme.surface
 
+                Behavior on color { ColorAnimation { duration: Theme.durFast } }
+
                 StyledText {
                     id: cntTxt
                     anchors.centerIn: parent
@@ -58,6 +61,10 @@ Rectangle {
                 name: "chevron-right"
                 size: Theme.menuIconSize
                 color: area.containsMouse ? Theme.text : Theme.textDim
+                transform: Translate {
+                    x: area.containsMouse ? 3 : 0
+                    Behavior on x { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
+                }
             }
         }
 
