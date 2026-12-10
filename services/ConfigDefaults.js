@@ -72,6 +72,13 @@ var values = {
     weatherAutoLocation: false,   // opt-in IP geolocation (asked during install.sh or Settings -> System)
     weatherLocation: "",          // manual location: City or /Continent/Country/City
     weatherUnit: "C",             // "C" | "F"
+
+    // ── Desktop widgets (background layer, draggable when unlocked) ──
+    desktopWidgetsEnabled: true,
+    desktopWidgetsLocked: false,  // false = hover to drag/resize; true = click-through minimal-RAM mode
+    desktopWidgets: [
+        { id: "clock-1", type: "clock", screen: "", x: 0.5, y: 0.14, scale: 1.0, enabled: true }
+    ],
     // label shown in the bar  <->  XKB layout name reported by MangoWM.
     // Order must match `xkb_rules_layout` in your mango config
     // (entry i, 0-based -> `mmsg dispatch switch_keyboard_layout,<i+1>`; mango 0.19.9 counts from 1,

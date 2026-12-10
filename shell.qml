@@ -25,6 +25,7 @@ import "menus/spotify"
 import "menus/start"
 import "osd"
 import "notifications"
+import "widgets"
 
 // Entry point: one floating-island bar per connected monitor.
 ShellRoot {
@@ -42,6 +43,14 @@ ShellRoot {
         model: Quickshell.screens
 
         delegate: Bar {}
+    }
+
+    // Desktop / background widgets (WlrLayer.Bottom; unloaded completely when disabled or empty).
+    LazyLoader {
+        active: WidgetService.enabled && WidgetService.activeCount > 0
+        onActiveChanged: if (!active) PopupService.scheduleGc()
+
+        DesktopWidgetsLayer {}
     }
 
     // Notification popups (loaded only while notifications are visible; frees PanelWindow at rest).

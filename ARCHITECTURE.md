@@ -15,6 +15,7 @@ menus/                     DropdownPopup-rooted panels; menus/settings/ = settin
                            menus/tray/ = TrayMenuRow (QsMenuOpener DBusMenu entries)
 osd/                       click-through overlay layer windows (LevelOsd: volume/brightness meter)
 notifications/             notification popup window + cards (NotificationService)
+widgets/                   draggable desktop / background widgets on WlrLayer.Bottom (WidgetService)
 scripts/                   standalone CLI helpers invoked via `quicky` (screenshot.sh)
 assets/icons/<pack>/       24×24 white SVGs, identical file names in every pack
 config.json                auto-created on first run (FileView + JsonAdapter)
@@ -154,6 +155,13 @@ LayoutMenu shows what MangoWM reports and flags a layout that isn't in the list.
 every 5 s, `set` is optimistic and re-reads 700 ms later. Shown as a TabStrip at the top of PowerMenu;
 IPC: `qs ipc call bar setPowerProfile <id>` / `cyclePowerProfile`.
 
+### WidgetRegistry & WidgetService — Draggable Desktop / Background Widgets (`widgets/`)
+- `WidgetRegistry`: maps widget `type` ids (starting with `"clock"` → `widgets/ClockWidget.qml`) to `{ label, description, file, defaultX, defaultY, defaultScale, minScale, maxScale, interactive }`; helpers `types`, `has(type)`, `meta(type)`, `widgetUrl(type)`. Adding a future widget = create `widgets/<Name>Widget.qml` + add one entry in `WidgetRegistry.widgets`.
+- `WidgetService`: persisted state backed by `ConfigService.options` (`desktopWidgetsEnabled`, `desktopWidgetsLocked`, `desktopWidgets:[{ id, type, screen, x, y, scale, enabled }]`) with pure layout/normalization math in `services/WidgetLayout.js`. Normalized `[0..1]` coordinates adapt cleanly across screen resolutions and font scales; per-screen ID lists (`idsForScreen`) stay structurally stable across drags/scales so delegates never recreate mid-drag.
+- `widgets/DesktopWidgetsLayer.qml` (loaded lazily in `shell.qml` only while enabled & non-empty): switches via `LazyLoader` between **Locked mode** (`LockedWidgetWindow` — tightly sized `WlrLayer.Bottom` `PanelWindow` per widget, click-through `mask: Region {}` unless `interactive`, minimal VRAM & damage) and **Unlocked mode** (`WidgetsEditCanvas` + `DraggableWidgetFrame` + `WidgetToolbar` — smooth native-refresh drag, 10 px magnetic center-alignment snap guides bypassed with `Shift`, and hover scale/reset/lock pill).
+- Desktop widget contract (properties injected by the host `Loader`): `widgetData` (object), `screenName` (string), `widgetScale` (real), `editing` (bool).
+- IPC (`bar/BarIpc.qml`): `toggleWidgets`, `toggleWidgetsLock`, `resetWidgets`.
+
 ---
 
 ## Components
@@ -177,7 +185,8 @@ IPC: `qs ipc call bar setPowerProfile <id>` / `cyclePowerProfile`.
   In use: SettingsMenu `align: Qt.AlignLeft`, PowerMenu `align: Qt.AlignRight`, LauncherMenu `centered + dim`.
 - Menu names in use: `settings launcher spotify layout volume brightness network bluetooth battery cpu ram gpu calendar power` (also used by `qs ipc call bar toggleMenu <name>`).
 - Settings tabs (`menus/settings/`): Size (incl. `FontPicker`: inline searchable list of `Qt.fontFamilies()`),
-  Theme, Effects, Icons (previews every name in `Theme.iconNames` per pack), Features, Notify
+  Theme, Effects, Icons (previews every name in `Theme.iconNames` per pack), Features, Widgets (`WidgetsTab`:
+  enable/lock/reset desktop widgets + auto-generated toggle/display/scale controls from `WidgetRegistry`), Notify
   (`NotificationsTab`: on/off, `notifPosition notifWidth notifRadius notificationTimeout notifMaxVisible notifShowIcons`,
   test button → `NotificationService.sendTest()`), System. **Features** switches
   status badges (ids in `statusItems`) and islands (ids in `layoutLeft/Center/Right`) on/off; re-enabling

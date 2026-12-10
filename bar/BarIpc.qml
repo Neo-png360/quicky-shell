@@ -96,6 +96,18 @@ IpcHandler {
         ClipboardService.clear();
     }
 
+    function toggleWidgets(): void {
+        WidgetService.toggleEnabled();
+    }
+
+    function toggleWidgetsLock(): void {
+        WidgetService.toggleLocked();
+    }
+
+    function resetWidgets(): void {
+        WidgetService.resetAll();
+    }
+
     function resetSettings(): void {
         ConfigService.resetDefaults();
     }
