@@ -42,8 +42,6 @@ ColumnLayout {
         return dpr !== 1 ? (base !== "" ? base + " @" + dpr.toFixed(1) + "x" : dpr.toFixed(1) + "x") : base;
     }
 
-    Layout.fillWidth: true
-    Layout.fillHeight: true
     spacing: Theme.menuSpacing
 
     // ── Card 1: Big monitor icon + active target & sync action ──
@@ -101,6 +99,7 @@ ColumnLayout {
 
                 MenuButton {
                     Layout.fillWidth: true
+                    enabled: !GreeterSyncService.syncing
                     icon: "refresh"
                     text: "Sync to login screen"
                     trailingText: GreeterSyncService.syncing ? "Syncing…"

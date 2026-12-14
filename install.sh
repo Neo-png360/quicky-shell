@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Floating Islands (Quickshell bar for MangoWM) — interactive installer for Arch-based systems.
+# Quicky Shell (Quickshell bar for MangoWM) — interactive installer for Arch-based systems.
 #
 # What it does:
 #   1. Scans system hardware and checks required/optional dependencies (already-installed
@@ -30,7 +30,9 @@ set -eEuo pipefail
 
 # ── Globals & cleanup traps ─────────────────────────────────────
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INSTALL_DIR="${INSTALL_DIR:-$HOME/.config/quickshell/quicky}"
+CURRENT_USER="${USER:-$(id -un)}"
+CFG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+INSTALL_DIR="${INSTALL_DIR:-$CFG_HOME/quickshell/quicky}"
 BIN_DIR="${BIN_DIR:-/usr/local/bin}"
 MARKER=".floating-islands"      # marks a folder created by this installer
 
@@ -75,7 +77,6 @@ MODE="install"       # install | check | rebuild
 WITH_OPT=1
 COPY_FILES=1
 KEEP_SRC=0
-RESTART=0
 YES=0
 UPDATE_MODE=0
 INSTALL_GREETER=0
@@ -89,7 +90,7 @@ for arg in "$@"; do
     --all) WITH_OPT=1 ;;
     --deps-only) COPY_FILES=0 ;;
     --keep-source) KEEP_SRC=1 ;;
-    --restart) RESTART=1 ;;
+    --restart) ;; # accepted for compatibility with older quicky wrappers (graphical sessions always restart)
     --rebuild) MODE="rebuild" ;;
     --laptop) IS_LAPTOP=1 ;;
     --desktop) IS_LAPTOP=0 ;;
@@ -291,6 +292,7 @@ else
   PM=(sudo pacman -S --needed)
   PM_NAME="pacman"
 fi
+(( YES )) && PM+=(--noconfirm)
 
 rebuild_quickshell() {
   local pkg
@@ -320,7 +322,7 @@ rebuild_quickshell() {
 }
 
 if [[ "$MODE" == "rebuild" ]]; then
-  print_banner "Floating Islands  -  Quickshell Rebuild" "Rebuilding quickshell against your current Qt libraries"
+  print_banner "Quicky Shell  -  Quickshell Rebuild" "Rebuilding quickshell against your current Qt libraries"
   rebuild_quickshell
   ok_msg "Quickshell rebuild finished."
   exit 0
@@ -332,7 +334,9 @@ refresh_pkg_cache() {
   local p
   INSTALLED_PKGS=()
   while IFS= read -r p; do
-    [[ -n "$p" ]] && INSTALLED_PKGS["$p"]=1
+    if [[ -n "$p" ]]; then
+      INSTALLED_PKGS["$p"]=1
+    fi
   done < <(pacman -Qq 2>/dev/null || true)
 }
 
@@ -410,12 +414,12 @@ if (( ! NET_NM )); then
   fi
 fi
 
-old_root="$HOME/.config/quickshell"
+old_root="$CFG_HOME/quickshell"
 real_old="$(readlink -f "$old_root" 2>/dev/null || echo "$old_root")"
 real_dst="$(readlink -f "$INSTALL_DIR" 2>/dev/null || echo "$INSTALL_DIR")"
 real_src="$(readlink -f "$SRC" 2>/dev/null || echo "$SRC")"
 
-mango_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mango"
+mango_dir="$CFG_HOME/mango"
 mango_cfg_dir="$mango_dir/cfg"
 mango_quicky="$mango_cfg_dir/quicky-quickshell.conf"
 mango_theme="$mango_cfg_dir/quicky-theme.conf"
@@ -427,10 +431,14 @@ is_safe_to_remove_src() {
   [[ -n "$real_src" && "$real_src" != "/" && "$real_src" != "$real_home" ]] || return 1
   [[ "$real_src" != "$real_dst" && "$real_dst" != "$real_src"/* ]] || return 1
   for real_dir in "$real_home/Downloads" "$real_home/Desktop" "$real_home/Documents" \
-                  "$real_home/.config" "/tmp" "/var/tmp"; do
+                  "$real_home/.config" "$CFG_HOME" "/tmp" "/var/tmp"; do
     [[ "$real_src" == "$(readlink -f "$real_dir" 2>/dev/null || echo "$real_dir")" ]] && return 1
   done
   [[ -f "$SRC/shell.qml" && -d "$SRC/bar" && -d "$SRC/services" ]] || return 1
+  # Never delete a git checkout that has local edits or untracked work.
+  if [[ -d "$SRC/.git" ]] && command -v git >/dev/null 2>&1; then
+    [[ -z "$(git -C "$SRC" status --porcelain 2>/dev/null || true)" ]] || return 1
+  fi
   return 0
 }
 
@@ -441,11 +449,11 @@ fi
 
 # ── Banner & system overview ────────────────────────────────────
 if [[ "$MODE" == "check" ]]; then
-  print_banner "Floating Islands  -  System & Dependency Check" "Dry-run mode: inspecting system without making changes"
+  print_banner "Quicky Shell  -  System & Dependency Check" "Dry-run mode: inspecting system without making changes"
 elif (( UPDATE_MODE )); then
-  print_banner "Floating Islands  -  Updater" "Updating your Quickshell bar for MangoWM"
+  print_banner "Quicky Shell  -  Updater" "Updating your Quickshell bar for MangoWM"
 else
-  print_banner "Floating Islands  -  Quickshell Bar for MangoWM" "Interactive installer for Arch-based Linux"
+  print_banner "Quicky Shell  -  Quickshell Bar for MangoWM" "Interactive installer for Arch-based Linux"
 fi
 
 audio_label="none detected (will install wireplumber)"
@@ -662,7 +670,7 @@ if [[ "$MODE" == "check" ]]; then
       info "Run 'bash install.sh --rebuild' to rebuild quickshell against your current Qt."
     elif [[ "$qs_ver_out" =~ quickshell[[:space:]]+([0-9]+)\.([0-9]+) ]] && (( 10#${BASH_REMATCH[1]} == 0 && 10#${BASH_REMATCH[2]} < 3 )); then
       echo
-      warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; Floating Islands requires >= 0.3.0."
+      warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; Quicky Shell requires >= 0.3.0."
     fi
   fi
   echo
@@ -731,7 +739,7 @@ fi
 # ── Consent 2: Proceed with file & MangoWM installation ─────────
 if (( COPY_FILES && ! UPDATE_MODE && ! YES )); then
   echo
-  if ! ask_yn "Proceed with installing Floating Islands according to the plan above?" "n"; then
+  if ! ask_yn "Proceed with installing Quicky Shell according to the plan above?" "n"; then
     info "Installation cancelled. No changes were made."
     exit 0
   fi
@@ -752,11 +760,18 @@ if (( ${#chosen_pkgs[@]} > 0 )); then
     info "Install these packages as root: pacman -S --needed ${chosen_pkgs[*]}"
     pkg_rc=127
   else
-    if (( IS_LAPTOP )) && [[ " ${chosen_pkgs[*]} " == *" tlp"* ]] && [[ -d /run/systemd/system ]]; then
-      if systemctl is-enabled --quiet power-profiles-daemon.service 2>/dev/null \
-         || systemctl is-active --quiet power-profiles-daemon.service 2>/dev/null; then
-        info "Stopping power-profiles-daemon before installing TLP (tlp + tlp-pd)..."
-        sudo systemctl disable --now power-profiles-daemon.service 2>/dev/null || true
+    if (( IS_LAPTOP )) && [[ " ${chosen_pkgs[*]} " == *" tlp"* ]]; then
+      if [[ -d /run/systemd/system ]]; then
+        if systemctl is-enabled --quiet power-profiles-daemon.service 2>/dev/null \
+           || systemctl is-active --quiet power-profiles-daemon.service 2>/dev/null; then
+          info "Stopping power-profiles-daemon before installing TLP (tlp + tlp-pd)..."
+          sudo systemctl disable --now power-profiles-daemon.service 2>/dev/null || true
+        fi
+      fi
+      # tlp-pd conflicts with power-profiles-daemon; remove PPD first so non-interactive install succeeds.
+      if [[ " ${chosen_pkgs[*]} " == *" tlp-pd"* ]] && have_pkg power-profiles-daemon; then
+        info "Removing conflicting power-profiles-daemon package before installing tlp-pd..."
+        sudo pacman -Rdd --noconfirm power-profiles-daemon 2>/dev/null || true
       fi
     fi
     info "Running: ${PM[*]} ${chosen_pkgs[*]}"
@@ -785,7 +800,7 @@ if (( ${#chosen_pkgs[@]} > 0 )); then
       fi
     fi
     if (( COPY_FILES )); then
-      if (( ! YES )) && ! ask_yn "Continue installing Floating Islands files anyway?" "n"; then
+      if (( ! YES )) && ! ask_yn "Continue installing Quicky Shell files anyway?" "n"; then
         info "Stopped before modifying files. Fix the package issue and re-run install.sh."
         exit 1
       fi
@@ -852,7 +867,7 @@ if command -v qs >/dev/null 2>&1; then
       info "Run 'bash install.sh --rebuild' later to rebuild quickshell."
     fi
   elif [[ "$qs_ver_out" =~ quickshell[[:space:]]+([0-9]+)\.([0-9]+) ]] && (( 10#${BASH_REMATCH[1]} == 0 && 10#${BASH_REMATCH[2]} < 3 )); then
-    warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; Floating Islands requires Quickshell >= 0.3.0."
+    warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; Quicky Shell requires Quickshell >= 0.3.0."
   fi
 else
   warn "'qs' (quickshell) is not installed yet — 'quicky' will need quickshell before it can launch."
@@ -871,7 +886,7 @@ section "3/4" "Installing Files & Launcher"
 repo_url="${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell}"
 repo_url="${repo_url%.git}"
 repo_branch="${QUICKY_BRANCH:-$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)}"
-[[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
+[[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="main"
 
 if [[ "$real_src" == "$real_dst" ]]; then
   ok_msg "Already running from $INSTALL_DIR: nothing to copy."
@@ -911,7 +926,9 @@ else
 
   mkdir -p "$(dirname "$INSTALL_DIR")"
   stage_dir="$(mktemp -d "$(dirname "$INSTALL_DIR")/.quicky-stage.XXXXXX")"
-  tar -C "$SRC" --exclude=./.git --exclude=./.claude --exclude=./config.json -cf - . \
+  tar -C "$SRC" --exclude=./.git --exclude=./.gitignore --exclude=./.claude \
+      --exclude=./config.json --exclude=./config.json.tmp \
+      --exclude=./.floating-islands --exclude=./.quicky-manifest -cf - . \
     | tar -C "$stage_dir" -xf -
   if [[ ! -f "$stage_dir/shell.qml" ]]; then
     die "Staged archive is missing shell.qml; aborting without modifying $INSTALL_DIR."
@@ -967,13 +984,13 @@ done
 
 # Build the `quicky` launcher CLI wrapper.
 tmp_bin="$(mktemp)"
-if [[ "$INSTALL_DIR" == "$HOME/.config/quickshell/quicky" ]]; then
+if [[ "$INSTALL_DIR" == "$CFG_HOME/quickshell/quicky" ]]; then
   dir_line='DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky"'
 else
   printf -v dir_line 'DIR=%q' "$INSTALL_DIR"
 fi
-printf -v repo_line 'REPO="${QUICKY_REPO:-%s}"' "$repo_url"
-printf -v branch_line 'BRANCH="${QUICKY_BRANCH:-%s}"' "$repo_branch"
+printf -v repo_line 'REPO=%q; [[ -n "${QUICKY_REPO:-}" ]] && REPO="$QUICKY_REPO"' "$repo_url"
+printf -v branch_line 'BRANCH=%q; [[ -n "${QUICKY_BRANCH:-}" ]] && BRANCH="$QUICKY_BRANCH"' "$repo_branch"
 
 {
   printf '#!/usr/bin/env bash\n'
@@ -991,10 +1008,16 @@ if [[ "${1:-}" == "screenshot" ]]; then
 fi
 if [[ "${1:-}" == "greeter" ]]; then
   shift
-  if [[ "${1:-}" == "--disable" || "${1:-}" == "--detect-only" ]]; then
-    exec bash "$DIR/scripts/install-greeter.sh" "$@"
-  fi
-  exec bash "$DIR/scripts/install-greeter.sh" --install "$DIR" "$USER" "$@"
+  case "${1:-}" in
+    -h|--help|help)
+      echo "Usage: quicky greeter [--disable | --detect-only | --yes]"
+      exit 0
+      ;;
+    --disable|--detect-only)
+      exec bash "$DIR/scripts/install-greeter.sh" "$@"
+      ;;
+  esac
+  exec bash "$DIR/scripts/install-greeter.sh" --install "$DIR" "${SUDO_USER:-${USER:-$(id -un)}}" "$@"
 fi
 if [[ "${1:-}" == "greeter-preview" ]]; then
   shift
@@ -1007,9 +1030,12 @@ if [[ "${1:-}" == "uninstall" ]]; then
     echo "Error: $DIR/scripts/uninstall.sh not found." >&2
     exit 1
   fi
-  tmp_u="$(mktemp "${TMPDIR:-/tmp}/quicky-uninstall.XXXXXX.sh")"
-  cp "$DIR/scripts/uninstall.sh" "$tmp_u"
-  chmod 700 "$tmp_u"
+  tmp_u="$(mktemp "${TMPDIR:-/tmp}/quicky-uninstall.XXXXXX.sh")" || exit 1
+  if ! cp "$DIR/scripts/uninstall.sh" "$tmp_u" || ! chmod 700 "$tmp_u"; then
+    rm -f "$tmp_u"
+    echo "Error: failed to stage uninstall script." >&2
+    exit 1
+  fi
   exec bash "$tmp_u" --self-cleanup --dir "$DIR" --bin "$0" "$@"
 fi
 if [[ "${1:-}" == "update" ]]; then
@@ -1025,16 +1051,27 @@ WRAPPER_HEAD
   trap 'rm -rf "$tmp"' EXIT INT TERM
   mkdir -p "$tmp/src"
   echo "Updating quicky-shell ($BRANCH)..."
-  if command -v curl >/dev/null 2>&1 && curl -fsSL "$ARCHIVE" -o "$tmp/src.tar.gz" 2>/dev/null; then
-    tar -xz --strip-components=1 -C "$tmp/src" -f "$tmp/src.tar.gz"
-  elif command -v wget >/dev/null 2>&1 && wget -qO "$tmp/src.tar.gz" "$ARCHIVE" 2>/dev/null; then
-    tar -xz --strip-components=1 -C "$tmp/src" -f "$tmp/src.tar.gz"
-  elif command -v git >/dev/null 2>&1 && rm -rf "$tmp/src" && {
-    GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --depth 1 --branch "$BRANCH" "$REPO.git" "$tmp/src" 2>/dev/null ||
-    { rm -rf "$tmp/src" && GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch "$BRANCH" "$REPO.git" "$tmp/src" 2>/dev/null; };
-  }; then
-    :
-  else
+  downloaded=0
+  if command -v curl >/dev/null 2>&1 \
+     && curl -fsSL "$ARCHIVE" -o "$tmp/src.tar.gz" 2>/dev/null \
+     && tar -xz --strip-components=1 -C "$tmp/src" -f "$tmp/src.tar.gz" 2>/dev/null; then
+    downloaded=1
+  fi
+  if (( ! downloaded )) && command -v wget >/dev/null 2>&1; then
+    rm -rf "$tmp/src" && mkdir -p "$tmp/src"
+    if wget -qO "$tmp/src.tar.gz" "$ARCHIVE" 2>/dev/null \
+       && tar -xz --strip-components=1 -C "$tmp/src" -f "$tmp/src.tar.gz" 2>/dev/null; then
+      downloaded=1
+    fi
+  fi
+  if (( ! downloaded )) && command -v git >/dev/null 2>&1; then
+    rm -rf "$tmp/src"
+    if GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --depth 1 --branch "$BRANCH" "$REPO.git" "$tmp/src" 2>/dev/null \
+       || { rm -rf "$tmp/src" && GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch "$BRANCH" "$REPO.git" "$tmp/src" 2>/dev/null; }; then
+      downloaded=1
+    fi
+  fi
+  if (( ! downloaded )) || [[ ! -f "$tmp/src/install.sh" ]]; then
     echo "Error: failed to download quicky-shell ($BRANCH) without login." >&2
     echo "Check your internet connection, or make sure $REPO is public on GitHub." >&2
     exit 1
@@ -1050,10 +1087,11 @@ WRAPPER_TAIL
 installed_bin=""
 sudo_install=(sudo)
 [[ ! -t 0 ]] && sudo_install=(sudo -n)
-if [[ -f "$BIN_DIR/quicky" ]] && cmp -s "$tmp_bin" "$BIN_DIR/quicky"; then
+files_equal() { command -v cmp >/dev/null 2>&1 && cmp -s "$1" "$2"; }
+if [[ -f "$BIN_DIR/quicky" ]] && files_equal "$tmp_bin" "$BIN_DIR/quicky"; then
   installed_bin="$BIN_DIR/quicky"
   ok_msg "Launcher command already up to date: $installed_bin"
-elif [[ ! -e "$BIN_DIR/quicky" && -f "$HOME/.local/bin/quicky" ]] && cmp -s "$tmp_bin" "$HOME/.local/bin/quicky"; then
+elif [[ ! -e "$BIN_DIR/quicky" && -f "$HOME/.local/bin/quicky" ]] && files_equal "$tmp_bin" "$HOME/.local/bin/quicky"; then
   installed_bin="$HOME/.local/bin/quicky"
   ok_msg "Launcher command already up to date: $installed_bin"
 elif [[ -w "$BIN_DIR" ]] || ([[ ! -e "$BIN_DIR" ]] && [[ -w "$(dirname "$BIN_DIR")" ]]); then
@@ -1068,6 +1106,9 @@ else
   install -Dm755 "$tmp_bin" "$HOME/.local/bin/quicky"
   installed_bin="$HOME/.local/bin/quicky"
   ok_msg "Installed launcher command: $installed_bin"
+  if [[ -f "$BIN_DIR/quicky" ]]; then
+    warn "An older $BIN_DIR/quicky still exists and may shadow $HOME/.local/bin/quicky in PATH (update with sudo)."
+  fi
 fi
 rm -f "$tmp_bin"
 tmp_bin=""
@@ -1092,7 +1133,7 @@ if [[ ! -f "$mango_theme" ]]; then
 fi
 start_bind_line="bindr=SUPER,Super_L,spawn,quicky ipc call bar toggleMenu start"
 mango_changed=0
-if [[ ! -f "$mango_quicky" ]]; then
+write_default_mango_quicky() {
   cat >"$mango_quicky" <<MANGO_CONF
 exec_once = quicky
 $start_bind_line
@@ -1103,8 +1144,17 @@ bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
 bind=SUPER,d,spawn,quicky ipc call bar toggleMenu launcher
 $theme_source_line
 MANGO_CONF
+}
+if [[ ! -f "$mango_quicky" ]]; then
+  write_default_mango_quicky
   mango_changed=1
   ok_msg "Created MangoWM config: $mango_quicky"
+elif ! grep -Eq '^[[:space:]]*exec_once[[:space:]]*=.*quicky' "$mango_quicky" \
+     && ! grep -Eq '^[[:space:]]*bind' "$mango_quicky"; then
+  # Stub file created earlier by sync-mango-theme.sh before install.sh ran: populate full defaults.
+  write_default_mango_quicky
+  mango_changed=1
+  ok_msg "Populated MangoWM config: $mango_quicky"
 else
   quicky_updated=0
   if ! grep -Eq 'toggleMenu[[:space:]]+start([[:space:]]|$)' "$mango_quicky"; then
@@ -1160,8 +1210,12 @@ if existed and ver < 4:
         filtered = [x for x in data["statusItems"] if x not in ("battery", "brightness")]
         if filtered != data["statusItems"]:
             data["statusItems"] = filtered
-    data["schemaVersion"] = 4
-    changed = True
+            changed = True
+    # Only advance schemaVersion to 4 if v2/v3 layout migrations aren't still pending.
+    has_layouts = any(isinstance(data.get(k), list) for k in ("layoutLeft", "layoutCenter", "layoutRight"))
+    if ver >= 3 or not has_layouts:
+        data["schemaVersion"] = 4
+        changed = True
 elif (not existed) and is_laptop:
     data["schemaVersion"] = 5
     data["statusItems"] = ["clipboard", "layout", "volume", "brightness", "network", "battery", "clock"]
@@ -1236,16 +1290,24 @@ fi
 # Quicky Login Manager (greetd): ask user whether to replace their default login manager.
 greeter_script="$INSTALL_DIR/scripts/install-greeter.sh"
 if [[ -f "$greeter_script" ]]; then
+  g_flags=()
+  (( YES )) && g_flags+=(--yes)
   if (( INSTALL_GREETER )); then
     echo
     info "Setting up Quicky Login Manager (greetd)..."
-    bash "$greeter_script" --install "$INSTALL_DIR" "$USER" || warn "Greeter setup failed; retry later with 'quicky greeter'."
+    bash "$greeter_script" --install "$INSTALL_DIR" "$CURRENT_USER" "${g_flags[@]+"${g_flags[@]}"}" \
+      || warn "Greeter setup failed; retry later with 'quicky greeter'."
   elif (( UPDATE_MODE )) && [[ -d "${GREETER_ROOT:-}/usr/share/quicky-greeter" ]]; then
     if [[ -t 0 ]] && (( ! YES )); then
       echo
       if ask_yn "Quicky Login Manager is installed — update system greeter files now?" "y"; then
-        bash "$greeter_script" --update-files "$INSTALL_DIR" "$USER" || warn "Could not update greeter files; run 'quicky greeter' to retry."
+        bash "$greeter_script" --update-files "$INSTALL_DIR" "$CURRENT_USER" \
+          || warn "Could not update greeter files; run 'quicky greeter' to retry."
       fi
+    elif (( YES )) && { [[ -n "${GREETER_ROOT:-}" ]] || sudo -n true 2>/dev/null; }; then
+      info "Updating Quicky Login Manager system files..."
+      bash "$greeter_script" --update-files "$INSTALL_DIR" "$CURRENT_USER" \
+        || warn "Could not update greeter files; run 'quicky greeter' to retry."
     else
       info "Quicky Login Manager is installed; run 'quicky greeter' to refresh system greeter files."
     fi
@@ -1265,7 +1327,8 @@ if [[ -f "$greeter_script" ]]; then
     printf '     %sInstalls greetd + Quicky blurred-wallpaper login screen synced to your theme%s\n' "$C_DIM" "$C_RESET"
     printf '     %s(takes effect on next reboot; does not close your current session).%s\n' "$C_DIM" "$C_RESET"
     if ask_yn "Replace your default login manager with Quicky Login Manager (greetd)?" "n"; then
-      bash "$greeter_script" --install "$INSTALL_DIR" "$USER" || warn "Greeter setup failed; retry later with 'quicky greeter'."
+      bash "$greeter_script" --install "$INSTALL_DIR" "$CURRENT_USER" \
+        || warn "Greeter setup failed; retry later with 'quicky greeter'."
     else
       info "Kept your existing login manager (you can switch anytime with 'quicky greeter')."
     fi
@@ -1281,14 +1344,29 @@ if (( will_remove_src )); then
   removed_src=1
 fi
 
-# Auto-start (or restart) Quicky when installed from a graphical session (skip on a pure TTY).
-if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" != "tty" ]]; then
+# Auto-start (or restart) Quicky when installed from a Wayland session (skip on TTY / X11).
+if [[ -n "${WAYLAND_DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" != "tty" ]]; then
   if command -v qs >/dev/null 2>&1; then
     killed=0
     qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 && killed=1 || true
     qs -c quicky kill >/dev/null 2>&1 && killed=1 || true
-    (( killed )) && sleep 0.5
     if (( killed )); then
+      my_uid="$(id -u)"
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        still_up=0
+        for pid_dir in /proc/[0-9]*; do
+          [[ -r "$pid_dir/comm" && -r "$pid_dir/cmdline" ]] || continue
+          [[ "$(stat -c %u "$pid_dir" 2>/dev/null || true)" == "$my_uid" ]] || continue
+          read -r comm <"$pid_dir/comm" 2>/dev/null || continue
+          [[ "$comm" == "qs" || "$comm" == "quickshell" ]] || continue
+          cmd_str="$(tr '\0' ' ' <"$pid_dir/cmdline" 2>/dev/null || true)"
+          if [[ "$cmd_str" == *"$INSTALL_DIR"* || "$cmd_str" == *" -c quicky"* ]]; then
+            still_up=1; break
+          fi
+        done
+        (( ! still_up )) && break
+        sleep 0.15
+      done
       info "Restarting quicky in the background..."
     else
       info "Starting quicky in the background..."
@@ -1300,14 +1378,14 @@ if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" != "tty" 
     fi
   fi
 else
-  info "Installed from a TTY — Quicky will start automatically on your next MangoWM session."
+  info "Not inside a Wayland session — Quicky will start automatically on your next MangoWM session."
 fi
 
 # ── Completion card ─────────────────────────────────────────────
 rule="$(hr_line 64)"
 echo
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  Floating Islands installed successfully!" 64
+box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  Quicky Shell installed successfully!" 64
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
 printf '  %sCommands:%s\n' "$C_BOLD" "$C_RESET"
@@ -1326,7 +1404,7 @@ printf '    Super (start menu) | Super+D (launcher) | Super+Escape (settings)\n'
 printf '    Super+V (clipboard) | Super+P (power) | Super+Shift+S (screenshot)\n'
 echo
 printf '  %sNotes:%s\n' "$C_BOLD" "$C_RESET"
-printf '    %s Stop other bars or notification daemons (noctalia, mako, dunst) first.\n' "$SYM_BULLET"
+printf '    %s Stop other bars or notification daemons (mako, dunst, waybar) first.\n' "$SYM_BULLET"
 printf '    %s Settings live in %s/config.json and survive updates.\n' "$SYM_BULLET" "$INSTALL_DIR"
 if [[ "$installed_bin" == "$HOME/.local/bin/quicky" && ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
   warn "Add \$HOME/.local/bin to your PATH to run 'quicky' from anywhere."

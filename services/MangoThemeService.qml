@@ -31,11 +31,6 @@ Singleton {
             debounce.restart();
     }
 
-    function syncNow() {
-        debounce.stop();
-        root._launch();
-    }
-
     function _launch() {
         if (syncProc.running) {
             root._rerun = true;

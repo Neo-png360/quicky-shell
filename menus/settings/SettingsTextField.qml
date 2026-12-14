@@ -16,7 +16,6 @@ ColumnLayout {
     property alias validator: input.validator
     property real fieldWidth: Math.round(140 * Theme.fontScale)   // implicit width of the box
     readonly property alias editText: input.text                   // live, uncommitted text
-    readonly property bool acceptable: input.acceptableInput
 
     signal committed(string text)
 

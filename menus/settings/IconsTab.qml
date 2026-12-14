@@ -81,6 +81,8 @@ ColumnLayout {
                                 pack: card.modelData
                                 color: card.fg
                                 size: Theme.menuIconSize
+                                asyncLoad: true
+                                cachePixmap: false
                             }
                         }
                     }

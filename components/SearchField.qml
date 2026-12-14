@@ -29,8 +29,12 @@ Rectangle {
     border.width: 1
     border.color: input.activeFocus ? Theme.badgeFill : Theme.border
 
-    Behavior on border.color {
-        ColorAnimation { duration: Theme.durFast }
+    Behavior on border.color { enabled: Theme.animEnabled; ColorAnimation { duration: Theme.durFast } }
+
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.IBeamCursor
+        onPressed: event => { input.forceActiveFocus(); event.accepted = false; }
     }
 
     ThemedIcon {

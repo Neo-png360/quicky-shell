@@ -5,9 +5,7 @@ import Quickshell.Wayland
 import "../services"
 import "../components"
 
-// Volume / brightness meter that drops in under `anchorItem` (the window-title island)
-// while OsdService is active for this screen. Its own overlay layer surface: click-through,
-// never grabs input, never resizes or covers the bar window.
+// Click-through overlay meter for volume / brightness.
 PanelWindow {
     id: osd
 
@@ -16,7 +14,6 @@ PanelWindow {
     property string screenName: ""
 
     readonly property bool wanted: OsdService.active && OsdService.screenName === osd.screenName
-                                   && osd.anchorItem !== null && osd.anchorItem.visible
     readonly property string kind: OsdService.kind !== "" ? OsdService.kind : _lastKind
     readonly property real level: kind === "brightness" ? BrightnessService.brightness : AudioService.volume
     readonly property bool muted: kind === "volume" && AudioService.muted
@@ -27,15 +24,23 @@ PanelWindow {
     property real _anchorCenter: 0
 
     function _place() {
-        if (osd.anchorItem)
+        const sw = osd.screen ? osd.screen.width : (osd.barWindow ? osd.barWindow.width : 0);
+        if (osd.anchorItem && osd.anchorItem.visible && osd.anchorItem.width > 0)
             osd._anchorCenter = osd.anchorItem.mapToItem(null, osd.anchorItem.width / 2, 0).x;
+        else if (sw > 0)
+            osd._anchorCenter = sw / 2;
     }
 
     screen: osd.barWindow?.screen ?? null
     anchors.top: true
     anchors.left: true
     margins.top: Theme.barOuterHeight + Theme.menuGap
-    margins.left: Math.max(0, Math.round(osd._anchorCenter - osd.implicitWidth / 2))
+    margins.left: {
+        const sw = osd.screen ? osd.screen.width : (osd.barWindow ? osd.barWindow.width : 0);
+        const raw = Math.round(osd._anchorCenter - osd.implicitWidth / 2);
+        const maxLeft = sw > 0 ? Math.max(Theme.edgeMargin, sw - osd.implicitWidth - Theme.edgeMargin) : raw;
+        return Math.max(Theme.edgeMargin, Math.min(raw, maxLeft));
+    }
     implicitWidth: Math.round(240 * Theme.fontScale)
     implicitHeight: Math.round(Theme.menuRowHeight * 1.2)
     exclusionMode: ExclusionMode.Ignore
@@ -45,37 +50,32 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-osd"
-    BackgroundEffect.blurRegion: Theme.menuFrosted && osd.visible ? blurRegion : null
+    BackgroundEffect.blurRegion: Theme.menuFrosted && osd.visible && card.openProgress > 0.05 ? blurRegion : null
 
-    Region {
-        id: blurRegion
-        item: card
-    }
+    Region { id: blurRegion; item: card }
 
     signal closed()
 
+    Connections {
+        target: OsdService
+        function onKindChanged() {
+            if (OsdService.kind !== "")
+                osd._lastKind = OsdService.kind;
+        }
+    }
+
     function _syncWanted() {
         if (osd.wanted) {
-            osd._lastKind = OsdService.kind;
+            if (OsdService.kind !== "") osd._lastKind = OsdService.kind;
             osd._place();
             closeAnim.stop();
             osd.visible = true;
-            if (Theme.animEnabled) {
-                openAnim.restart();
-            } else {
-                openAnim.stop();
-                card.openProgress = 1;
-            }
+            if (Theme.animEnabled) openAnim.restart();
+            else { openAnim.stop(); card.openProgress = 1; }
         } else {
             openAnim.stop();
-            if (Theme.animEnabled && osd.visible) {
-                closeAnim.restart();
-            } else {
-                closeAnim.stop();
-                card.openProgress = 0;
-                osd.visible = false;
-                osd.closed();
-            }
+            if (Theme.animEnabled && osd.visible) closeAnim.restart();
+            else { closeAnim.stop(); card.openProgress = 0; osd.visible = false; osd.closed(); }
         }
     }
 
@@ -84,25 +84,16 @@ PanelWindow {
 
     NumberAnimation {
         id: openAnim
-        target: card
-        property: "openProgress"
-        to: 1
-        duration: Theme.durNormal
-        easing.type: Theme.easing
+        target: card; property: "openProgress"; to: 1
+        duration: Theme.durNormal; easing.type: Theme.easing
     }
 
     NumberAnimation {
         id: closeAnim
-        target: card
-        property: "openProgress"
-        to: 0
-        duration: Theme.durFast
-        easing.type: Easing.InCubic
+        target: card; property: "openProgress"; to: 0
+        duration: Theme.durFast; easing.type: Easing.InCubic
         onFinished: {
-            if (!osd.wanted) {
-                osd.visible = false;
-                osd.closed();
-            }
+            if (!osd.wanted) { osd.visible = false; osd.closed(); }
         }
     }
 
@@ -120,10 +111,7 @@ PanelWindow {
         scale: 0.96 + 0.04 * openProgress
         transformOrigin: Item.Top
         layer.enabled: openProgress > 0 && openProgress < 1
-
-        transform: Translate {
-            y: (1 - card.openProgress) * -8
-        }
+        transform: Translate { y: (1 - card.openProgress) * -8 }
 
         FrostSheen { strength: Theme.menuFrostStrength }
 
@@ -152,13 +140,14 @@ PanelWindow {
                     color: osd.muted ? Theme.textFaint : Theme.badgeFill
 
                     Behavior on width {
+                        enabled: Theme.animEnabled
                         NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
                     }
                 }
             }
 
             StyledText {
-                Layout.preferredWidth: Math.ceil(widest.advanceWidth)
+                Layout.preferredWidth: Math.ceil(Math.max(widestMuted.advanceWidth, widestPct.advanceWidth))
                 horizontalAlignment: Text.AlignRight
                 text: osd.muted ? "muted" : Math.round(osd.level * 100) + "%"
                 font.weight: Font.Bold
@@ -166,8 +155,15 @@ PanelWindow {
         }
 
         TextMetrics {
-            id: widest
+            id: widestMuted
             text: "muted"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.menuFontSize
+            font.weight: Font.Bold
+        }
+        TextMetrics {
+            id: widestPct
+            text: "100%"
             font.family: Theme.fontFamily
             font.pixelSize: Theme.menuFontSize
             font.weight: Font.Bold

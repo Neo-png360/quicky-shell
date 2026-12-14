@@ -4,15 +4,15 @@ import "../services"
 import "../components"
 import "calendar"
 
-// Noctalia-inspired calendar & weather panel:
+// Calendar & weather panel:
 //   1. Top date banner (Badge fill)
 //   2. Month calendar card (Card background) with < today > controls and circular today badge
-//   3. Clean weather report card (Card background) with 5-day forecast
+//   3. Weather report card (Card background) with 5-day forecast
 DropdownPopup {
     id: root
 
-    property int shownYear: 0
-    property int shownMonth: 0      // 0-based, like JS Date
+    property int shownYear: TimeService.now.getFullYear()
+    property int shownMonth: TimeService.now.getMonth()      // 0-based, like JS Date
     readonly property int todayKey: root.visible
         ? TimeService.now.getFullYear() * 10000
           + (TimeService.now.getMonth() + 1) * 100
@@ -26,7 +26,7 @@ DropdownPopup {
         : ""
 
     function resetMonth() {
-        const n = new Date();
+        const n = TimeService.now;
         shownYear = n.getFullYear();
         shownMonth = n.getMonth();
     }
@@ -71,25 +71,14 @@ DropdownPopup {
         }
     }
 
-    property bool _holding: false
-    function _hold(on) {
-        if (on === root._holding)
-            return;
-        root._holding = on;
-        if (on) {
+    panelWidth: Math.round(330 * Theme.fontScale)
+    Component.onCompleted: if (root.isOpen) WeatherService.ensureFresh()
+    onIsOpenChanged: {
+        if (root.isOpen) {
             root.resetMonth();
             WeatherService.ensureFresh();
         }
     }
-
-    panelWidth: Math.round(330 * Theme.fontScale)
-    Component.onCompleted: {
-        root.resetMonth();
-        if (root.isOpen)
-            root._hold(true);
-    }
-    onIsOpenChanged: root._hold(root.isOpen)
-    Component.onDestruction: root._hold(false)
 
     // ── 1. Top Date Banner (Badge fill) ─────────────────────────
     MenuCard {

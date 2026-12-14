@@ -5,7 +5,7 @@ import "../components"
 
 // Power dropdown matching CalendarMenu's card language:
 //   1. Top Power banner (Badge fill) with user/host + uptime
-//   2. Power profile card (Card background; shown when power-profiles-daemon is available)
+//   2. Power profile card (Card background; shown when tlp-pd or power-profiles-daemon is available)
 //   3. Session actions card (Card background) with two-click confirm for destructive actions
 DropdownPopup {
     id: root
@@ -182,7 +182,7 @@ DropdownPopup {
         StyledText {
             visible: !PowerService.live
             Layout.fillWidth: true
-            text: "Dry run — nothing is executed. Enable livePower in config.json"
+            text: "Dry run — nothing is executed. Enable livePower in Settings → System"
             dim: true
             wrapMode: Text.WordWrap
             font.pixelSize: Theme.menuFontSizeSmall

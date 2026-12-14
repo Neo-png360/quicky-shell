@@ -11,10 +11,16 @@ export XDG_SESSION_TYPE=wayland
 export QUICKY_GREETER_STATE="${QUICKY_GREETER_STATE:-/var/lib/quicky-greeter}"
 unset WAYLAND_DISPLAY DISPLAY
 
-if [[ -z "${XDG_RUNTIME_DIR:-}" || ! -d "${XDG_RUNTIME_DIR:-}" ]]; then
-  XDG_RUNTIME_DIR="/tmp/quicky-greeter-runtime-$(id -u)"
-  mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+if [[ -z "${XDG_RUNTIME_DIR:-}" || ! -d "${XDG_RUNTIME_DIR:-}" || ! -w "${XDG_RUNTIME_DIR:-}" ]]; then
+  XDG_RUNTIME_DIR="$(mktemp -d /tmp/quicky-greeter-runtime.XXXXXX)"
+  chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
   export XDG_RUNTIME_DIR
+fi
+
+if [[ -z "${HOME:-}" || ! -d "${HOME:-}" || ! -w "${HOME:-}" ]]; then
+  export XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache"
+  export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config"
+  mkdir -p -m 700 "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" 2>/dev/null || true
 fi
 
 if command -v mango >/dev/null 2>&1 && [[ -r /etc/quicky-greeter/mango.conf ]]; then

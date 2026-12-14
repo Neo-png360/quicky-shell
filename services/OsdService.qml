@@ -18,14 +18,11 @@ Singleton {
     property string _screen: ""
 
     function show(kind, screenName) {
+        const k = String(kind ?? "");
+        if (k === "") return;
         root._screen = String(screenName ?? "");
-        root._kind = String(kind ?? "");
+        root._kind = k;
         hideTimer.restart();
-    }
-
-    function hide() {
-        hideTimer.stop();
-        root._kind = "";
     }
 
     Timer {

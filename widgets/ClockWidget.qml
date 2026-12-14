@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 
-// Test desktop widget: login-screen style time & date display (matches greeter/GreeterScreen.qml).
+// Desktop clock widget: login-screen style time & date display (matches greeter/GreeterScreen.qml).
 // Driven by shared TimeService.now (zero extra timers) and lightweight offset text shadows
 // (zero GPU FBO/shader memory) for legibility on both dark and bright wallpapers.
 ColumnLayout {
@@ -18,12 +18,13 @@ ColumnLayout {
     readonly property int timePx: Math.round(78 * s)
     readonly property int datePx: Math.round(18 * s)
     readonly property color shadowColor: Qt.alpha(Theme.contrastOn(Theme.text), 0.38)
-    readonly property string timeText: TimeService.format("HH:mm")
+    readonly property bool use12h: /h|ap|AP/.test(String(ConfigService.options.clockFormat ?? "").replace(/'[^']*'/g, ""))
+    readonly property string timeText: TimeService.format(root.use12h ? "h:mm AP" : "HH:mm")
     readonly property string dateText: TimeService.format("dddd, d MMMM yyyy")
 
     spacing: Math.round(4 * s)
 
-    // Large bold HH:mm matching greeter/GreeterScreen.qml
+    // Large bold time readout matching greeter/GreeterScreen.qml
     Item {
         Layout.alignment: Qt.AlignHCenter
         implicitWidth: mainTime.implicitWidth

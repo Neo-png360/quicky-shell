@@ -8,7 +8,10 @@ ColumnLayout {
     property bool expanded: false
     property int rowHeight: Math.round(40 * GreeterTheme.fontScale)
     property int labelWidth: Math.round(108 * GreeterTheme.fontScale)
+    readonly property bool interactive: GreeterAuth.sessions.length > 1 && !GreeterAuth.busy && !GreeterAuth.authenticated
     signal picked()
+
+    onInteractiveChanged: if (!root.interactive) root.expanded = false
 
     Layout.fillWidth: true
     spacing: Math.round(6 * GreeterTheme.fontScale)
@@ -17,7 +20,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: root.rowHeight
         radius: GreeterTheme.fieldRadius
-        color: sessArea.containsMouse ? GreeterTheme.fieldFocusBg : GreeterTheme.fieldBg
+        color: root.interactive && sessArea.containsMouse ? GreeterTheme.fieldFocusBg : GreeterTheme.fieldBg
         border.width: 1
         border.color: root.expanded ? GreeterTheme.badgeFill : GreeterTheme.border
 
@@ -59,14 +62,15 @@ ColumnLayout {
         MouseArea {
             id: sessArea
             anchors.fill: parent
+            enabled: root.interactive
             hoverEnabled: true
-            cursorShape: GreeterAuth.sessions.length > 1 ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: if (GreeterAuth.sessions.length > 1) root.expanded = !root.expanded
+            cursorShape: root.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: root.expanded = !root.expanded
         }
     }
 
     Rectangle {
-        visible: root.expanded && GreeterAuth.sessions.length > 1
+        visible: root.expanded && root.interactive
         Layout.fillWidth: true
         implicitHeight: listCol.implicitHeight + Math.round(10 * GreeterTheme.fontScale)
         radius: GreeterTheme.fieldRadius

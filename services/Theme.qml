@@ -20,35 +20,29 @@ Singleton {
     readonly property int islandPadding: Math.max(3, Math.round(barHeight * 0.11))
     readonly property int badgeHeight: barHeight - 2 * islandPadding
     readonly property int badgeRadiusMax: 15
-    readonly property int badgeRadius: Math.min(o.badgeRadius, badgeRadiusMax, Math.floor(badgeHeight / 2))
+    readonly property int badgeRadius: Math.max(0, Math.min(o.badgeRadius, badgeRadiusMax, Math.floor(badgeHeight / 2)))
     readonly property int islandRadius: Math.min(
         Math.max(o.islandRadius, badgeRadius > 0 ? badgeRadius + islandPadding : 0),
         Math.floor(barHeight / 2))
-    readonly property real tagRoundness: Math.max(0, Math.min(100, o.tagRoundness)) / 100   // 0..1
+    readonly property real tagRoundness: Math.max(0, Math.min(100, o.tagRoundness)) / 100
     readonly property int badgeSpacing: Math.max(3, Math.round(barHeight * 0.08))
     readonly property int badgePadding: Math.max(4, Math.round(badgeHeight * 0.28))
     readonly property int iconSize: Math.round(badgeHeight * 0.66)
     readonly property int borderWidth: Math.max(0, o.borderWidth)
-    readonly property int thinBorderWidth: Math.min(1, borderWidth)   // menu & OSD panels
+    readonly property int thinBorderWidth: Math.min(1, borderWidth)
 
     // ── Typography ──────────────────────────────────────────────
-    // A custom font is used only if (1) fontconfig lists it as scalable with Latin letters
-    // (FontService) and (2) its measured sizes at 100 px look like a normal UI font.
-    // The default font skips FontService so fc-list isn't spawned until Settings → FontPicker opens.
     readonly property string requestedFont: o.fontFamily
     readonly property bool _isDefaultFont: requestedFont === "" || requestedFont === Defaults.values.fontFamily
     readonly property bool _fontListed: !_isDefaultFont && FontService.usable(requestedFont)
     readonly property real _fontLine: _isDefaultFont ? 0 : fontProbe.height
-    // Reading fontProbe.font makes these method calls re-run when the family changes.
     readonly property real _fontCap: {
-        if (_isDefaultFont)
-            return 0;
+        if (_isDefaultFont) return 0;
         void fontProbe.font;
         return fontProbe.tightBoundingRect("H").height;
     }
     readonly property real _fontWidth: {
-        if (_isDefaultFont)
-            return 0;
+        if (_isDefaultFont) return 0;
         void fontProbe.font;
         return fontProbe.advanceWidth("Hamburgefonstiv") / 15;
     }
@@ -59,7 +53,6 @@ Singleton {
             && _fontWidth >= 28 && _fontWidth <= 80)
     readonly property string fontFamily: fontUsable && !_isDefaultFont ? requestedFont : Defaults.values.fontFamily
 
-    // Never measures an unlisted font or 100 px glyphs for the default font.
     FontMetrics {
         id: fontProbe
         font.family: root._fontListed ? root.requestedFont : Defaults.values.fontFamily
@@ -69,7 +62,6 @@ Singleton {
     readonly property real fontScale: Math.max(0.5, o.fontScale)
     readonly property int fontWeight: Font.Bold
     readonly property int fontSize: Math.max(8, Math.round(badgeHeight * 0.5 * fontScale))
-    // Menus scale with fontScale only, so a small bar never makes menus unreadable.
     readonly property int menuFontSize: Math.round(13 * fontScale)
     readonly property int menuFontSizeSmall: Math.round(11 * fontScale)
     readonly property int menuFontSizeLarge: Math.round(16 * fontScale)
@@ -82,17 +74,20 @@ Singleton {
     readonly property int menuRowHeight: Math.round(34 * fontScale)
     readonly property int menuIconSize: Math.round(18 * fontScale)
     readonly property int menuWidth: Math.round(300 * fontScale)
-    readonly property int menuGap: 6          // distance between bar and dropdown
+    readonly property int menuGap: 6
 
     // ── Notifications ───────────────────────────────────────────
     readonly property int notifWidth: Math.round(Math.max(240, Math.min(640, o.notifWidth)) * fontScale)
     readonly property int notifRadius: Math.max(0, Math.min(30, o.notifRadius))
-    readonly property int notifMinHeight: Math.round(72 * fontScale)   // keeps short cards rectangular
+    readonly property int notifMinHeight: Math.round(72 * fontScale)
 
     // ── Colors ──────────────────────────────────────────────────
     readonly property bool frosted: o.compositorBlur
-    readonly property real islandOpacity: frosted ? frostedAlpha(o.islandOpacity) : o.islandOpacity
-    readonly property real menuOpacity: frosted ? frostedAlpha(o.windowOpacity) : o.windowOpacity
+    readonly property real _rawIslandOp: Math.max(0.2, Math.min(1, Number(o.islandOpacity) || 0.4))
+    readonly property real _rawWindowOp: Math.max(0.2, Math.min(1, Number(o.windowOpacity) || 0.75))
+    readonly property real _rawBorderOp: Math.max(0, Math.min(1, Number(o.borderOpacity) || 0))
+    readonly property real islandOpacity: frosted ? frostedAlpha(_rawIslandOp) : _rawIslandOp
+    readonly property real menuOpacity: frosted ? frostedAlpha(_rawWindowOp) : _rawWindowOp
     readonly property bool islandFrosted: frosted && islandOpacity < 0.995
     readonly property bool menuFrosted: frosted && menuOpacity < 0.995
     readonly property real islandFrostStrength: islandFrosted ? Math.min(1, islandOpacity * 2.5) * (1 - islandOpacity) : 0
@@ -108,7 +103,7 @@ Singleton {
     readonly property color text: o.colorText
     readonly property color textDim: Qt.alpha(o.colorText, 0.6)
     readonly property color textFaint: Qt.alpha(o.colorText, 0.35)
-    readonly property color border: Qt.alpha(o.colorBorder, o.borderOpacity)
+    readonly property color border: Qt.alpha(o.colorBorder, _rawBorderOp)
     readonly property color frostTint: Qt.alpha(o.colorText, 0.12)
 
     readonly property color menuBg: Qt.alpha(o.colorIslandBg, menuOpacity)
@@ -131,16 +126,13 @@ Singleton {
     readonly property int durSlow: dur(320)
     readonly property int easing: Easing.OutCubic
 
-    // Scale a base duration (ms) by the animation speed multiplier; 0 when disabled.
     function dur(ms) { return animEnabled ? Math.round(ms * o.animationSpeed) : 0; }
 
-    // 20% slider -> 0.03 (almost invisible), 100% -> 1.0 (solid, no blur).
     function frostedAlpha(v) {
         const t = Math.max(0, Math.min(1, (v - 0.2) / 0.8));
         return 0.03 + 0.97 * t * t;
     }
 
-    // Porter-Duff source-over composite of `fg` on top of `bg`.
     function compositeOver(bg, fg) {
         const a = fg.a + bg.a * (1 - fg.a);
         if (a <= 0) return "transparent";
@@ -150,14 +142,12 @@ Singleton {
                        (fg.b * fg.a + bg.b * k) / a, a);
     }
 
-    // Black or white, whichever reads better on `bg`.
     function contrastOn(bg) {
         const c = Qt.alpha(bg, 1.0);
         const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
         return luminance > 0.55 ? "#000000" : "#FFFFFF";
     }
 
-    // Deeper, richer shade of `base` for occupied workspace dots (lifts lightness if already dark).
     function occupiedShade(base) {
         const c = Qt.alpha(base, 1.0);
         const h = c.hslHue < 0 ? 0 : c.hslHue;
@@ -168,9 +158,7 @@ Singleton {
     }
 
     // ── Icons ───────────────────────────────────────────────────
-    // Every pack folder must contain the same file names (see ARCHITECTURE.md).
     readonly property var iconPacks: ["default", "minimal"]
-    // Every icon name the bar uses (must exist in each pack; the Icons tab previews all of them).
     readonly property var iconNames: [
         "settings", "apps", "search", "spotify", "prev", "play", "pause", "next",
         "speaker", "speaker-low", "speaker-mute", "mic", "mic-mute", "brightness",
@@ -183,12 +171,6 @@ Singleton {
     ]
     readonly property string iconPack: iconPacks.indexOf(o.iconPack) >= 0 ? o.iconPack : "default"
 
-    function iconUrl(name) {
-        return iconUrlFor(iconPack, name);
-    }
-
-    // Explicit pack, e.g. for icon-pack previews in the settings menu.
-    // Absolute file:// URL so images never depend on how QML files themselves are served.
     function iconUrlFor(pack, name) {
         return "file://" + Quickshell.shellPath("assets/icons/" + pack + "/" + name + ".svg");
     }

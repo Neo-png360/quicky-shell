@@ -3,9 +3,7 @@ import QtQuick.Layouts
 import "../services"
 import "../components"
 
-// Floating notification card matching the 2-card sketch:
-//   Top inset pill (Badge fill): program icon + Source (appName) + close
-//   Bottom inset card (Card background): summary + body text + action buttons
+// Floating notification card: badge-fill header + content card with actions and timeout bar.
 Rectangle {
     id: card
 
@@ -39,13 +37,15 @@ Rectangle {
     transform: Translate { y: (1 - card.enterProgress) * -8 }
     Component.onCompleted: card.enterProgress = 1
 
-    Behavior on enterProgress { NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing } }
+    Behavior on enterProgress { enabled: Theme.animEnabled; NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing } }
     FrostSheen { strength: Theme.menuFrostStrength }
+
+    HoverHandler { id: cardHover }
 
     NumberAnimation on remaining {
         id: countdown
         running: card.timeout > 0
-        paused: running && (hover.containsMouse || closeMouse.containsMouse)
+        paused: running && (cardHover.hovered || hover.containsMouse || closeMouse.containsMouse)
         from: 1; to: 0
         duration: Math.max(1, card.timeout)
         onFinished: NotificationService.expire(card.notification)
@@ -65,7 +65,6 @@ Rectangle {
         anchors.margins: card.pad
         spacing: Math.round(Theme.menuSpacing * 0.65)
 
-        // ── Top inset pill: program icon + Source + close ───────
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: Math.round(Theme.menuRowHeight * 0.92)
@@ -79,6 +78,7 @@ Rectangle {
                 spacing: Math.round(Theme.menuSpacing * 0.6)
 
                 Item {
+                    id: iconBox
                     implicitWidth: Math.round(Theme.menuIconSize * 1.15)
                     implicitHeight: implicitWidth
 
@@ -87,7 +87,7 @@ Rectangle {
                         anchors.fill: parent
                         visible: ConfigService.options.notifShowIcons && card.iconSource !== "" && status === Image.Ready
                         source: ConfigService.options.notifShowIcons ? card.iconSource : ""
-                        sourceSize: Qt.size(width * 2, height * 2)
+                        sourceSize: Qt.size(iconBox.implicitWidth * 2, iconBox.implicitHeight * 2)
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true; cache: false
                     }
@@ -126,7 +126,6 @@ Rectangle {
             }
         }
 
-        // ── Bottom inset card: TEXT (summary, body, actions) ────
         MenuCard {
             Layout.fillHeight: true
             Layout.minimumHeight: Math.round(34 * Theme.fontScale)
@@ -144,7 +143,7 @@ Rectangle {
             StyledText {
                 Layout.fillWidth: true
                 visible: text !== ""
-                text: card.notification?.body ?? ""
+                text: NotificationService.formatBody(card.notification?.body)
                 textFormat: Text.StyledText; dim: true
                 wrapMode: Text.WordWrap; maximumLineCount: 5; elide: Text.ElideRight
                 font.pixelSize: Theme.menuFontSizeSmall
@@ -182,14 +181,14 @@ Rectangle {
         }
     }
 
-    // Time-left progress bar tucked along the bottom edge.
     Rectangle {
+        readonly property real inset: Math.max(Math.round(card.radius * 0.75), 8)
         visible: card.timeout > 0
         anchors {
             left: parent.left; bottom: parent.bottom
-            leftMargin: Math.max(card.radius / 2, 6); bottomMargin: 2
+            leftMargin: inset; bottomMargin: 2
         }
-        width: Math.max(0, (parent.width - Math.max(card.radius, 12)) * card.remaining)
+        width: Math.max(0, (parent.width - inset * 2) * card.remaining)
         height: 2; radius: 1
         color: card.headerFill; opacity: 0.75
     }

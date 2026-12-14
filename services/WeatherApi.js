@@ -41,13 +41,15 @@ function pickGeocodeMatch(results, parsed) {
     if (!Array.isArray(results) || results.length === 0)
         return null;
     var wantCountry = _norm(parsed.country);
-    var aliasCountry = _countryAliases[wantCountry] || wantCountry;
+    var aliasCountry = Object.prototype.hasOwnProperty.call(_countryAliases, wantCountry)
+        ? _countryAliases[wantCountry] : wantCountry;
     var wantCont = _norm(parsed.continent);
-    var best = results[0];
+    var best = null;
     var bestScore = -1;
     for (var i = 0; i < results.length; i++) {
         var r = results[i];
-        if (!r || typeof r.latitude !== "number" || typeof r.longitude !== "number")
+        if (!r || typeof r.latitude !== "number" || typeof r.longitude !== "number"
+                || !isFinite(r.latitude) || !isFinite(r.longitude))
             continue;
         var score = 0;
         var rc = _norm(r.country);
@@ -67,6 +69,8 @@ function pickGeocodeMatch(results, parsed) {
             best = r;
         }
     }
+    if (!best)
+        return null;
     return {
         lat: best.latitude,
         lon: best.longitude,
@@ -110,6 +114,9 @@ function parseForecast(data, placeName) {
     if (!data || !data.current || !data.daily)
         return null;
     var cur = data.current;
+    var curTemp = Number(cur.temperature_2m);
+    if (!isFinite(curTemp))
+        return null;
     var daily = data.daily;
     var times = Array.isArray(daily.time) ? daily.time : [];
     var codes = Array.isArray(daily.weather_code) ? daily.weather_code : [];
@@ -118,16 +125,20 @@ function parseForecast(data, placeName) {
     var days = [];
     var count = Math.min(5, times.length, codes.length, highs.length, lows.length);
     for (var i = 0; i < count; i++) {
+        var hi = Number(highs[i]);
+        var lo = Number(lows[i]);
+        if (!isFinite(hi) || !isFinite(lo))
+            continue;
         days.push({
             label: _weekdayFromIso(times[i]),
             icon: iconForWmo(codes[i], true),
-            high: Math.round(Number(highs[i]) || 0),
-            low: Math.round(Number(lows[i]) || 0)
+            high: Math.round(hi),
+            low: Math.round(lo)
         });
     }
     var isDay = cur.is_day === undefined ? true : Number(cur.is_day) !== 0;
     return {
-        temp: Math.round(Number(cur.temperature_2m) || 0),
+        temp: Math.round(curTemp),
         icon: iconForWmo(cur.weather_code, isDay),
         label: labelForWmo(cur.weather_code),
         location: String(placeName ?? ""),
@@ -138,8 +149,7 @@ function parseForecast(data, placeName) {
 var ipGeoUrls = [
     "https://get.geojs.io/v1/ip/geo.json",
     "https://ipwho.is/",
-    "https://ipapi.co/json/",
-    "http://ip-api.com/json/?fields=status,lat,lon,city,regionName,country"
+    "https://ipapi.co/json/"
 ];
 
 function geocodeUrl(city) {

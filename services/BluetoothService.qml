@@ -4,9 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
 
-// Bluetooth through BlueZ over DBus (Quickshell.Bluetooth, no CLI tools).
-// `available` is false when BlueZ (bluetooth.service) isn't running or there is no
-// adapter; the UI then shows an "off" state — never fake devices.
+// Bluetooth via BlueZ over DBus (Quickshell.Bluetooth).
 Singleton {
     id: root
 
@@ -16,14 +14,11 @@ Singleton {
     readonly property bool blocked: available && adapter.state === BluetoothAdapterState.Blocked
     readonly property bool discovering: adapter?.discovering ?? false
 
-    // Connected first, then paired, then by name. Unpaired devices that only expose a
-    // MAC address (no name) are hidden to keep the list readable.
     readonly property var devices: {
-        if (!root.enabled)
-            return [];
+        if (!root.enabled) return [];
         const all = root.adapter?.devices?.values ?? [];
         const named = d => d.name && d.name.replace(/-/g, ":").toUpperCase() !== String(d.address).toUpperCase();
-        return all.filter(d => d.paired || d.connected || named(d))
+        return all.filter(d => d && (d.paired || d.connected || named(d)))
                   .sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired)
                                   || String(a.name).localeCompare(String(b.name)));
     }
@@ -31,21 +26,34 @@ Singleton {
     readonly property bool connected: connectedDevices.length > 0
     readonly property string connectedName: connected ? connectedDevices[0].name : ""
 
-    property var _pending: null                 // device being paired → connect when paired
+    property var _pending: null
+    property int _menuOpenCount: 0
+
+    onEnabledChanged: {
+        if (root.enabled && root._menuOpenCount > 0)
+            root.scan();
+        else if (!root.enabled)
+            root.stopScan();
+    }
+
+    function setMenuOpen(open) {
+        const prev = root._menuOpenCount;
+        root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
+        if (prev === 0 && root._menuOpenCount > 0)
+            root.scan();
+        else if (prev > 0 && root._menuOpenCount === 0)
+            root.stopScan();
+    }
 
     function setEnabled(b) {
-        if (!root.available)
-            return;
-        if (!b)
-            root.stopScan();
+        if (!root.available) return;
+        if (!b) root.stopScan();
         root.adapter.enabled = !!b;
     }
     function toggle() { root.setEnabled(!root.enabled); }
 
-    // Discover new devices for 20 s (stopped early when the menu closes).
     function scan() {
-        if (!root.available || !root.enabled)
-            return;
+        if (!root.available || !root.enabled) return;
         root.adapter.discovering = true;
         scanTimer.restart();
     }
@@ -55,34 +63,24 @@ Singleton {
             root.adapter.discovering = false;
     }
 
-    // Click on a device: disconnect / connect / pair (+ trust, then auto-connect).
     function toggleDevice(d) {
-        if (!d || d.pairing)
-            return;
+        if (!d || d.pairing) return;
         if (d.connected) {
             d.disconnect();
         } else if (d.paired) {
             d.connect();
         } else {
-            d.trusted = true;
             root._pending = d;
+            pairTimeout.restart();
             d.pair();
         }
     }
-    function forget(d) {
-        if (d)
-            d.forget();
-    }
 
     function stateText(d) {
-        if (!d)
-            return "";
-        if (d.pairing)
-            return "Pairing…";
-        if (d.state === BluetoothDeviceState.Connecting)
-            return "Connecting…";
-        if (d.state === BluetoothDeviceState.Disconnecting)
-            return "Disconnecting…";
+        if (!d) return "";
+        if (d.pairing) return "Pairing…";
+        if (d.state === BluetoothDeviceState.Connecting) return "Connecting…";
+        if (d.state === BluetoothDeviceState.Disconnecting) return "Disconnecting…";
         if (d.connected)
             return d.batteryAvailable ? Math.round(d.battery * 100) + "%" : "Connected";
         return d.paired ? "Paired" : "";
@@ -93,15 +91,14 @@ Singleton {
         ignoreUnknownSignals: true
         function onPairedChanged() {
             const d = root._pending;
+            if (!d || !d.paired) return;
             root._pending = null;
-            if (d && d.paired)
-                d.connect();
+            pairTimeout.stop();
+            d.trusted = true;
+            d.connect();
         }
     }
 
-    Timer {
-        id: scanTimer
-        interval: 20000
-        onTriggered: root.stopScan()
-    }
+    Timer { id: pairTimeout; interval: 35000; onTriggered: root._pending = null }
+    Timer { id: scanTimer; interval: 20000; onTriggered: root.stopScan() }
 }

@@ -19,7 +19,6 @@ Singleton {
     property color colorIslandBg: "#0B0D0C"
     property color colorCardBg: "#161C19"
     property color colorBadgeFill: "#00A859"
-    property color colorForeground: "#000000"
     property color colorAccent: "#3DFF9A"
     property color colorBorder: "#2A2F2C"
     property color colorText: "#E6ECE8"
@@ -63,12 +62,16 @@ Singleton {
 
     readonly property string wallsBase: Quickshell.env("QUICKY_GREETER_WALLS") || Quickshell.shellPath("assets/wallpapers")
 
+    function _fileUrl(path) {
+        return "file://" + encodeURI(String(path)).replace(/#/g, "%23").replace(/\?/g, "%3F");
+    }
+
     readonly property string wallpaperUrl: {
         const w = String(wallpaperPath || "").trim();
         if (w !== "") {
             if (w.startsWith("file://")) return w;
-            if (w.startsWith("/")) return "file://" + w;
-            return "file://" + Quickshell.shellPath(w);
+            if (w.startsWith("/")) return root._fileUrl(w);
+            return root._fileUrl(Quickshell.shellPath(w));
         }
         const byPreset = {
             "Mockup Green": "green.png",
@@ -77,7 +80,7 @@ Singleton {
             "Cupcake": "cupcake.png"
         };
         const file = byPreset[themePreset] || "green.png";
-        return "file://" + wallsBase + "/" + file;
+        return root._fileUrl(wallsBase + "/" + file);
     }
 
     function contrastOn(c) {
@@ -90,7 +93,7 @@ Singleton {
 
     function iconUrl(name) {
         const pack = (iconPack === "default" || iconPack === "minimal") ? iconPack : "minimal";
-        return "file://" + iconsBase + "/" + pack + "/" + name + ".svg";
+        return root._fileUrl(iconsBase + "/" + pack + "/" + name + ".svg");
     }
 
     function _applyObj(obj, baseDir) {
@@ -98,7 +101,7 @@ Singleton {
             return;
         const hexRe = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
         const colorKeys = [
-            "colorIslandBg", "colorCardBg", "colorBadgeFill", "colorForeground",
+            "colorIslandBg", "colorCardBg", "colorBadgeFill",
             "colorAccent", "colorBorder", "colorText", "colorUrgent"
         ];
         for (const k of colorKeys) {
@@ -131,14 +134,19 @@ Singleton {
         const lm = String(obj.loginMonitor ?? obj.greeterMonitor ?? "").trim();
         root.loginMonitor = lm;
 
-        const wp = String(obj.wallpaperPath ?? obj.themeWallpaper ?? "").trim();
+        let wp = String(obj.wallpaperPath ?? obj.themeWallpaper ?? "").trim();
         if (wp !== "") {
-            if (wp.startsWith("/"))
+            wp = wp.replace(/(^|\/)pink\.png$/, "$1cupcake.png");
+            if (wp.startsWith("~/")) {
+                const home = Quickshell.env("HOME") || "";
+                root.wallpaperPath = home !== "" ? (home + wp.slice(1)) : wp;
+            } else if (wp.startsWith("/")) {
                 root.wallpaperPath = wp;
-            else if (baseDir !== "")
+            } else if (baseDir !== "") {
                 root.wallpaperPath = baseDir + "/" + wp;
-            else
+            } else {
                 root.wallpaperPath = wp;
+            }
         }
     }
 

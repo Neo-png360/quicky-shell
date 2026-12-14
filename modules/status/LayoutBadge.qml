@@ -29,12 +29,14 @@ PillBadge {
         if (Math.abs(root.wheelAccumulator) < 120)
             return;
         const backwards = root.wheelAccumulator > 0;
-        root.wheelAccumulator = 0;
+        root.wheelAccumulator %= 120;
         const n = LayoutService.layouts?.length ?? 0;
-        if (backwards && n > 0)
-            LayoutService.switchTo((LayoutService.currentIndex - 1 + n) % n);
-        else
+        if (backwards && n > 0) {
+            const cur = LayoutService.currentIndex >= 0 ? LayoutService.currentIndex : 0;
+            LayoutService.switchTo((cur - 1 + n) % n);
+        } else {
             LayoutService.next();
+        }
     }
 
     LazyMenu {

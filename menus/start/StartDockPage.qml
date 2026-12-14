@@ -10,6 +10,7 @@ Flickable {
 
     property bool active: true
     property string query: ""
+    property int selected: 0
 
     readonly property var modeIds: ["off", "start", "always"]
     readonly property var modeLabels: ["Off", "Start Menu", "Always"]
@@ -18,11 +19,22 @@ Flickable {
     readonly property var searchResults: root.active ? AppService.search(root.query, 60) : []
     readonly property int rowH: Math.round(38 * Theme.fontScale)
 
-    Layout.fillWidth: true
+    function move(delta) {
+        const n = root.searchResults.length;
+        if (n <= 0) return;
+        root.selected = (root.selected + delta + n) % n;
+        appList.positionViewAtIndex(root.selected, ListView.Contain);
+    }
+
     implicitHeight: Math.min(col.implicitHeight, Math.round(455 * Theme.fontScale))
+    contentWidth: width
     contentHeight: col.implicitHeight
+    interactive: contentHeight > height
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+    onQueryChanged: root.selected = 0
+    onSearchResultsChanged: if (root.selected >= root.searchResults.length) root.selected = Math.max(0, root.searchResults.length - 1)
+    onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, Math.max(0, contentHeight - height)))
 
     ColumnLayout {
         id: col
@@ -59,6 +71,12 @@ Flickable {
             SearchField {
                 placeholder: "Search programs to add or remove…"
                 onTextChanged: root.query = text
+                onMoveUp: root.move(-1)
+                onMoveDown: root.move(1)
+                onAccepted: {
+                    const entry = root.searchResults[root.selected];
+                    if (entry) DockService.toggleApp(entry);
+                }
             }
 
             ListView {
@@ -73,23 +91,25 @@ Flickable {
                 delegate: Rectangle {
                     id: appRow
                     required property var modelData
+                    required property int index
                     readonly property bool pinned: DockService.isPinned(modelData)
                     readonly property string ico: AppService.iconSource(modelData)
 
                     width: appList.width; height: root.rowH
                     radius: Math.max(6, Theme.badgeRadius - 2)
-                    color: rowArea.containsMouse ? Theme.surfaceHover : "transparent"
+                    color: rowArea.containsMouse || appRow.index === root.selected ? Theme.surfaceHover : "transparent"
 
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Math.round(8 * Theme.fontScale); anchors.rightMargin: Math.round(8 * Theme.fontScale)
                         spacing: Math.round(8 * Theme.fontScale)
 
                         Item {
+                            id: rowIconBox
                             implicitWidth: Math.round(22 * Theme.fontScale); implicitHeight: implicitWidth
                             Image {
                                 id: rowImg; anchors.fill: parent
                                 visible: appRow.ico !== "" && status === Image.Ready
-                                source: appRow.ico; sourceSize: Qt.size(width * 2, height * 2)
+                                source: appRow.ico; sourceSize: Qt.size(rowIconBox.implicitWidth * 2, rowIconBox.implicitHeight * 2)
                                 fillMode: Image.PreserveAspectFit; asynchronous: true; cache: false; smooth: true
                             }
                             ThemedIcon { anchors.centerIn: parent; visible: !rowImg.visible; name: "apps"; size: Math.round(16 * Theme.fontScale); color: Theme.textDim }
@@ -114,6 +134,7 @@ Flickable {
 
                     MouseArea {
                         id: rowArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onPositionChanged: root.selected = appRow.index
                         onClicked: DockService.toggleApp(appRow.modelData)
                     }
                 }

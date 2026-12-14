@@ -53,7 +53,12 @@ EOF
     ;;
 esac
 
-RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "${XDG_RUNTIME_DIR:-}" && -w "${XDG_RUNTIME_DIR:-}" ]]; then
+  RUNTIME_DIR="$XDG_RUNTIME_DIR"
+else
+  RUNTIME_DIR="/tmp/quicky-screenshot-$(id -u)"
+  mkdir -p -m 700 "$RUNTIME_DIR"
+fi
 PID_FILE="$RUNTIME_DIR/quicky-screenshot.pid"
 FREEZE_PID_FILE="$RUNTIME_DIR/quicky-screenshot-freeze.pid"
 
@@ -61,7 +66,7 @@ freeze_pid=""
 slurp_pid=""
 slurp_out=""
 tmp_file=""
-fifo_path=""
+fifo_dir=""
 cleaned=0
 
 notify() {
@@ -116,26 +121,34 @@ cleanup() {
   stop_freeze
   [[ -n "$slurp_out" ]] && rm -f "$slurp_out"
   [[ -n "$tmp_file" ]] && rm -f "$tmp_file"
-  [[ -n "$fifo_path" ]] && rm -f "$fifo_path"
+  [[ -n "$fifo_dir" ]] && rm -rf "$fifo_dir"
   release_pid_file
 }
 
 # If a screenshot selection is already active, pressing the hotkey again cancels it cleanly.
 cancel_existing() {
   [[ -f "$PID_FILE" ]] || return 1
-  local old_pid=""
+  local old_pid="" cmd_str=""
   read -r old_pid <"$PID_FILE" 2>/dev/null || return 1
   if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null \
-     && [[ -r "/proc/$old_pid/cmdline" ]] \
-     && tr '\0' ' ' <"/proc/$old_pid/cmdline" 2>/dev/null | grep -q "screenshot\.sh"; then
-    if [[ -f "$FREEZE_PID_FILE" ]]; then
-      local old_freeze=""
-      read -r old_freeze <"$FREEZE_PID_FILE" 2>/dev/null || true
-      [[ "$old_freeze" =~ ^[0-9]+$ ]] && kill "$old_freeze" 2>/dev/null || true
+     && [[ -r "/proc/$old_pid/cmdline" ]]; then
+    cmd_str="$(tr '\0' ' ' <"/proc/$old_pid/cmdline" 2>/dev/null || true)"
+    if [[ "$cmd_str" == *"screenshot.sh"* ]]; then
+      if [[ -f "$FREEZE_PID_FILE" ]]; then
+        local old_freeze="" f_cmd=""
+        read -r old_freeze <"$FREEZE_PID_FILE" 2>/dev/null || true
+        if [[ "$old_freeze" =~ ^[0-9]+$ && -r "/proc/$old_freeze/cmdline" ]] \
+           && [[ "$(stat -c %u "/proc/$old_freeze" 2>/dev/null || true)" == "$(id -u)" ]]; then
+          f_cmd="$(tr '\0' ' ' <"/proc/$old_freeze/cmdline" 2>/dev/null || true)"
+          if [[ "$f_cmd" == *"hyprpicker"* || "$f_cmd" == *"wayfreeze"* ]]; then
+            kill "$old_freeze" 2>/dev/null || true
+          fi
+        fi
+      fi
+      kill -TERM "$old_pid" 2>/dev/null || true
+      rm -f "$PID_FILE" "$FREEZE_PID_FILE"
+      return 0
     fi
-    kill -TERM "$old_pid" 2>/dev/null || true
-    rm -f "$PID_FILE" "$FREEZE_PID_FILE"
-    return 0
   fi
   rm -f "$PID_FILE" "$FREEZE_PID_FILE"
   return 1
@@ -188,7 +201,7 @@ pretty_path() {
 copy_image() {
   local file="$1"
   if command -v wl-copy >/dev/null 2>&1; then
-    wl-copy --type image/png <"$file" >/dev/null 2>&1
+    wl-copy --type image/png <"$file" >/dev/null 2>&1 || return 1
     return 0
   fi
   return 1
@@ -219,14 +232,17 @@ start_freeze() {
       sleep 0.2
     fi
   elif command -v wayfreeze >/dev/null 2>&1; then
-    fifo_path="$(mktemp -u "$RUNTIME_DIR/quicky-wayfreeze.XXXXXX.fifo")"
-    mkfifo "$fifo_path"
-    wayfreeze --after-freeze-timeout 100 --after-freeze-cmd "printf ok > '$fifo_path'" >/dev/null 2>&1 &
+    local fifo_path="" q_fifo=""
+    fifo_dir="$(mktemp -d "$RUNTIME_DIR/quicky-wayfreeze.XXXXXX")"
+    fifo_path="$fifo_dir/ready.fifo"
+    mkfifo -m 600 "$fifo_path"
+    printf -v q_fifo '%q' "$fifo_path"
+    wayfreeze --after-freeze-timeout 100 --after-freeze-cmd "printf 'ok\n' > $q_fifo" >/dev/null 2>&1 &
     freeze_pid=$!
     printf '%s\n' "$freeze_pid" >"$FREEZE_PID_FILE"
     read -r -t 1 <>"$fifo_path" || true
-    rm -f "$fifo_path"
-    fifo_path=""
+    rm -rf "$fifo_dir"
+    fifo_dir=""
   fi
 }
 
@@ -326,7 +342,7 @@ case "$mode" in
     require_cmd wl-copy wl-clipboard
     tmp_file="$(mktemp "$RUNTIME_DIR/quicky-shot.XXXXXX.png")"
     capture_region "$tmp_file" || exit 0
-    copy_image "$tmp_file"
+    copy_image "$tmp_file" || fail "wl-copy failed to copy screenshot."
     notify "Screenshot copied" "Region copied to clipboard"
     ;;
   full|screen)

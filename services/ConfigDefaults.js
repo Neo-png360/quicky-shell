@@ -1,107 +1,96 @@
 .pragma library
 
-// Single source of truth for every persisted setting's DEFAULT value.
-// Adding a setting = add it here + declare a typed property in ConfigService's JsonAdapter.
-// ConfigService.resetDefaults() copies every key below back into the adapter.
-
-var maxTags = 9;                  // hard cap on workspace tags shown in the bar
+// Single source of truth for persisted setting defaults.
 
 var values = {
-    schemaVersion: 5,             // one-time layout migrations
+    schemaVersion: 5,
 
     // ── Dimensions ─────────────────────────────────────────────
-    barHeight: 34,            // 30..42 px, island height
-    barMargin: 4,             // 0..18 px, gap between islands and the screen edges
-    islandSpacing: 6,         // transparent gap between islands
-    sliderThickness: 24,      // 6..24 px, slider pill track height (24 = matches ball height)
+    barHeight: 34,
+    barMargin: 4,
+    islandSpacing: 6,
+    sliderThickness: 24,
     islandRadius: 11,
     badgeRadius: 12,
-    tagRoundness: 100,        // workspace tag corners, 0 = square .. 100 = fully round
+    tagRoundness: 100,
     fontScale: 1.0,
     fontFamily: "Noto Sans",
 
-    // ── Theme & colors (hex strings) ───────────────────────────
+    // ── Theme & colors ─────────────────────────────────────────
     themePreset: "Mockup Green",
     colorIslandBg: "#0B0D0C",
-    colorCardBg: "#161C19",       // inner widget cards inside floating menus
+    colorCardBg: "#161C19",
     colorBadgeFill: "#00A859",
-    colorForeground: "#000000",   // text/icons drawn ON badges
-    colorAccent: "#3DFF9A",       // active tag / highlights
+    colorForeground: "#000000",
+    colorAccent: "#3DFF9A",
     colorBorder: "#2A2F2C",
-    colorText: "#E6ECE8",         // text/icons drawn on islands & menus
+    colorText: "#E6ECE8",
     colorUrgent: "#FF4D4D",
-    colorCapsule: "#E6ECE8",      // Spotify play/pause capsule
-    syncMangoBorders: true,       // sync MangoWM window border colors via scripts/sync-mango-theme.sh
-    themeWallpaper: "assets/wallpapers/green.png", // default wallpaper applied via swaybg
-    greeterMonitor: "",           // preferred monitor output name for Quicky Login Manager ("" = auto)
+    colorCapsule: "#E6ECE8",
+    syncMangoBorders: true,
+    themeWallpaper: "assets/wallpapers/green.png",
+    greeterMonitor: "",
 
     // ── Blur & transparency ────────────────────────────────────
-    islandOpacity: 0.4,           // 0.2..1.0
-    windowOpacity: 0.75,          // 0.2..1.0, menus / OSD / notifications
+    islandOpacity: 0.4,
+    windowOpacity: 0.75,
     borderOpacity: 0.12,
     borderWidth: 2,
-    compositorBlur: true,         // frosted blur on all shell windows
+    compositorBlur: true,
 
     // ── Animations ─────────────────────────────────────────────
     animationsEnabled: true,
-    animationSpeed: 1.0,          // duration multiplier: 0 = instant, 2 = slow/smooth
+    animationSpeed: 1.0,
 
     // ── Icons ──────────────────────────────────────────────────
-    iconPack: "minimal",          // folder name under assets/icons/
+    iconPack: "minimal",
 
-    // ── Bar content (ids from ModuleRegistry) ──────────────────
+    // ── Bar content ────────────────────────────────────────────
     layoutLeft: ["settings", "tags", "tray"],
     layoutCenter: ["launcher", "window", "spotify"],
     layoutRight: ["monitor", "status", "power"],
     monitorItems: ["cpu", "ram", "gpu"],
-    // Bluetooth and laptop features (brightness, battery) are off on the bar by default;
-    // install.sh enables laptop badges on laptops and FeaturesTab toggles any badge anytime.
     statusItems: ["clipboard", "layout", "volume", "network", "clock"],
-    statsInterval: 2000,          // ms between CPU/RAM/GPU samples (1000..10000)
-    terminal: "",                 // launcher: terminal for Terminal=true apps ("" = auto-detect $TERMINAL or any installed terminal)
-    notificationsEnabled: true,   // own the DBus notification daemon (turn off for mako/dunst/noctalia)
-    notificationTimeout: 6000,    // ms a popup stays when the app gives no timeout
-    notifPosition: "top-right",   // top-left | top-center | top-right | bottom-left | bottom-right
-    notifWidth: 380,              // px (scaled by fontScale)
-    notifRadius: 14,              // card corner radius (own value: never pill-shaped)
-    notifMaxVisible: 5,           // popups shown at once
-    notifShowIcons: true,         // app icon / image on the card
-    tagCount: 9,                  // 1..9; tags above MangoWM's tag_num are disabled
+    statsInterval: 2000,
+    terminal: "",
+    notificationsEnabled: true,
+    notificationTimeout: 6000,
+    notifPosition: "top-right",
+    notifWidth: 380,
+    notifRadius: 14,
+    notifMaxVisible: 5,
+    notifShowIcons: true,
+    tagCount: 9,
     clockFormat: "HH:mm - dd/MM/yyyy",
-    windowPlaceholder: "",
     windowTitleMaxWidth: 360,
     spotifyHideWhenClosed: true,
-    weatherAutoLocation: false,   // opt-in IP geolocation (asked during install.sh or Settings -> System)
-    weatherLocation: "",          // manual location: City or /Continent/Country/City
-    weatherUnit: "C",             // "C" | "F"
+    weatherAutoLocation: false,
+    weatherLocation: "",
+    weatherUnit: "C",
 
-    // ── Desktop widgets (background layer, draggable when unlocked) ──
+    // ── Desktop widgets ────────────────────────────────────────
     desktopWidgetsEnabled: true,
-    desktopWidgetsLocked: false,  // false = hover to drag/resize; true = click-through minimal-RAM mode
+    desktopWidgetsLocked: false,
     desktopWidgets: [
         { id: "clock-1", type: "clock", screen: "", x: 0.5, y: 0.14, scale: 1.0, enabled: true }
     ],
 
-    // ── Bottom app dock (editable in Start Menu -> Dock tab) ───
-    dockMode: "start",            // "off" | "start" (with Start Menu) | "always"
-    dockApps: [],                 // ordered list of pinned desktop entry ids
-    dockIconSize: 46,             // 36..64 px square tile size
-    // label shown in the bar  <->  XKB layout name reported by MangoWM.
-    // Order must match `xkb_rules_layout` in your mango config
-    // (entry i, 0-based -> `mmsg dispatch switch_keyboard_layout,<i+1>`; mango 0.19.9 counts from 1,
-    //  0 means "cycle" — verified in mango's source, its online docs are wrong here).
+    // ── Bottom app dock ────────────────────────────────────────
+    dockMode: "start",
+    dockApps: [],
+    dockIconSize: 46,
     keyboardLayouts: [
         { label: "ENG", xkb: "English (US)" },
         { label: "RO", xkb: "Romanian" },
         { label: "RU", xkb: "Russian" }
     ],
 
-    // ── Backends: true = run real commands, false = inert placeholder ──
+    // ── Backends ───────────────────────────────────────────────
     liveAudio: true,
-    audioBackend: "auto",         // "auto" | "pipewire" (wpctl) | "pulseaudio" (pactl)
-    liveNetwork: false,           // nmcli Wi-Fi control (Ethernet still detected via sysfs)
-    liveLayout: true,             // mmsg dispatch switch_keyboard_layout
-    livePower: true,              // commands below
+    audioBackend: "auto",
+    liveNetwork: false,
+    liveLayout: true,
+    livePower: true,
     cmdLock: "loginctl lock-session",
     cmdSuspend: "systemctl suspend",
     cmdLogout: "mmsg dispatch quit",
@@ -109,7 +98,6 @@ var values = {
     cmdShutdown: "systemctl poweroff"
 };
 
-// Keys that hold colors (used by the settings color editor and presets).
 var colorKeys = [
     "colorIslandBg", "colorCardBg", "colorBadgeFill", "colorForeground", "colorAccent",
     "colorBorder", "colorText", "colorUrgent", "colorCapsule"
@@ -119,7 +107,6 @@ function clone(v) {
     return JSON.parse(JSON.stringify(v));
 }
 
-// Normalize Qt QVariantList / sequence wrappers into plain JS data for deterministic JSON snapshots.
 function toPlain(v) {
     if (v === null || v === undefined || typeof v !== "object")
         return v;
@@ -158,16 +145,20 @@ function hasIsland(adapter, id) {
         .some(function(arr) { return toPlain(arr || []).indexOf(id) >= 0; });
 }
 
-// One-time safe upgrades for existing config.json files.
 function migrate(adapter) {
     var ver = Number(adapter.schemaVersion) || 0;
 
-    // 1) Move legacy cpu/ram/gpu badges from statusItems into the dedicated `monitor` island.
+    // 1) Move legacy cpu/ram/gpu badges from statusItems into `monitorItems`.
     var monIds = ["cpu", "ram", "gpu"];
     var curStatus = toPlain(adapter.statusItems || []);
     var legacy = curStatus.filter(function(id) { return monIds.indexOf(id) >= 0; });
     if (legacy.length > 0) {
-        adapter.monitorItems = legacy;
+        var merged = toPlain(adapter.monitorItems || []);
+        for (var m = 0; m < legacy.length; m++) {
+            if (merged.indexOf(legacy[m]) < 0)
+                merged.push(legacy[m]);
+        }
+        adapter.monitorItems = merged;
         adapter.statusItems = curStatus.filter(function(id) { return monIds.indexOf(id) < 0; });
         if (!hasIsland(adapter, "monitor")) {
             var right = toPlain(adapter.layoutRight || []);

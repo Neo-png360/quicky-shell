@@ -134,8 +134,8 @@ Item {
             const centerY = minY + (frame.canvasH - minY - minX - frame.height) / 2;
             const snapH = !shiftHeld && Math.abs(nx - centerX) <= 10;
             const snapV = !shiftHeld && Math.abs(ny - centerY) <= 10;
-            if (snapH) nx = centerX;
-            if (snapV) ny = centerY;
+            if (snapH) nx = Math.max(minX, Math.min(maxX, centerX));
+            if (snapV) ny = Math.max(minY, Math.min(maxY, centerY));
 
             frame.dragX = Math.round(nx);
             frame.dragY = Math.round(ny);
@@ -159,6 +159,18 @@ Item {
         }
     }
 
+    Component.onDestruction: {
+        if (!frame.dragging)
+            return;
+        if (frame.widgetData) {
+            const norm = WidgetService.normPos(frame.dragX, frame.dragY, frame.canvasW, frame.canvasH,
+                                               frame.width, frame.height);
+            WidgetService.moveWidget(frame.widgetData.id, norm.x, norm.y);
+        }
+        frame.dragging = false;
+        frame.dragSnapChanged(false, false);
+    }
+
     WidgetToolbar {
         id: toolbar
         widgetId: frame.widgetId
@@ -167,6 +179,7 @@ Item {
         minScale: frame.widgetMeta ? (frame.widgetMeta.minScale ?? 0.6) : 0.6
         maxScale: frame.widgetMeta ? (frame.widgetMeta.maxScale ?? 2.0) : 2.0
         canvasWidth: frame.canvasW
+        canvasHeight: frame.canvasH
         frameX: frame.x
         frameY: frame.y
         frameWidth: frame.width

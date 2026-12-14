@@ -16,11 +16,14 @@ Scope {
     readonly property bool isOpen: PopupService.isOpen(menuId)
     property bool _alive: false
 
-    function toggle() { PopupService.toggle(menuId); }
-    function open() { PopupService.open(menuId); }
+    signal unloaded()
+
+    function toggle() { if (menuId !== "") PopupService.toggle(menuId); }
+    function open() { if (menuId !== "") PopupService.open(menuId); }
     function close() { PopupService.closeIf(menuId); }
 
     Component.onCompleted: if (root.isOpen) root._alive = true
+    Component.onDestruction: PopupService.closeIf(root.menuId)
     onIsOpenChanged: {
         if (root.isOpen) {
             unloadGuard.stop();
@@ -37,7 +40,12 @@ Scope {
         id: loader
         active: root._alive
         component: root.popup
-        onActiveChanged: if (!loader.active) PopupService.scheduleGc()
+        onActiveChanged: {
+            if (!loader.active) {
+                root.unloaded();
+                PopupService.scheduleGc();
+            }
+        }
     }
 
     Connections {
@@ -52,7 +60,6 @@ Scope {
         }
     }
 
-    // Failsafe: guarantees the PanelWindow unloads even if a close animation is interrupted.
     Timer {
         id: unloadGuard
         interval: Theme.durFast + 180

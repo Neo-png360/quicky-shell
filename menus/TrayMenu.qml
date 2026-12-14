@@ -45,7 +45,10 @@ DropdownPopup {
     onTrayItemChanged: root.stack = []
     onIsOpenChanged: if (root.isOpen) loadGrace.restart()
     onClosed: root.stack = []
-    onCurrentHandleChanged: if (root.isOpen) loadGrace.restart()
+    onCurrentHandleChanged: {
+        listView.contentY = 0;
+        if (root.isOpen) loadGrace.restart();
+    }
 
     QsMenuOpener {
         id: opener
@@ -104,6 +107,7 @@ DropdownPopup {
             contentHeight: itemsCol.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, Math.max(0, contentHeight - height)))
 
             ColumnLayout {
                 id: itemsCol

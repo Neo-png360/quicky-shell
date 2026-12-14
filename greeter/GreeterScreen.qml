@@ -15,23 +15,24 @@ PanelWindow {
     property var targetScreen: null
     property bool isPrimary: true
     readonly property date now: wallClock.date
+    readonly property real _dpr: Math.max(1, win.targetScreen?.devicePixelRatio ?? 1)
     signal focusRequested()
 
     screen: win.targetScreen
-    anchors.top: true
-    anchors.bottom: true
-    anchors.left: true
-    anchors.right: true
+    anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quicky-greeter"
     WlrLayershell.keyboardFocus: win.isPrimary ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: GreeterTheme.colorIslandBg
 
-    SystemClock {
-        id: wallClock
-        precision: SystemClock.Minutes
+    onIsPrimaryChanged: { if (!win.isPrimary) { powerMenu.close(); loginCard.showSessions = false; } }
+    Connections {
+        target: GreeterAuth
+        function onBusyChanged() { if (GreeterAuth.busy && win.isPrimary) fgItem.forceActiveFocus(); }
     }
+
+    SystemClock { id: wallClock; enabled: win.isPrimary; precision: SystemClock.Minutes }
 
     // Fallback gradient when no wallpaper image is available
     Rectangle {
@@ -48,6 +49,8 @@ PanelWindow {
         anchors.fill: parent
         visible: false
         source: GreeterTheme.wallpaperUrl
+        sourceSize.width: Math.max(1, Math.round((win.targetScreen?.width ?? 1920) * win._dpr))
+        sourceSize.height: Math.max(1, Math.round((win.targetScreen?.height ?? 1080) * win._dpr))
         cache: false
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -63,10 +66,7 @@ PanelWindow {
         blurEnabled: true
         blurMax: 64
         blur: GreeterAuth.authenticated ? 0.0 : 0.9
-
-        Behavior on blur {
-            NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
-        }
+        Behavior on blur { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
     }
 
     // Subtle dark scrim for legibility while blurred; clears on login
@@ -74,10 +74,7 @@ PanelWindow {
         anchors.fill: parent
         color: GreeterTheme.colorIslandBg
         opacity: GreeterAuth.authenticated ? 0.0 : 0.28
-
-        Behavior on opacity {
-            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-        }
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
     }
 
     // Clicking background moves login focus on multi-monitor setups and closes popovers
@@ -92,8 +89,10 @@ PanelWindow {
 
     // Main foreground container (shown on the chosen login monitor; fades out as wallpaper unblurs)
     Item {
+        id: fgItem
         anchors.fill: parent
         visible: win.isPrimary
+        focus: win.isPrimary
         opacity: GreeterAuth.authenticated ? 0.0 : 1.0
         scale: GreeterAuth.authenticated ? 1.03 : 1.0
 

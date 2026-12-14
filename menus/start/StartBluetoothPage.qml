@@ -16,11 +16,9 @@ ColumnLayout {
         ? "No adapter (start bluetooth.service)"
         : BluetoothService.blocked ? "Blocked by rfkill"
         : !BluetoothService.enabled ? "Bluetooth is off"
-        : BluetoothService.connected ? "Connected · " + BluetoothService.connectedName
+        : BluetoothService.connected ? "Connected · " + (BluetoothService.connectedName || "Device")
         : "Not connected"
 
-    Layout.fillWidth: true
-    Layout.fillHeight: true
     spacing: Theme.menuSpacing
 
     // ── Card 1: Big icon + toggle & status pills ────────────────
@@ -54,7 +52,7 @@ ColumnLayout {
                     trailingText: !BluetoothService.available ? "Unavailable"
                                 : BluetoothService.blocked ? "Blocked"
                                 : !BluetoothService.enabled ? "Off"
-                                : BluetoothService.connected ? BluetoothService.connectedName : "On"
+                                : BluetoothService.connected ? (BluetoothService.connectedName || "Connected") : "On"
                     highlighted: BluetoothService.enabled
                     enabled: BluetoothService.available && !BluetoothService.blocked
                     onClicked: BluetoothService.toggle()
@@ -103,34 +101,12 @@ ColumnLayout {
                 showLine: false
             }
 
-            Rectangle {
+            CircleIconButton {
                 visible: BluetoothService.enabled
-                implicitWidth: Theme.menuIconSize + 6
-                implicitHeight: implicitWidth
-                radius: Theme.badgeRadius
-                color: scanArea.containsMouse ? Theme.surfaceHover : "transparent"
-
-                ThemedIcon {
-                    anchors.centerIn: parent
-                    name: "refresh"
-                    size: Math.round(Theme.menuIconSize * 0.8)
-                    color: scanArea.containsMouse ? Theme.text : Theme.textDim
-
-                    RotationAnimation on rotation {
-                        running: root.active && BluetoothService.discovering && Theme.animEnabled
-                        from: 0; to: 360
-                        duration: Theme.durSlow * 3
-                        loops: Animation.Infinite
-                        alwaysRunToEnd: true
-                    }
-                }
-                MouseArea {
-                    id: scanArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: BluetoothService.scan()
-                }
+                icon: "refresh"
+                enabled: !BluetoothService.discovering
+                spinning: root.active && BluetoothService.discovering
+                onClicked: BluetoothService.scan()
             }
         }
 
@@ -153,12 +129,19 @@ ColumnLayout {
             font.pixelSize: Theme.menuFontSizeSmall
         }
 
-        Repeater {
+        ListView {
+            id: btList
+            visible: root.shownDevices.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, Math.round(220 * Theme.fontScale))
+            clip: true
+            spacing: Math.round(Theme.menuSpacing * 0.5)
+            boundsBehavior: Flickable.StopAtBounds
             model: root.shownDevices
 
             delegate: MenuButton {
                 required property var modelData
-                Layout.fillWidth: true
+                width: btList.width
                 icon: "bluetooth"
                 text: modelData.name
                 trailingText: BluetoothService.stateText(modelData)

@@ -78,6 +78,7 @@ ColumnLayout {
 
         SliderRow {
             label: "Speed"
+            enabled: tab.o.animationsEnabled
             from: 0
             to: 2
             stepSize: 0.1

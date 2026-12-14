@@ -4,24 +4,35 @@ import Quickshell.Wayland
 import "../services"
 import "../components"
 import "../menus"
+import "../osd"
 
-// One bar per screen. The window itself is fully transparent: only islands draw.
-// Its height/exclusive zone never changes when menus open (menus are separate popups).
+// One transparent bar window per screen; only islands draw, and menus/OSD use separate overlay windows.
 PanelWindow {
     id: bar
 
-    required property var modelData            // ShellScreen from Variants
+    required property var modelData
     readonly property string screenName: modelData ? modelData.name : ""
     readonly property bool hasClipboardWidget: ConfigService.statusBadgeShown("clipboard")
     readonly property bool hasLauncherWidget: ConfigService.hasIsland("launcher")
+    readonly property bool osdWanted: OsdService.active && OsdService.screenName === bar.screenName
+    property bool _osdAlive: false
+
+    Component.onCompleted: if (bar.osdWanted) bar._osdAlive = true
+    onOsdWantedChanged: {
+        if (bar.osdWanted) {
+            osdUnloadGuard.stop();
+            bar._osdAlive = true;
+        } else if (!osdLoader.item || !osdLoader.item.visible) {
+            osdUnloadGuard.stop();
+            bar._osdAlive = false;
+        } else {
+            osdUnloadGuard.restart();
+        }
+    }
 
     screen: modelData
     color: "transparent"
-    anchors {
-        top: true
-        left: true
-        right: true
-    }
+    anchors { top: true; left: true; right: true }
     implicitHeight: Theme.barOuterHeight
     exclusiveZone: Theme.barOuterHeight
 
@@ -35,83 +46,77 @@ PanelWindow {
 
         BarSection {
             id: leftSection
-            anchors.left: parent.left
-            anchors.top: parent.top
+            anchors.left: parent.left; anchors.top: parent.top
             moduleIds: ConfigService.options.layoutLeft
-            screenName: bar.screenName
-            barWindow: bar
+            screenName: bar.screenName; barWindow: bar
         }
 
         BarSection {
             id: centerSection
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
             moduleIds: ConfigService.options.layoutCenter
-            screenName: bar.screenName
-            barWindow: bar
+            screenName: bar.screenName; barWindow: bar
         }
 
         BarSection {
             id: rightSection
-            anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.right: parent.right; anchors.top: parent.top
             moduleIds: ConfigService.options.layoutRight
-            screenName: bar.screenName
-            barWindow: bar
+            screenName: bar.screenName; barWindow: bar
         }
     }
 
-    // Start Menu / Control Center (Super tap or click on current workspace display).
+    LazyLoader {
+        id: osdLoader
+        active: bar._osdAlive
+        onActiveChanged: if (!osdLoader.active) PopupService.scheduleGc()
+
+        LevelOsd {
+            anchorItem: centerSection.width > 0 ? centerSection : null
+            barWindow: bar
+            screenName: bar.screenName
+            onClosed: {
+                osdUnloadGuard.stop();
+                Qt.callLater(() => { if (bar && !bar.osdWanted) bar._osdAlive = false; });
+            }
+        }
+    }
+
+    Timer {
+        id: osdUnloadGuard
+        interval: Theme.durFast + 180
+        onTriggered: if (!bar.osdWanted) bar._osdAlive = false
+    }
+
     LazyMenu {
         menuName: "start"
         screenName: bar.screenName
-        popup: Component {
-            StartMenu {
-                menuName: "start"
-                screenName: bar.screenName
-                barWindow: bar
-            }
-        }
+        popup: Component { StartMenu { menuName: "start"; screenName: bar.screenName; barWindow: bar } }
     }
 
-    // Centered floating power overlay (Super+P).
     LazyMenu {
         menuName: "powerOverlay"
         screenName: bar.screenName
-        popup: Component {
-            PowerOverlay {
-                menuName: "powerOverlay"
-                screenName: bar.screenName
-                barWindow: bar
-            }
-        }
+        popup: Component { PowerOverlay { menuName: "powerOverlay"; screenName: bar.screenName; barWindow: bar } }
     }
 
-    // Centered app launcher overlay (Super+D) when the bar launcher island is hidden.
     LazyMenu {
+        id: fallbackLauncher
         menuName: bar.hasLauncherWidget ? "" : "launcher"
         screenName: bar.screenName
-        popup: Component {
-            LauncherMenu {
-                menuName: "launcher"
-                screenName: bar.screenName
-                barWindow: bar
-            }
-        }
+        popup: Component { LauncherMenu { menuName: fallbackLauncher.menuName; screenName: bar.screenName; barWindow: bar } }
     }
 
-    // Centered clipboard overlay (Super+V) when the bar clipboard widget is disabled.
     LazyMenu {
+        id: fallbackClipboard
         menuName: bar.hasClipboardWidget ? "" : "clipboard"
         screenName: bar.screenName
         popup: Component {
             ClipboardMenu {
-                menuName: "clipboard"
-                screenName: bar.screenName
-                barWindow: bar
+                menuName: fallbackClipboard.menuName
+                screenName: bar.screenName; barWindow: bar
                 panelWidth: Math.round(460 * Theme.fontScale)
-                centered: true
-                dim: true
+                centered: true; dim: true
             }
         }
     }

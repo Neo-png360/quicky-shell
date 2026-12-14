@@ -29,8 +29,10 @@ DropdownPopup {
 
     function move(delta) {
         const n = root.items.length;
-        if (n > 0)
+        if (n > 0) {
             root.selected = (root.selected + delta + n) % n;
+            list.positionViewAtIndex(root.selected, ListView.Contain);
+        }
     }
 
     panelWidth: Math.round(380 * Theme.fontScale)
@@ -50,7 +52,7 @@ DropdownPopup {
     }
     onVisibleChanged: {
         if (root.visible)
-            Qt.callLater(() => search.focusInput());
+            Qt.callLater(() => { if (root && search) search.focusInput(); });
     }
 
     Timer {
@@ -112,7 +114,6 @@ DropdownPopup {
             model: root.items
             currentIndex: root.selected
             highlightFollowsCurrentItem: false
-            onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
 
             delegate: ClipboardRow {
                 required property var modelData

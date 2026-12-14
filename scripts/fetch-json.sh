@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Fetches a JSON URL using system curl (system OpenSSL/CA certs, redirects, IPv4 fallback).
-# Prints the response body to stdout on HTTP 2xx; prints a short error to stderr on failure.
-# Usage: fetch-json.sh <url>
-
+# Fetches a JSON URL using system curl with IPv4 fallback.
 set -euo pipefail
 
 url="${1:-}"
@@ -13,15 +10,38 @@ if ! command -v curl >/dev/null 2>&1; then
   exit 127
 fi
 
+curl_pid=""
+tmp_out=""
+cleanup() {
+  if [[ -n "$curl_pid" ]]; then
+    kill "$curl_pid" 2>/dev/null || true
+    wait "$curl_pid" 2>/dev/null || true
+  fi
+  [[ -n "$tmp_out" ]] && rm -f -- "$tmp_out" 2>/dev/null || true
+}
+trap cleanup EXIT
+trap 'cleanup; exit 143' INT TERM HUP
+
 do_fetch() {
   local extra=("$@")
-  local out rc=0
-  out="$(curl -sS -L --connect-timeout 8 --max-time 15 \
+  local rc=0
+  tmp_out="$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/quicky-fetch.XXXXXX")"
+  curl -sS -L --proto '=https,http' --proto-redir '=https,http' \
+    --connect-timeout 8 --max-time 15 \
     -A "quicky-shell/1.0" -H "Accept: application/json" \
-    "${extra[@]}" -w $'\n%{http_code}' "$url" 2>/dev/null)" || rc=$?
+    "${extra[@]}" -w $'\n%{http_code}' -- "$url" >"$tmp_out" 2>/dev/null &
+  curl_pid=$!
+  wait "$curl_pid" || rc=$?
+  curl_pid=""
   if (( rc != 0 )); then
+    rm -f -- "$tmp_out" 2>/dev/null || true
+    tmp_out=""
     return "$rc"
   fi
+  local out
+  out="$(cat "$tmp_out")"
+  rm -f -- "$tmp_out" 2>/dev/null || true
+  tmp_out=""
   local code="${out##*$'\n'}"
   local body="${out%$'\n'*}"
   if [[ "$code" =~ ^2[0-9][0-9]$ ]]; then
@@ -34,17 +54,12 @@ do_fetch() {
 
 rc=0
 do_fetch || rc=$?
-if (( rc == 0 )); then
-  exit 0
-fi
+(( rc == 0 )) && exit 0
 
-# Retry once over IPv4 if default transport hit a network/TLS/timeout error (broken IPv6, etc.).
 if (( rc != 200 )); then
   rc2=0
   do_fetch -4 || rc2=$?
-  if (( rc2 == 0 )); then
-    exit 0
-  fi
+  (( rc2 == 0 )) && exit 0
   rc="$rc2"
 fi
 

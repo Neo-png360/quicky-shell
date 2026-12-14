@@ -46,6 +46,9 @@ if [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
     export XDG_RUNTIME_DIR="/run/user/$uid"
   fi
 fi
+if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" && -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]]; then
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+fi
 
 # Wait briefly if the greeter's compositor is still releasing DRM/seat (0ms when already gone).
 if command -v pgrep >/dev/null 2>&1; then
@@ -118,19 +121,38 @@ if [[ ! -d /run/systemd/system && -z "${DBUS_SESSION_BUS_ADDRESS:-}" && ! -S "${
 fi
 
 # Run in foreground so stdin stays attached to the VT and signals behave identically to TTY launch.
+# Route long-lived session stdout/stderr via systemd-cat (which execs directly into journald with
+# automatic log rotation) so desktop apps cannot grow session.log without bound.
 start_ts="$(date +%s)"
 rc=0
-"${run_cmd[@]}" >>"$log_file" 2>&1 || rc=$?
+use_journal=0
+if [[ -S /run/systemd/journal/stdout ]] && command -v systemd-cat >/dev/null 2>&1; then
+  use_journal=1
+  systemd-cat -t quicky-session -- "${run_cmd[@]}" || rc=$?
+else
+  "${run_cmd[@]}" >>"$log_file" 2>&1 || rc=$?
+fi
 elapsed=$(( $(date +%s) - start_ts ))
 
 if (( rc != 0 && elapsed < 8 )); then
-  last_line="$(
-    tail -n +4 "$log_file" 2>/dev/null \
-      | sed -E $'s/\x1b\\[[0-9;]*[[:alpha:]]//g' \
-      | awk 'NF { line = $0 } END { print line }'
-  )"
+  last_line=""
+  if (( use_journal )) && command -v journalctl >/dev/null 2>&1; then
+    last_line="$(
+      journalctl "_UID=$(id -u)" -t quicky-session --since "@$start_ts" -n 10 --no-pager -o cat 2>/dev/null \
+        | sed -E $'s/\x1b\\[[0-9;]*[[:alpha:]]//g' \
+        | awk 'NF { line = $0 } END { print line }'
+    )"
+  else
+    last_line="$(
+      tail -n +4 "$log_file" 2>/dev/null \
+        | sed -E $'s/\x1b\\[[0-9;]*[[:alpha:]]//g' \
+        | awk 'NF { line = $0 } END { print line }'
+    )"
+  fi
   if [[ -n "$last_line" ]]; then
     record_error "Session exited ($rc): $last_line"
+  elif (( use_journal )); then
+    record_error "Session exited immediately ($rc) — see journalctl -t quicky-session"
   else
     record_error "Session exited immediately ($rc) — see $log_file"
   fi

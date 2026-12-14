@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Completely removes Quicky Shell (Floating Islands), returning the system to its pre-install state:
+# Completely removes Quicky Shell, returning the system to its pre-install state:
 # stops Quicky & Quicky-spawned swaybg, removes MangoWM hooks & empty dirs, removes Quicky Login
 # Manager (greetd) & restores any previous DM (or bare TTY), disables systemd services enabled by
 # Quicky, optionally removes ONLY the exact packages Quicky itself installed (never preinstalled
@@ -22,6 +22,7 @@ set -euo pipefail
 
 ROOT="${UNINSTALL_ROOT:-}"
 INSTALL_DIR="${INSTALL_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/quicky}"
+DIR_EXPLICIT=0
 BIN_PATH=""
 KEEP_CONFIG=0
 KEEP_PACKAGES=0
@@ -29,11 +30,16 @@ YES=0
 USE_COLOR=1
 SELF_CLEANUP=0
 SELF_PATH="$0"
+_TMP_FILES=()
 
 while (( $# > 0 )); do
   case "$1" in
-    --dir)           INSTALL_DIR="${2:-}"; shift 2 ;;
-    --bin)           BIN_PATH="${2:-}"; shift 2 ;;
+    --dir)
+      [[ $# -ge 2 ]] || { echo "Option --dir requires a path." >&2; exit 2; }
+      INSTALL_DIR="$2"; DIR_EXPLICIT=1; shift 2 ;;
+    --bin)
+      [[ $# -ge 2 ]] || { echo "Option --bin requires a path." >&2; exit 2; }
+      BIN_PATH="$2"; shift 2 ;;
     --keep-config)   KEEP_CONFIG=1; shift ;;
     --keep-packages) KEEP_PACKAGES=1; shift ;;
     -y|--yes)        YES=1; shift ;;
@@ -44,7 +50,13 @@ while (( $# > 0 )); do
   esac
 done
 
+if (( EUID == 0 )) && [[ -z "$ROOT" ]] && (( ! DIR_EXPLICIT )); then
+  echo "Do not run quicky uninstall as root (sudo); it will invoke sudo when needed." >&2
+  exit 1
+fi
+
 cleanup_self() {
+  (( ${#_TMP_FILES[@]} > 0 )) && rm -f "${_TMP_FILES[@]}" 2>/dev/null || true
   (( SELF_CLEANUP )) && [[ -f "$SELF_PATH" ]] && rm -f "$SELF_PATH" 2>/dev/null || true
 }
 trap cleanup_self EXIT
@@ -58,7 +70,7 @@ fi
 
 BOX_TL="+" BOX_TR="+" BOX_BL="+" BOX_BR="+" BOX_H="-" BOX_V="|"
 SYM_OK="[ok]" SYM_WARN="[!]" SYM_ARROW=">" SYM_BULLET="-"
-if [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" == *UTF-8* || "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" == *utf8* ]]; then
+if [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" =~ [Uu][Tt][Ff]-?8 ]]; then
   BOX_TL="╭" BOX_TR="╮" BOX_BL="╰" BOX_BR="╯" BOX_H="─" BOX_V="│"
   SYM_OK="✓" SYM_WARN="!" SYM_ARROW="›" SYM_BULLET="•"
 fi
@@ -238,7 +250,7 @@ done
 rule="$(hr_line 64)"
 echo
 printf '%s%s%s%s%s\n' "$C_RED" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_RED" "$C_BOLD" "Floating Islands (quicky-shell) — Full Uninstall" 64
+box_line "$C_RED" "$C_BOLD" "Quicky Shell — Full Uninstall" 64
 printf '%s%s%s%s%s\n' "$C_RED" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
 
@@ -277,16 +289,35 @@ fi
 
 # ── 1. Stop running Quicky instance & Quicky-spawned swaybg ─────
 if [[ -z "$ROOT" ]]; then
+  my_uid="$(id -u)"
   if command -v qs >/dev/null 2>&1; then
     qs -p "$INSTALL_DIR" kill >/dev/null 2>&1 || true
     qs -c quicky kill >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      still_up=0
+      for pid_dir in /proc/[0-9]*; do
+        [[ -r "$pid_dir/comm" && -r "$pid_dir/cmdline" ]] || continue
+        [[ "$(stat -c %u "$pid_dir" 2>/dev/null || true)" == "$my_uid" ]] || continue
+        read -r comm <"$pid_dir/comm" 2>/dev/null || continue
+        [[ "$comm" == "qs" || "$comm" == "quickshell" ]] || continue
+        cmd_str="$(tr '\0' ' ' <"$pid_dir/cmdline" 2>/dev/null || true)"
+        if [[ "$cmd_str" == *"$INSTALL_DIR"* || "$cmd_str" == *" -c quicky"* ]]; then
+          still_up=1; break
+        fi
+      done
+      (( ! still_up )) && break
+      sleep 0.15
+    done
   fi
-  # Stop any swaybg whose command line points into Quicky's install folder.
+  # Stop any swaybg owned by us whose command line points into Quicky's install folder.
   if [[ -n "$INSTALL_DIR" ]]; then
     for pid_dir in /proc/[0-9]*; do
-      [[ -r "$pid_dir/cmdline" ]] || continue
+      [[ -r "$pid_dir/comm" && -r "$pid_dir/cmdline" ]] || continue
+      [[ "$(stat -c %u "$pid_dir" 2>/dev/null || true)" == "$my_uid" ]] || continue
+      read -r comm <"$pid_dir/comm" 2>/dev/null || continue
+      [[ "$comm" == "swaybg" ]] || continue
       cmd_str="$(tr '\0' ' ' <"$pid_dir/cmdline" 2>/dev/null || true)"
-      if [[ "$cmd_str" == *swaybg* && "$cmd_str" == *"$INSTALL_DIR"* ]]; then
+      if [[ "$cmd_str" == *"$INSTALL_DIR"* ]]; then
         kill "${pid_dir#/proc/}" 2>/dev/null || true
       fi
     done
@@ -298,9 +329,13 @@ fi
 if (( has_mango )); then
   rm -f "$mango_quicky" "$mango_theme" "$mango_cursor"
   if [[ -f "$mango_main" ]] && grep -Eq 'quicky-(quickshell|theme|cursor)\.conf' "$mango_main" 2>/dev/null; then
-    tmp_m="$(mktemp "$mango_dir/.config.XXXXXX")"
-    grep -Ev '^[[:space:]]*source(_optional)?[[:space:]]*=.*quicky-(quickshell|theme|cursor)\.conf([[:space:]]|$)' "$mango_main" >"$tmp_m" || true
-    mv -f "$tmp_m" "$mango_main"
+    target_mango="$mango_main"
+    [[ -L "$mango_main" ]] && target_mango="$(readlink -f "$mango_main" 2>/dev/null || printf '%s' "$mango_main")"
+    tmp_m="$(mktemp "$(dirname "$target_mango")/.config.XXXXXX")"
+    _TMP_FILES+=("$tmp_m")
+    grep -Ev '^[[:space:]]*source(_optional)?[[:space:]]*=.*quicky-(quickshell|theme|cursor)\.conf([[:space:]]|$)' "$target_mango" >"$tmp_m" || true
+    chmod --reference="$target_mango" "$tmp_m" 2>/dev/null || true
+    mv -f "$tmp_m" "$target_mango"
   fi
   rmdir "$mango_cfg_dir" 2>/dev/null || true
   ok_msg "Removed MangoWM quicky config hooks"
@@ -369,7 +404,7 @@ if (( has_greeter )); then
       fi
     else
       alt_dms=()
-      for dm in sddm.service gdm.service lightdm.service ly.service ly@tty2.service lxdm.service slim.service emptty.service plasma-login-manager.service; do
+      for dm in sddm.service gdm.service lightdm.service ly.service ly@tty1.service ly@tty2.service lxdm.service slim.service emptty.service plasma-login-manager.service; do
         [[ -f "/usr/lib/systemd/system/$dm" || -f "/etc/systemd/system/$dm" ]] && alt_dms+=("$dm")
       done
       if (( ${#alt_dms[@]} > 0 )); then
@@ -412,10 +447,16 @@ if (( has_shell )); then
   ok_msg "Removed $INSTALL_DIR"
 fi
 
-# Remove ~/.config/quickshell ONLY if now empty; if no other Quickshell configs exist, clear Quickshell caches too.
+# Remove ~/.config/quickshell ONLY if now empty; clear Quickshell caches only if no other Quickshell instance is running.
 qs_cfg_dir="$cfg_root/quickshell"
 rmdir "$qs_cfg_dir" 2>/dev/null || true
-if [[ ! -d "$qs_cfg_dir" ]]; then
+other_qs_running=0
+if [[ -z "$ROOT" ]] && command -v pgrep >/dev/null 2>&1; then
+  if pgrep -u "$(id -u)" -x 'qs|quickshell' >/dev/null 2>&1; then
+    other_qs_running=1
+  fi
+fi
+if [[ ! -d "$qs_cfg_dir" ]] && (( ! other_qs_running )); then
   removed_qs_cache=0
   for qd in "$cache_root/quickshell" "$state_root/quickshell" "$data_root/quickshell"; do
     if [[ -d "$qd" ]]; then
@@ -432,7 +473,7 @@ fi
 
 # ── 6. Remove `quicky` CLI launcher(s) ──────────────────────────
 for b in "${bin_targets[@]+"${bin_targets[@]}"}"; do
-  if [[ -w "$b" || -w "$(dirname "$b")" ]]; then
+  if [[ -w "$(dirname "$b")" ]]; then
     rm -f "$b"
   else
     run_root rm -f "$b"
@@ -451,9 +492,18 @@ if (( ! KEEP_PACKAGES && ${#manifest_pkgs[@]} > 0 )); then
     info "Packages installed by Quicky (preinstalled system programs are excluded):"
     printf '    %s\n' "${manifest_pkgs[*]}"
     if (( YES )) || { [[ -t 0 ]] && ask_yn "Remove these Quicky-installed packages via 'pacman -Rns'?" "y"; }; then
-      run_root pacman -Rns --noconfirm "${manifest_pkgs[@]}" \
-        && ok_msg "Removed Quicky-installed packages: ${manifest_pkgs[*]}" \
-        || warn "Some packages could not be removed (another installed package may depend on them)."
+      removed_pkgs=()
+      kept_pkgs=()
+      for pkg in "${manifest_pkgs[@]}"; do
+        pacman -Qq "$pkg" >/dev/null 2>&1 || continue
+        if run_root pacman -Rns --noconfirm "$pkg" >/dev/null 2>&1; then
+          removed_pkgs+=("$pkg")
+        else
+          kept_pkgs+=("$pkg")
+        fi
+      done
+      (( ${#removed_pkgs[@]} > 0 )) && ok_msg "Removed Quicky-installed packages: ${removed_pkgs[*]}"
+      (( ${#kept_pkgs[@]} > 0 )) && warn "Kept packages still required by other software: ${kept_pkgs[*]}"
     else
       info "Kept packages (--keep-packages)."
     fi

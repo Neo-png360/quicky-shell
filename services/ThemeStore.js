@@ -106,7 +106,7 @@ function normalizeTheme(raw, filename, defaults, colorKeys) {
     if (!_hexRe.test(String(raw.colorCardBg ?? "").trim()) && colors.colorIslandBg)
         colors.colorCardBg = _liftHex(colors.colorIslandBg, 0.06);
     var wall = typeof raw.wallpaper === "string" ? raw.wallpaper.trim() : "";
-    if (wall === "" && builtinWallpapers[name])
+    if (wall === "" && Object.prototype.hasOwnProperty.call(builtinWallpapers, name))
         wall = builtinWallpapers[name];
     return { name: name, slug: slug, file: filename, colors: colors, wallpaper: wall };
 }
@@ -122,7 +122,7 @@ function parseListOutput(text, defaults, colorKeys) {
     var presets = {};
     var slugs = {};
     var wallpapers = {};
-    var bySlug = {};
+    var bySlug = Object.create(null);
     var warnings = [];
     for (var i = 0; i < matches.length; i++) {
         var cur = matches[i];
@@ -138,12 +138,15 @@ function parseListOutput(text, defaults, colorKeys) {
             }
             if (bySlug[entry.slug] && bySlug[entry.slug] !== entry.name) {
                 delete presets[bySlug[entry.slug]];
+                delete slugs[bySlug[entry.slug]];
                 delete wallpapers[bySlug[entry.slug]];
             }
             presets[entry.name] = entry.colors;
             slugs[entry.name] = entry.slug;
             if (entry.wallpaper !== "")
                 wallpapers[entry.name] = entry.wallpaper;
+            else
+                delete wallpapers[entry.name];
             bySlug[entry.slug] = entry.name;
         } catch (err) {
             warnings.push("failed to parse " + cur.file + ": " + err);
@@ -167,12 +170,15 @@ function initialState() {
     return { names: builtinOrder.slice(), presets: presets, slugs: slugs, wallpapers: wallpapers };
 }
 
-function serializeTheme(name, colors, colorKeys) {
+function serializeTheme(name, colors, colorKeys, wallpaper) {
     var obj = { name: cleanName(name) };
     for (var i = 0; i < colorKeys.length; i++) {
         var k = colorKeys[i];
         obj[k] = String(colors[k] ?? "").trim().toUpperCase();
     }
+    var w = typeof wallpaper === "string" ? wallpaper.trim() : "";
+    if (w !== "")
+        obj.wallpaper = w;
     return JSON.stringify(obj, null, 2);
 }
 

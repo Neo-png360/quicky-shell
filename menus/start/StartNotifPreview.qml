@@ -14,7 +14,7 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: Math.max(Math.round(108 * Theme.fontScale), body.implicitHeight + Theme.menuPadding * 2.1)
-    radius: Math.max(8, Theme.menuRadius)
+    radius: Theme.menuRadius
     color: area.containsMouse ? Theme.surfaceHover : Theme.cardBg
     border.width: Theme.thinBorderWidth
     border.color: area.containsMouse ? Theme.textFaint : Theme.border
@@ -93,8 +93,9 @@ Rectangle {
                     StyledText {
                         Layout.fillWidth: true
                         text: root.latest
-                            ? (root.latest.body !== "" ? root.latest.body : root.latest.appName)
+                            ? (root.latest.body !== "" ? NotificationService.formatBody(root.latest.body) : root.latest.appName)
                             : "Click to open notification history"
+                        textFormat: root.latest && root.latest.body !== "" ? Text.StyledText : Text.PlainText
                         dim: true
                         font.pixelSize: Theme.menuFontSizeSmall
                         elide: Text.ElideRight

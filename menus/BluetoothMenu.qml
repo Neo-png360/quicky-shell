@@ -15,10 +15,7 @@ DropdownPopup {
         if (on === root._holding)
             return;
         root._holding = on;
-        if (on)
-            BluetoothService.scan();
-        else
-            BluetoothService.stopScan();
+        BluetoothService.setMenuOpen(on);
     }
 
     Component.onCompleted: if (root.isOpen) root._hold(true)
@@ -28,7 +25,7 @@ DropdownPopup {
     readonly property string statusText: !BluetoothService.available ? "No Bluetooth adapter"
         : BluetoothService.blocked ? "Blocked by rfkill"
         : !BluetoothService.enabled ? "Bluetooth is off"
-        : BluetoothService.connected ? ("Connected · " + BluetoothService.connectedName)
+        : BluetoothService.connected ? ("Connected · " + (BluetoothService.connectedName || "Device"))
         : "Not connected"
 
     // ── 1. Top Bluetooth Banner (Badge fill) ────────────────────
@@ -82,6 +79,7 @@ DropdownPopup {
             text: "Devices"
             trailing: CircleIconButton {
                 icon: "refresh"
+                enabled: !BluetoothService.discovering
                 spinning: root.visible && BluetoothService.discovering
                 onClicked: BluetoothService.scan()
             }

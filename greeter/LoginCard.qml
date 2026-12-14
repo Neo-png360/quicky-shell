@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Centered login card matching the reference sketch:
+// Centered login card:
 //   1. Session type: selector pill (SessionPickerRow)
 //   2. Username:     editable text pill (pre-filled; Tab/Enter advances to Password)
 //   3. Password:     masked input pill + themed submit button (Enter logs in)
@@ -18,8 +18,11 @@ Rectangle {
     }
 
     function doSubmit() {
+        if (GreeterAuth.busy || GreeterAuth.authenticated) return;
         root.showSessions = false;
-        GreeterAuth.submit(userInput.text, passInput.text);
+        const secret = passInput.text;
+        passInput.text = "";
+        GreeterAuth.submit(userInput.text, secret);
     }
 
     implicitWidth: Math.round(420 * GreeterTheme.fontScale)
@@ -31,10 +34,18 @@ Rectangle {
 
     Connections {
         target: GreeterAuth
-        function onClearPassword() { passInput.text = ""; passInput.forceActiveFocus(); }
+        function onClearPassword() {
+            passInput.text = "";
+            if (root.visible && !GreeterAuth.busy) passInput.forceActiveFocus();
+        }
         function onUsernameChanged() {
-            if (!userInput.activeFocus && GreeterAuth.username !== "")
+            if (GreeterAuth.username === "") return;
+            const wasEmpty = userInput.text.trim() === "";
+            if (!userInput.activeFocus || wasEmpty) {
                 userInput.text = GreeterAuth.username;
+                if (wasEmpty && root.visible && !GreeterAuth.busy)
+                    passInput.forceActiveFocus();
+            }
         }
     }
 
@@ -42,7 +53,10 @@ Rectangle {
         if (GreeterAuth.username !== "") userInput.text = GreeterAuth.username;
         if (visible) focusTimer.restart();
     }
-    onVisibleChanged: if (visible) focusTimer.restart()
+    onVisibleChanged: {
+        if (visible) focusTimer.restart();
+        else passInput.text = "";
+    }
     Timer { id: focusTimer; interval: 80; onTriggered: root.focusPrimary() }
 
     ColumnLayout {

@@ -14,7 +14,6 @@ ColumnLayout {
     readonly property int cardHdrH: Math.round(30 * Theme.fontScale)
     readonly property int maxPageH: Math.round(490 * Theme.fontScale)
 
-    Layout.fillWidth: true
     spacing: 0
 
     Flickable {
@@ -25,6 +24,7 @@ ColumnLayout {
         interactive: contentHeight > height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, Math.max(0, contentHeight - height)))
 
         ColumnLayout {
             id: body

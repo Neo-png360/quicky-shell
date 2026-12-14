@@ -30,11 +30,13 @@ Item {
     readonly property real trackHeight: Math.max(4, Math.min(handleSize, Math.round(Theme.sliderThickness * Theme.fontScale)))
     readonly property real _trackInset: (handleSize - trackHeight) / 2
 
+    property real _wheelAcc: 0
+
     function snap(v) {
         let r = Math.max(from, Math.min(to, v));
         if (stepSize > 0)
             r = from + Math.round((r - from) / stepSize) * stepSize;
-        return r;
+        return Math.max(from, Math.min(to, r));
     }
 
     function valueAt(x) {
@@ -43,8 +45,6 @@ Item {
         return snap(from + Math.max(0, Math.min(1, t)) * (to - from));
     }
 
-    // Horizontal Material-style pill track whose thickness follows Theme.sliderThickness (6..24 px).
-    // At any thickness, fill stays centered behind the ball at 0% and flush at 100%.
     Rectangle {
         id: track
         anchors.verticalCenter: parent.verticalCenter
@@ -56,9 +56,9 @@ Item {
 
         Rectangle {
             x: 0
-            width: Math.max(0, Math.min(parent.width, handle.x + root.trackHeight))
-            height: parent.height
-            radius: parent.radius
+            width: Math.max(0, Math.min(track.width, handle.x + root.trackHeight))
+            height: track.height
+            radius: track.radius
             color: root.fillColor
         }
     }
@@ -76,10 +76,11 @@ Item {
         scale: mouse.pressed ? 1.12 : mouse.containsMouse ? 1.05 : 1.0
 
         Behavior on x {
-            enabled: !mouse.pressed
+            enabled: !mouse.pressed && Theme.animEnabled
             NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
         }
         Behavior on scale {
+            enabled: Theme.animEnabled
             NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
         }
     }
@@ -97,8 +98,7 @@ Item {
             root.moved(root.dragValue);
         }
         onPositionChanged: event => {
-            if (!pressed)
-                return;
+            if (!pressed) return;
             const v = root.valueAt(event.x);
             if (v !== root.dragValue) {
                 root.dragValue = v;
@@ -111,8 +111,12 @@ Item {
                 event.accepted = false;
                 return;
             }
+            root._wheelAcc += event.angleDelta.y;
+            const steps = Math.trunc(root._wheelAcc / 120);
+            if (steps === 0) return;
+            root._wheelAcc -= steps * 120;
             const step = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20;
-            const v = root.snap(root.value + (event.angleDelta.y > 0 ? step : -step));
+            const v = root.snap(root.value + steps * step);
             root.moved(v);
             root.released(v);
         }

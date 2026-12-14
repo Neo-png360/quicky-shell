@@ -6,7 +6,7 @@ Rectangle {
     property real strength: 1
 
     anchors.fill: parent
-    radius: parent ? parent.radius : 0
+    radius: parent && parent.radius !== undefined ? parent.radius : 0
     visible: Theme.frosted && strength > 0.001
     opacity: strength
     gradient: Gradient {

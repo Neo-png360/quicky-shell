@@ -57,12 +57,24 @@ IslandContainer {
         if (Math.abs(root.wheelAccumulator) < 120)
             return;
         const direction = root.wheelAccumulator > 0 ? -1 : 1;   // wheel up = previous tag
-        root.wheelAccumulator = 0;
+        root.wheelAccumulator %= 120;
         root.cycle(direction);
     }
 
+    onScreenNameChanged: {
+        if (root.screenName !== "" && !root._ballReady && root.activeIndex >= 0) {
+            ballAnim.stop();
+            root.ballPos = root.activeIndex;
+            root._ballReady = true;
+        }
+    }
+
     onActiveIndexChanged: {
-        if (root.activeIndex < 0)
+        if (root.activeIndex < 0) {
+            ballAnim.stop();
+            return;
+        }
+        if (root.screenName === "")
             return;
         if (!root._ballReady || !Theme.animEnabled) {
             ballAnim.stop();
@@ -83,7 +95,7 @@ IslandContainer {
     }
 
     Component.onCompleted: {
-        if (root.activeIndex >= 0) {
+        if (root.screenName !== "" && root.activeIndex >= 0) {
             root.ballPos = root.activeIndex;
             root._ballReady = true;
         }

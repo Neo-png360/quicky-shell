@@ -14,14 +14,14 @@ MenuCard {
     signal powerRequested()
 
     readonly property var navItems: [
-        { id: "dock",          icon: "dock",       badge: false },
-        { id: "theme",         icon: "paintbrush", badge: false },
-        { id: "display",       icon: "monitor",    badge: false },
-        { id: "notifications", icon: "bell",       badge: NotificationService.history.length > 0 },
-        { id: "bluetooth",     icon: "bluetooth",  badge: false },
-        { id: "sound",         icon: "speaker",    badge: false },
-        { id: "wifi",          icon: "wifi",       badge: false },
-        { id: "home",          icon: "dashboard",  badge: false }
+        { id: "dock",          icon: "dock" },
+        { id: "theme",         icon: "paintbrush" },
+        { id: "display",       icon: "monitor" },
+        { id: "notifications", icon: "bell" },
+        { id: "bluetooth",     icon: "bluetooth" },
+        { id: "sound",         icon: "speaker" },
+        { id: "wifi",          icon: "wifi" },
+        { id: "home",          icon: "dashboard" }
     ]
 
     Layout.fillWidth: true
@@ -61,7 +61,7 @@ MenuCard {
 
         Item { Layout.fillWidth: true }
 
-        // Right side: sliding active pill behind Theme > Display > Notifications > Bluetooth > Sound > Wi-Fi > Main
+        // Right side: sliding active pill behind Dock > Theme > Display > Notifications > Bluetooth > Sound > Wi-Fi > Main
         Item {
             id: tabGroup
 
@@ -120,7 +120,7 @@ MenuCard {
                         }
 
                         Rectangle {
-                            visible: navBtn.modelData.badge && !navBtn.selected
+                            visible: navBtn.modelData.id === "notifications" && NotificationService.history.length > 0 && !navBtn.selected
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.margins: 5

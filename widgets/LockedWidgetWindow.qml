@@ -39,15 +39,15 @@ PanelWindow {
     implicitHeight: win.boxH
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    mask: win.interactive ? null : emptyMask
+    mask: win.interactive ? contentRegion : emptyMask
 
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "quicky-widget"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    BackgroundEffect.blurRegion: win.frosted && Theme.menuFrosted && win.visible ? blurRegion : null
+    BackgroundEffect.blurRegion: win.frosted && Theme.menuFrosted && win.visible ? contentRegion : null
 
     Region { id: emptyMask }
-    Region { id: blurRegion; item: contentLoader }
+    Region { id: contentRegion; item: contentLoader }
 
     Loader {
         id: contentLoader

@@ -27,11 +27,10 @@ Rectangle {
     border.color: root.active ? Theme.accent : root.ringColor
     opacity: root.enabled ? 1.0 : 0.45
 
-    Behavior on color {
-        ColorAnimation { duration: Theme.durFast }
-    }
+    Behavior on color { enabled: Theme.animEnabled; ColorAnimation { duration: Theme.durFast } }
 
     ThemedIcon {
+        id: glyph
         anchors.centerIn: parent
         name: root.icon
         size: root.iconSize
@@ -44,13 +43,14 @@ Rectangle {
             to: 360
             duration: Theme.durSlow * 3
             loops: Animation.Infinite
-            alwaysRunToEnd: true
+            onRunningChanged: if (!running) glyph.rotation = 0
         }
     }
 
     MouseArea {
         id: mouse
         anchors.fill: parent
+        enabled: root.enabled
         hoverEnabled: true
         cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: root.clicked()

@@ -56,7 +56,7 @@ Singleton {
     }
 
     function _unique(list) {
-        const seen = {};
+        const seen = Object.create(null);
         const out = [];
         for (const raw of list) {
             const f = String(raw ?? "").trim();
@@ -69,16 +69,16 @@ Singleton {
     }
 
     function _onListText(text) {
-        // fc-list may escape "-" and "," in names as "\-"/"\,".
         const list = root._unique(String(text ?? "").split("\n").map(l => l.replace(/\\(.)/g, "$1")));
         if (list.length > 0) {
-            const set = {};
+            const set = Object.create(null);
             for (const f of list)
                 set[f] = true;
             root._familySet = set;
             root._families = list;
             root._verified = true;
         } else {
+            root._verified = false;
             root._loadFallback();
         }
     }

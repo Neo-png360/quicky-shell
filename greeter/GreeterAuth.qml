@@ -32,6 +32,9 @@ Singleton {
     property bool _exiting: false
     property bool _awaitingPrompt: false
     property bool _echoPrompt: false
+    property bool _hasPendingSecret: false
+    property bool _cancelling: false
+    property string _queuedUser: ""
     property string _promptLabel: "Password"
     property string _statusMessage: ""
     property bool _statusIsError: false
@@ -41,22 +44,16 @@ Singleton {
 
     signal clearPassword()
 
-    function selectSession(idx) {
-        if (idx >= 0 && idx < root._sessions.length)
-            root.sessionIndex = idx;
-    }
+    function selectSession(idx) { if (idx >= 0 && idx < root._sessions.length) root.sessionIndex = idx; }
 
     function submit(userInput, secretInput) {
-        if (root._authenticated) return;
+        if (root._authenticated || root._busy) return;
         const u = String(userInput ?? "").trim();
         const secret = String(secretInput ?? "");
         if (u === "") { root._setStatus("Enter a username", true); return; }
-        root.username = u;
-        root._setStatus("", false);
-
+        root.username = u; root._setStatus("", false);
         if (!Greetd.available) {
-            root._busy = true;
-            root._authenticated = true;
+            root._busy = true; root._authenticated = true;
             root._setStatus("Preview login — unblurring background…", false);
             previewResetTimer.restart();
             return;
@@ -66,10 +63,23 @@ Singleton {
             Greetd.respond(secret);
             return;
         }
-        if (Greetd.state !== GreetdState.Inactive) Greetd.cancelSession();
         root._busy = true; root._awaitingPrompt = false; root._echoPrompt = false;
-        root._promptLabel = "Password"; root._pendingSecret = secret;
+        root._promptLabel = "Password"; root._pendingSecret = secret; root._hasPendingSecret = true;
+        if (Greetd.state !== GreetdState.Inactive) {
+            root._cancelling = true; root._queuedUser = u;
+            Greetd.cancelSession();
+            if (Greetd.state !== GreetdState.Inactive) { cancelFallback.restart(); return; }
+            root._cancelling = false; root._queuedUser = "";
+        }
         Greetd.createSession(u);
+    }
+
+    function _finishCancel() {
+        cancelFallback.stop();
+        if (!root._cancelling) return;
+        root._cancelling = false;
+        const u = root._queuedUser; root._queuedUser = "";
+        if (u !== "") Greetd.createSession(u);
     }
 
     function runPower(action) {
@@ -79,34 +89,34 @@ Singleton {
         Quickshell.execDetached(cmds[action]);
     }
 
-    function _setStatus(msg, isErr) {
-        root._statusMessage = String(msg || "").trim();
-        root._statusIsError = !!isErr;
-    }
+    function _setStatus(msg, isErr) { root._statusMessage = String(msg || "").trim(); root._statusIsError = !!isErr; }
 
     function _shArg(str) {
         const s = String(str ?? "").trim();
         if (s === "") return "''";
-        if (/^[A-Za-z0-9_./:=+-]+$/.test(s)) return s;
-        return "'" + s.replace(/'/g, "'\\''") + "'";
+        return /^[A-Za-z0-9_./:=+-]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'";
+    }
+
+    function _resetFailed(msg) {
+        fadeTimer.stop(); launchTimer.stop();
+        root._busy = false; root._awaitingPrompt = false; root._pendingSecret = "";
+        root._hasPendingSecret = false; root._authenticated = false; root._exiting = false;
+        root._setStatus(msg, true);
+        root.clearPassword();
     }
 
     function _launchNow() {
         const s = root.currentSession;
         const desktop = s.desktop || s.id || "mango";
-        const desktopNames = s.desktopNames || desktop;
         const env = [
             "XDG_SESSION_TYPE=wayland",
-            "XDG_CURRENT_DESKTOP=" + desktopNames,
+            "XDG_CURRENT_DESKTOP=" + (s.desktopNames || desktop),
             "XDG_SESSION_DESKTOP=" + desktop,
             "DESKTOP_SESSION=" + (s.id || desktop)
         ];
-        // greetd joins cmd with spaces into `/bin/sh -c "exec ..."`, so invoke launch-session.sh
-        // with POSIX-quoted args rather than nested `/bin/sh -c`.
-        const wrapper = Quickshell.shellPath("launch-session.sh");
-        const cmd = [root._shArg(wrapper), root._shArg(s.exec || "mango")];
-        if (Greetd.state === GreetdState.ReadyToLaunch)
-            Greetd.launch(cmd, env);
+        const cmd = [root._shArg(Quickshell.shellPath("launch-session.sh")), root._shArg(s.exec || "mango")];
+        if (Greetd.state === GreetdState.ReadyToLaunch) Greetd.launch(cmd, env);
+        else root._resetFailed("Session handoff interrupted — please sign in again");
     }
 
     function _applyEnv(text) {
@@ -123,8 +133,7 @@ Singleton {
                 root._users = data.users;
                 if (root.username === "") {
                     const def = GreeterTheme.defaultUser;
-                    root.username = (def !== "" && data.users.some(u => u.username === def))
-                        ? def : data.users[0].username;
+                    root.username = (def !== "" && data.users.some(u => u.username === def)) ? def : data.users[0].username;
                 }
             } else if (root.username === "" && GreeterTheme.defaultUser !== "") {
                 root.username = GreeterTheme.defaultUser;
@@ -139,13 +148,16 @@ Singleton {
         envProc.command = ["bash", Quickshell.shellPath("list-env.sh")];
         envProc.running = true;
     }
+    Component.onDestruction: { root._pendingSecret = ""; root._hasPendingSecret = false; }
 
     Connections {
         target: Greetd
+        function onStateChanged() { if (root._cancelling && Greetd.state === GreetdState.Inactive) root._finishCancel(); }
         function onAuthMessage(message, error, responseRequired, echoResponse) {
+            if (root._cancelling) return;
             if (responseRequired) {
-                if (root._pendingSecret !== "") {
-                    const sec = root._pendingSecret; root._pendingSecret = "";
+                if (root._hasPendingSecret) {
+                    const sec = root._pendingSecret; root._pendingSecret = ""; root._hasPendingSecret = false;
                     Greetd.respond(sec);
                 } else {
                     root._busy = false; root._awaitingPrompt = true; root._echoPrompt = !!echoResponse;
@@ -157,25 +169,19 @@ Singleton {
             }
         }
         function onAuthFailure(message) {
-            root._busy = false; root._awaitingPrompt = false; root._pendingSecret = "";
-            root._authenticated = false; root._exiting = false;
-            root._setStatus(message || "Authentication failed — check username or password", true);
-            root.clearPassword();
+            if (!root._cancelling) root._resetFailed(message || "Authentication failed — check username or password");
         }
         function onError(err) {
-            root._busy = false; root._awaitingPrompt = false; root._pendingSecret = "";
-            root._authenticated = false; root._exiting = false;
-            root._setStatus(err || "Greetd connection error", true);
+            if (!root._cancelling) root._resetFailed(err || "Greetd connection error");
         }
         function onReadyToLaunch() {
-            root._pendingSecret = ""; root._busy = true; root._authenticated = true;
+            root._pendingSecret = ""; root._hasPendingSecret = false; root._busy = true; root._authenticated = true;
             root._setStatus("Welcome back", false);
-            // Stage 1: unblur wallpaper (240ms), Stage 2: soft fade (130ms), then launch.
-            fadeTimer.restart();
-            launchTimer.restart();
+            fadeTimer.restart(); launchTimer.restart();
         }
     }
 
+    Timer { id: cancelFallback; interval: 400; onTriggered: root._finishCancel() }
     Timer { id: fadeTimer; interval: 240; onTriggered: root._exiting = true }
     Timer { id: launchTimer; interval: 380; onTriggered: root._launchNow() }
     Timer {
@@ -183,9 +189,9 @@ Singleton {
         onTriggered: {
             root._busy = false; root._authenticated = false; root._exiting = false;
             root._setStatus("Preview mode (not running under greetd)", false);
+            root.clearPassword();
         }
     }
-
     Process {
         id: envProc
         stdout: StdioCollector { onStreamFinished: root._applyEnv(String(this.text || "")) }

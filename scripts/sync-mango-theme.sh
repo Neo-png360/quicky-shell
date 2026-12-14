@@ -19,11 +19,15 @@ else
   theme_source="source = $theme_file"
 fi
 
-# Convert #RRGGBB or Qt #AARRGGBB into MangoWM 0xRRGGBBAA.
+# Convert #RRGGBB, Qt #AARRGGBB, or MangoWM 0xRRGGBBAA into MangoWM 0xRRGGBBAA.
 to_mango_hex() {
-  local raw="${1#\#}"
-  raw="${raw#0x}"
-  raw="${raw#0X}"
+  local orig="$1" raw="" is_mango_prefix=0
+  if [[ "$orig" == 0x* || "$orig" == 0X* ]]; then
+    is_mango_prefix=1
+    raw="${orig:2}"
+  else
+    raw="${orig#\#}"
+  fi
   if [[ ! "$raw" =~ ^[0-9A-Fa-f]{6}$ && ! "$raw" =~ ^[0-9A-Fa-f]{8}$ ]]; then
     echo "Invalid color: $1" >&2
     return 1
@@ -31,6 +35,8 @@ to_mango_hex() {
   raw="${raw,,}"
   if (( ${#raw} == 6 )); then
     printf '0x%sff\n' "$raw"
+  elif (( is_mango_prefix )); then
+    printf '0x%s\n' "$raw"
   else
     printf '0x%s%s\n' "${raw:2:6}" "${raw:0:2}"
   fi
@@ -89,7 +95,7 @@ if [[ "$mode" == "apply" ]]; then
   fi
 fi
 
-if [[ ! -f "$theme_file" ]] || ! cmp -s "$tmp_file" "$theme_file"; then
+if [[ ! -f "$theme_file" ]] || ! (command -v cmp >/dev/null 2>&1 && cmp -s "$tmp_file" "$theme_file"); then
   mv -f "$tmp_file" "$theme_file"
   changed=1
 fi

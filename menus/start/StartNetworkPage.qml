@@ -3,21 +3,18 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Simple 2-card Network page for StartMenu (matching reference sketch):
+// Simple 2-card Network page for StartMenu:
 //   Card 1: Big icon on left + stacked WIFI toggle pill and ETHERNET status pill
 //   Card 2: Scrollable NETWORKS list (or "Wi-Fi is off")
 ColumnLayout {
     id: root
 
     property bool active: true
-    readonly property string lockGlyph: "🔒"
     readonly property var shownNetworks: root.active ? (NetworkService.networks ?? []).slice(0, 10) : []
     readonly property string heroIcon: NetworkService.wiredConnected ? "ethernet"
         : NetworkService.wifiEnabled && NetworkService.connected
           ? (NetworkService.strength >= 50 ? "wifi" : "wifi-low") : "wifi-off"
 
-    Layout.fillWidth: true
-    Layout.fillHeight: true
     spacing: Theme.menuSpacing
 
     // ── Card 1: Big icon + WIFI / ETHERNET stacked pills ────────
@@ -102,35 +99,12 @@ ColumnLayout {
                 showLine: false
             }
 
-            Rectangle {
+            CircleIconButton {
                 visible: NetworkService.wifiEnabled
-                implicitWidth: Theme.menuIconSize + 6
-                implicitHeight: implicitWidth
-                radius: Theme.badgeRadius
-                color: refArea.containsMouse ? Theme.surfaceHover : "transparent"
-
-                ThemedIcon {
-                    anchors.centerIn: parent
-                    name: "refresh"
-                    size: Math.round(Theme.menuIconSize * 0.8)
-                    color: refArea.containsMouse ? Theme.text : Theme.textDim
-
-                    RotationAnimation on rotation {
-                        running: root.active && NetworkService.scanning && Theme.animEnabled
-                        from: 0; to: 360
-                        duration: Theme.durSlow * 3
-                        loops: Animation.Infinite
-                        alwaysRunToEnd: true
-                    }
-                }
-                MouseArea {
-                    id: refArea
-                    anchors.fill: parent
-                    enabled: !NetworkService.scanning
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: NetworkService.scan()
-                }
+                icon: "refresh"
+                enabled: !NetworkService.scanning
+                spinning: root.active && NetworkService.scanning
+                onClicked: NetworkService.scan()
             }
         }
 
@@ -158,15 +132,23 @@ ColumnLayout {
             dim: true; font.pixelSize: Theme.menuFontSizeSmall
         }
 
-        Repeater {
+        ListView {
+            id: netList
+            visible: NetworkService.wifiEnabled && root.shownNetworks.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, Math.round(220 * Theme.fontScale))
+            clip: true
+            spacing: Math.round(Theme.menuSpacing * 0.5)
+            boundsBehavior: Flickable.StopAtBounds
             model: NetworkService.wifiEnabled ? root.shownNetworks : []
 
             delegate: MenuButton {
                 required property var modelData
-                Layout.fillWidth: true
+                width: netList.width
                 icon: modelData.strength >= 50 ? "wifi" : "wifi-low"
                 text: modelData.ssid
-                trailingText: modelData.strength + "%" + (modelData.secure ? "  " + root.lockGlyph : "")
+                trailingText: modelData.strength + "%"
+                trailingIcon: modelData.secure ? "lock" : ""
                 highlighted: modelData.active
                 enabled: !NetworkService.busy
                 onClicked: if (!modelData.active) NetworkService.connect(modelData.ssid)

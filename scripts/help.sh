@@ -9,7 +9,9 @@ USE_COLOR=1
 
 while (( $# > 0 )); do
   case "$1" in
-    --dir)      INSTALL_DIR="${2:-$INSTALL_DIR}"; shift 2 ;;
+    --dir)
+      [[ $# -ge 2 ]] || { echo "Option --dir requires a path" >&2; exit 2; }
+      INSTALL_DIR="$2"; shift 2 ;;
     --no-color) USE_COLOR=0; shift ;;
     -h|--help)  shift ;;
     *)          shift ;;
@@ -57,6 +59,23 @@ cmd_row() {
   printf '  %s%-25s%s %s\n' "$C_CYAN" "$1" "$C_RESET" "$2"
 }
 
+is_shell_running() {
+  local my_uid pid_dir comm cmd
+  my_uid="$(id -u)"
+  for pid_dir in /proc/[0-9]*; do
+    [[ -r "$pid_dir/comm" && -r "$pid_dir/cmdline" ]] || continue
+    [[ "$(stat -c %u "$pid_dir" 2>/dev/null || true)" == "$my_uid" ]] || continue
+    read -r comm <"$pid_dir/comm" 2>/dev/null || continue
+    [[ "$comm" == "qs" || "$comm" == "quickshell" ]] || continue
+    cmd="$(tr '\0' ' ' <"$pid_dir/cmdline" 2>/dev/null || true)"
+    [[ "$cmd" == *"greeter"* ]] && continue
+    if [[ "$cmd" == *"$INSTALL_DIR"* || "$cmd" == *" -c quicky"* ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 # ── Quick live status inspection (zero network, minimal forks) ──
 cfg_file="$INSTALL_DIR/config.json"
 mango_quicky="${XDG_CONFIG_HOME:-$HOME/.config}/mango/cfg/quicky-quickshell.conf"
@@ -68,7 +87,7 @@ if [[ -f "$cfg_file" ]]; then
 fi
 
 shell_status="${C_DIM}${SYM_OFF} not running${C_RESET}"
-if pgrep -u "$(id -u)" -f "qs.*$INSTALL_DIR|quickshell.*$INSTALL_DIR" >/dev/null 2>&1; then
+if is_shell_running; then
   shell_status="${C_GREEN}${SYM_OK} running${C_RESET}"
 fi
 
@@ -81,7 +100,7 @@ fi
 rule="$(hr_line 70)"
 echo
 printf '%s%s%s%s%s\n' "$C_CYAN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_CYAN" "$C_BOLD" "Floating Islands (quicky-shell)  -  Command Reference" 70
+box_line "$C_CYAN" "$C_BOLD" "Quicky Shell  -  Command Reference" 70
 box_line "$C_CYAN" "$C_DIM"  "Quickshell bar, Start Menu, Desktop Widgets & Greeter for MangoWM" 70
 printf '%s%s%s%s%s\n' "$C_CYAN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
@@ -108,7 +127,8 @@ cmd_row "quicky help"            "Display this command & shortcut reference"
 # ── Section 2: IPC Actions ──────────────────────────────────────
 section "2" "IPC Actions  (quicky ipc call bar <action>)"
 cmd_row "toggleMenu <name>"      "Toggle menu: start, settings, launcher, clipboard, spotify,"
-cmd_row ""                       "             calendar, volume, network, bluetooth, power"
+cmd_row ""                       "             monitor, calendar, volume, network, bluetooth,"
+cmd_row ""                       "             battery, brightness, layout, power"
 cmd_row "togglePower"            "Toggle centered floating power overlay"
 cmd_row "toggleWidgets"          "Show or hide desktop background widgets"
 cmd_row "toggleWidgetsLock"      "Lock / unlock dragging desktop widgets"
@@ -117,7 +137,7 @@ cmd_row "volumeUp / volumeDown"  "Adjust volume by ±5% with on-screen OSD"
 cmd_row "toggleMute"             "Mute / unmute audio output with OSD"
 cmd_row "brightnessUp / Down"    "Adjust laptop backlight by ±5% with OSD"
 cmd_row "applyPreset <name>"     "Switch active color theme preset immediately"
-cmd_row "clearNotifications"     "Clear all notification history (also: clearClipboard)"
+cmd_row "clearNotifications"     "Clear notification history (also: toggleDnd, clearClipboard)"
 
 # ── Section 3: Default MangoWM Keybinds ─────────────────────────
 section "3" "Default MangoWM Keybinds  (${mango_quicky})"

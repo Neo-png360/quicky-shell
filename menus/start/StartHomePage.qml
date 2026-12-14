@@ -36,7 +36,6 @@ ColumnLayout {
         }
     }
 
-    Layout.fillWidth: true
     spacing: Theme.menuSpacing
 
     // ── Row 1: Cupcake mascot + Fastfetch system info ───────────
@@ -61,7 +60,7 @@ ColumnLayout {
                     property real wiggleRot: 0
 
                     anchors.fill: parent
-                    source: "file://" + Quickshell.shellPath("assets/mascot-cupcake.png")
+                    source: "file://" + encodeURI(Quickshell.shellPath("assets/mascot-cupcake.png")).replace(/#/g, "%23").replace(/\?/g, "%3F")
                     sourceSize.width: Math.min(256, Math.round(98 * Theme.fontScale * 2))
                     sourceSize.height: sourceSize.width
                     cache: false
@@ -138,6 +137,7 @@ ColumnLayout {
                 MouseArea {
                     id: muteArea
                     anchors.fill: parent
+                    enabled: !AudioService.live || AudioService.backend !== "none"
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: AudioService.toggleMute()
@@ -174,7 +174,9 @@ ColumnLayout {
 
         ThemedSlider {
             Layout.fillWidth: true
+            enabled: !AudioService.live || AudioService.backend !== "none"
             from: 0; to: 100; stepSize: 1
+            wheelEnabled: true
             value: AudioService.volume * 100
             onMoved: v => AudioService.setVolume(v / 100)
         }

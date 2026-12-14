@@ -14,6 +14,7 @@ Rectangle {
     property real minScale: 0.6
     property real maxScale: 2.0
     property real canvasWidth: 1920
+    property real canvasHeight: 1080
     property real frameX: 0
     property real frameY: 0
     property real frameWidth: 100
@@ -28,9 +29,12 @@ Rectangle {
     readonly property real idealX: (frameWidth - implicitWidth) / 2
     readonly property real minLocalX: WidgetService.screenMargin - frameX
     readonly property real maxLocalX: canvasWidth - WidgetService.screenMargin - implicitWidth - frameX
+    readonly property real idealY: placeBelow ? (frameHeight + gap) : (-implicitHeight - gap)
+    readonly property real minLocalY: WidgetService.topInset - frameY
+    readonly property real maxLocalY: canvasHeight - WidgetService.screenMargin - implicitHeight - frameY
 
     x: Math.round(Math.max(minLocalX, Math.min(maxLocalX, idealX)))
-    y: placeBelow ? Math.round(frameHeight + gap) : Math.round(-implicitHeight - gap)
+    y: Math.round(Math.max(minLocalY, Math.min(maxLocalY, idealY)))
     implicitWidth: row.implicitWidth + Math.round(14 * Theme.fontScale)
     implicitHeight: btnSize + Math.round(8 * Theme.fontScale)
     radius: Theme.badgeRadius
@@ -41,7 +45,10 @@ Rectangle {
     visible: opacity > 0.01
     z: 30
 
-    Behavior on opacity { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
+    Behavior on opacity {
+        enabled: Theme.animEnabled
+        NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
+    }
 
     HoverHandler { id: barHover }
 
@@ -59,17 +66,18 @@ Rectangle {
 
         // Scale down (-)
         Rectangle {
+            id: minusBtn
             readonly property bool canStep: bar.scaleValue > bar.minScale + 0.01
             implicitWidth: bar.btnSize; implicitHeight: bar.btnSize; radius: Math.max(4, Theme.badgeRadius - 4)
-            color: canStep && minusArea.containsMouse ? Theme.surfaceHover : Theme.surface
+            color: minusBtn.canStep && minusArea.containsMouse ? Theme.surfaceHover : Theme.surface
             StyledText {
                 anchors.centerIn: parent; text: "−"; font.weight: Font.Bold
-                color: parent.canStep ? Theme.text : Theme.textFaint
+                color: minusBtn.canStep ? Theme.text : Theme.textFaint
             }
             MouseArea {
                 id: minusArea; anchors.fill: parent; hoverEnabled: true
-                cursorShape: parent.canStep ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: if (parent.canStep) WidgetService.setWidgetScale(bar.widgetId, bar.scaleValue - 0.1)
+                cursorShape: minusBtn.canStep ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: if (minusBtn.canStep) WidgetService.setWidgetScale(bar.widgetId, bar.scaleValue - 0.1)
             }
         }
 
@@ -83,17 +91,18 @@ Rectangle {
 
         // Scale up (+)
         Rectangle {
+            id: plusBtn
             readonly property bool canStep: bar.scaleValue < bar.maxScale - 0.01
             implicitWidth: bar.btnSize; implicitHeight: bar.btnSize; radius: Math.max(4, Theme.badgeRadius - 4)
-            color: canStep && plusArea.containsMouse ? Theme.surfaceHover : Theme.surface
+            color: plusBtn.canStep && plusArea.containsMouse ? Theme.surfaceHover : Theme.surface
             StyledText {
                 anchors.centerIn: parent; text: "+"; font.weight: Font.Bold
-                color: parent.canStep ? Theme.text : Theme.textFaint
+                color: plusBtn.canStep ? Theme.text : Theme.textFaint
             }
             MouseArea {
                 id: plusArea; anchors.fill: parent; hoverEnabled: true
-                cursorShape: parent.canStep ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: if (parent.canStep) WidgetService.setWidgetScale(bar.widgetId, bar.scaleValue + 0.1)
+                cursorShape: plusBtn.canStep ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: if (plusBtn.canStep) WidgetService.setWidgetScale(bar.widgetId, bar.scaleValue + 0.1)
             }
         }
 

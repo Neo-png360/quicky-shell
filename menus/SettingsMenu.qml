@@ -19,15 +19,17 @@ DropdownPopup {
     // Tallest the tab body may get before it scrolls; the rest is banner, tabs, reset
     // card and padding. Matters at large font scales on small screens.
     readonly property real maxBodyHeight: Math.max(Math.round(200 * Theme.fontScale),
-        (root.barWindow?.screen?.height ?? 1080) - Theme.barOuterHeight
+        (root.barWindow?.screen?.height ?? 1080) - Theme.barOuterHeight - DockService.reservedBottom
         - Math.round(245 * Theme.fontScale))
 
     panelWidth: Math.round(440 * Theme.fontScale)
     panelBorderWidth: Theme.thinBorderWidth
 
     onIsOpenChanged: {
-        if (!isOpen)
+        if (!isOpen) {
             confirmReset = false;
+            resetTimer.stop();
+        }
     }
 
     // ── 1. Top Settings Banner (Badge fill) ─────────────────────
@@ -62,6 +64,7 @@ DropdownPopup {
         interactive: contentHeight > height
         clip: interactive
         boundsBehavior: Flickable.StopAtBounds
+        onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, Math.max(0, contentHeight - height)))
 
         Loader {
             id: page
@@ -79,11 +82,13 @@ DropdownPopup {
         MenuButton {
             icon: "refresh"
             danger: true
+            highlighted: root.confirmReset
             horizontalAlignment: Qt.AlignHCenter
             text: root.confirmReset ? "Click again to reset" : "Reset to Defaults"
             onClicked: {
                 if (root.confirmReset) {
                     root.confirmReset = false;
+                    resetTimer.stop();
                     ConfigService.resetDefaults();
                 } else {
                     root.confirmReset = true;

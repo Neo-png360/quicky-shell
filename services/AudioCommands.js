@@ -55,13 +55,12 @@ function parseState(backend, text) {
     return v ? { volume: parseInt(v[1], 10) / 100, muted: /Mute:\s*yes/i.test(s) } : null;
 }
 
-// Human-readable name of the default device.
 function getName(backend, kind) {
     if (backend === "pipewire")
         return ["wpctl", "inspect", target(backend, kind)];
     return ["sh", "-c",
-        "d=$(pactl get-default-" + kind + "); pactl list " + kind + "s | "
-        + "awk -v d=\"$d\" '$1==\"Name:\"{f=($2==d)} "
+        "D=$(pactl get-default-" + kind + "); export D; pactl list " + kind + "s | "
+        + "awk '$1==\"Name:\"{f=($2==ENVIRON[\"D\"])} "
         + "f && $1==\"Description:\"{sub(/^[ \\t]*Description:[ \\t]*/,\"\"); print; exit}'"];
 }
 
@@ -94,16 +93,15 @@ function setMuted(backend, kind, muted) {
     return ["pactl", "set-" + kind + "-mute", t, muted ? "1" : "0"];
 }
 
-// Available output sinks or input sources (skips PulseAudio .monitor loopback sources).
 function listDevices(backend, kind) {
     if (backend === "pipewire")
         return ["wpctl", "status"];
     return ["sh", "-c",
-        "d=$(pactl get-default-" + kind + "); pactl list " + kind + "s | "
-        + "awk -v d=\"$d\" '/^(Sink|Source) #/{id=\"\"; next} "
+        "D=$(pactl get-default-" + kind + "); export D; pactl list " + kind + "s | "
+        + "awk '/^(Sink|Source) #/{id=\"\"; next} "
         + "$1==\"Name:\"{id=$2; next} "
         + "$1==\"Description:\"{sub(/^[ \\t]*Description:[ \\t]*/,\"\"); "
-        + "if (id!=\"\" && id !~ /\\.monitor$/) printf \"%d\\t%s\\t%s\\n\", (id==d), id, $0; id=\"\"}'"];
+        + "if (id!=\"\" && id !~ /\\.monitor$/) printf \"%d\\t%s\\t%s\\n\", (id==ENVIRON[\"D\"]), id, $0; id=\"\"}'"];
 }
 
 // -> [{ id: string, name: string, active: bool }]

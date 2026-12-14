@@ -6,16 +6,13 @@ import Quickshell.Io
 import "network"
 import "network/NetworkCommands.js" as NetCmd
 
-// Multi-backend Wi-Fi + wired state. Auto-detects whichever daemon is already active
-// (NetworkManager via nmcli, or iwd via iwctl) without conflicting with preinstalled stacks,
-// and exposes `conflictWarning` if competing network daemons are running simultaneously.
+// Multi-backend Wi-Fi + wired state (NetworkManager nmcli or iwd iwctl).
 Singleton {
     id: root
 
     readonly property bool live: ConfigService.options.liveNetwork
-    readonly property string backend: _backend                 // "nm" | "iwd" | "none"
+    readonly property string backend: _backend
     readonly property string backendLabel: _backendLabel
-    readonly property string wifiDevice: _wifiDevice
     readonly property string conflictWarning: _conflictWarning
     readonly property bool wiredConnected: wired.connected
     readonly property string wiredName: wired.connection
@@ -46,7 +43,8 @@ Singleton {
     readonly property bool _detailActive: _menuOpenCount > 0
     readonly property bool _needed: _detailActive || ConfigService.statusBadgeShown("network")
 
-    Component.onCompleted: root.redetect()
+    Component.onCompleted: if (root.live || root._needed) root.redetect()
+    on_NeededChanged: if (root._needed && !root._probed) root.redetect()
     onLiveChanged: {
         root._broken = root._warned = false;
         root._lastListText = "";
@@ -55,13 +53,20 @@ Singleton {
     }
     onWiredConnectedChanged: if (!root.wiredConnected && root._polling && root._needed) root.refresh()
 
-    function redetect() { if (!detectProc.running) detectProc.running = true; }
+    function redetect() {
+        if (detectProc.running) return;
+        detectProc.began = false;
+        detectProc.running = true;
+    }
 
     function setMenuOpen(open) {
         const prev = root._menuOpenCount;
         root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
         if (prev === 0 && root._menuOpenCount > 0) {
-            if (!root._probed || root._backend === "none" || root._conflictWarning !== "") root.redetect();
+            if (!root._probed || root._backend === "none"
+                    || (root._backend === "iwd" && root._wifiDevice === "")
+                    || root._conflictWarning !== "")
+                root.redetect();
             else root.refresh();
         }
     }
@@ -129,12 +134,8 @@ Singleton {
 
     function _applyDetect(text) {
         const d = NetCmd.parseDetect(text);
-        root._probed = true;
-        root._backend = d.backend;
-        root._backendLabel = d.backendLabel;
-        root._wifiDevice = d.wifiDevice;
-        root._conflictWarning = d.conflict;
-        root._broken = false;
+        root._probed = true; root._backend = d.backend; root._backendLabel = d.backendLabel;
+        root._wifiDevice = d.wifiDevice; root._conflictWarning = d.conflict; root._broken = false;
         if (d.conflict !== "") root._warnOnce(d.conflict);
         if (root._polling && root._needed) root.refresh();
     }
@@ -158,39 +159,37 @@ Singleton {
     }
 
     Process {
-        id: detectProc
+        id: detectProc; property bool began: false
         command: NetCmd.detectCmd; environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: root._applyDetect(this.text) }
+        onStarted: detectProc.began = true
+        onRunningChanged: if (!running && !began) { root._probed = true; root._backend = "none"; root._backendLabel = "Unavailable"; }
     }
     Process {
-        id: radioProc
-        property bool began: false; environment: ({ LC_ALL: "C.UTF-8" })
+        id: radioProc; property bool began: false; environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: root._parseRadio(this.text) }
         onStarted: radioProc.began = true; onRunningChanged: root._checkStart(radioProc)
     }
     Process {
-        id: listProc
-        property bool began: false; property var outText: null; property int code: -1
-        environment: ({ LC_ALL: "C.UTF-8" })
+        id: listProc; property bool began: false; property var outText: null; property int code: -1; environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: { listProc.outText = this.text; root._applyList(); } }
         onStarted: listProc.began = true
-        onExited: (exitCode, exitStatus) => { listProc.code = exitCode; root._applyList(); }
+        onExited: exitCode => { listProc.code = exitCode; root._applyList(); }
         onRunningChanged: root._checkStart(listProc)
     }
     Process {
-        id: actionProc
-        property bool began: false; environment: ({ LC_ALL: "C.UTF-8" })
+        id: actionProc; property bool began: false; environment: ({ LC_ALL: "C.UTF-8" })
         onStarted: actionProc.began = true
-        onExited: (exitCode, exitStatus) => { if (exitCode !== 0) console.warn("[NetworkService]", root._actionText, "exited", exitCode); }
+        onExited: exitCode => { if (exitCode !== 0) console.warn("[NetworkService]", root._actionText, "exited", exitCode); }
         onRunningChanged: {
             root._checkStart(actionProc);
             if (actionProc.running) return;
-            root._busy = false;
+            root._busy = false; root._lastListText = "";
             if (!root._scanning) root.refresh();
         }
     }
 
-    Timer { id: scanTimer; interval: 2500; onTriggered: { root._scanning = false; root._lastListText = ""; root.refresh(); } }
+    Timer { id: scanTimer; interval: 2500; onTriggered: { root._scanning = false; root._lastListText = ""; if (!root._busy) root.refresh(); } }
     Timer { interval: root._detailActive ? 10000 : 20000; repeat: true; triggeredOnStart: true; running: root._polling && root._needed; onTriggered: root.refresh() }
     WiredStatus { id: wired; active: root._needed; useNm: root.live && root.backend === "nm"; detailActive: root._detailActive }
 }

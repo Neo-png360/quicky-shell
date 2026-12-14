@@ -1,11 +1,9 @@
 pragma Singleton
 
-import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 
-// System tray items via Quickshell's built-in StatusNotifierWatcher (DBus, no CLI tools).
-// Referencing this singleton activates tray tracking; items update reactively as apps come and go.
+// System tray items via Quickshell's built-in StatusNotifierWatcher (DBus).
 Singleton {
     id: root
 

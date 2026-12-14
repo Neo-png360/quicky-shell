@@ -30,11 +30,8 @@ IslandContainer {
     Connections {
         target: TrayService
         function onItemsChanged() {
-            if (root.activeItem && !TrayService.contains(root.activeItem)) {
+            if (root.activeItem && !TrayService.contains(root.activeItem))
                 trayMenu.close();
-                root.activeItem = null;
-                root.activeAnchor = null;
-            }
         }
     }
 
@@ -58,6 +55,12 @@ IslandContainer {
         id: trayMenu
         menuName: "tray"
         screenName: root.screenName
+        onUnloaded: {
+            if (!trayMenu.isOpen) {
+                root.activeItem = null;
+                root.activeAnchor = null;
+            }
+        }
         popup: Component {
             TrayMenu {
                 menuName: trayMenu.menuName
@@ -66,12 +69,6 @@ IslandContainer {
                 anchorItem: root.activeAnchor ?? root
                 barWindow: root.barWindow
                 topOffset: Theme.menuGap
-                onClosed: {
-                    if (!trayMenu.isOpen) {
-                        root.activeItem = null;
-                        root.activeAnchor = null;
-                    }
-                }
             }
         }
     }

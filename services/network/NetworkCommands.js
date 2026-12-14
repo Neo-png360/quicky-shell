@@ -7,7 +7,9 @@ var detectCmd = ["sh", "-c",
     "nm=0; iwd=0; wpa=0; netd=0; dhcp=0; nm_iwd=0; wdev=''; " +
     "for i in /sys/class/net/*; do " +
     "  [ -d \"$i/wireless\" ] || [ -e \"$i/phy80211\" ] || continue; " +
-    "  wdev=\"${i##*/}\"; break; " +
+    "  d=\"${i##*/}\"; [ -z \"$wdev\" ] && wdev=\"$d\"; " +
+    "  read -r st < \"$i/operstate\" 2>/dev/null || st=''; " +
+    "  if [ \"$st\" = up ]; then wdev=\"$d\"; break; fi; " +
     "done; " +
     "if command -v nmcli >/dev/null 2>&1 && [ \"$(nmcli -t -f RUNNING general 2>/dev/null)\" = running ]; then " +
     "  nm=1; " +
@@ -106,17 +108,18 @@ function scanCmd(backend, dev) {
 
 function connectCmd(backend, dev, ssid) {
     if (backend === "nm")
-        return ["nmcli", "device", "wifi", "connect", ssid];
+        return ["nmcli", "--", "device", "wifi", "connect", ssid];
     if (backend === "iwd" && dev)
-        return ["iwctl", "station", dev, "connect", ssid];
+        return ["iwctl", "--", "station", dev, "connect", ssid];
     return [];
 }
 
 function disconnectCmd(backend, dev, ssid) {
     if (backend === "nm")
-        return ["nmcli", "connection", "down", "id", ssid];
+        return dev ? ["nmcli", "--", "device", "disconnect", dev]
+                   : ["nmcli", "--", "connection", "down", "id", ssid];
     if (backend === "iwd" && dev)
-        return ["iwctl", "station", dev, "disconnect"];
+        return ["iwctl", "--", "station", dev, "disconnect"];
     return [];
 }
 
@@ -142,7 +145,6 @@ function splitTerse(line) {
 function dbmToPct(dbm) {
     var n = Number(dbm);
     if (!isFinite(n)) return 0;
-    // iwctl rssi-dbms prints centi-dBm (e.g. -5200) on some builds or dBm (-52) on others.
     if (n < -200) n = n / 100;
     return Math.max(0, Math.min(100, Math.round((n + 90) * 2)));
 }
@@ -185,12 +187,14 @@ function parseIwdList(text) {
     var lines = stripAnsi(text).split("\n");
     for (var i = 0; i < lines.length; i++) {
         var raw = lines[i].replace(/\r$/, "");
-        if (!raw.trim() || /^[\s-]+$/.test(raw) || /Available networks|Network name/i.test(raw))
+        var trimmed = raw.trim();
+        if (!trimmed || /^[\s-]+$/.test(raw)
+                || /^Available networks\s*$/i.test(trimmed)
+                || /^Network name\s+Security\s+Signal\s*$/i.test(trimmed))
             continue;
         var active = /^\s*>/.test(raw);
         var clean = raw.replace(/^\s*>\s*/, "").trim();
-        // Match trailing "<security>   <signal>" where signal is "-55" / "-5500" / "-55 dBm" or "****".
-        var m = /^(.*?)\s{2,}(psk|open|8021x|wep|owe)\s+(-?\d+(?:\s*dBm)?|\*+)\s*$/i.exec(clean);
+        var m = /^(.+?)\s+(psk|open|8021x|wep|owe)\s+(-?\d+(?:\s*dBm)?|\*+)\s*$/i.exec(clean);
         if (!m) continue;
         var ssid = m[1].trim();
         if (!ssid) continue;

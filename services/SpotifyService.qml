@@ -26,7 +26,6 @@ Singleton {
         return root.length > 0 ? Math.min(p, root.length) : p;
     }
 
-    readonly property bool canControl: player?.canControl ?? false
     readonly property bool canSeek: (player?.canSeek ?? false) && (player?.positionSupported ?? false)
     readonly property bool canGoNext: player?.canGoNext ?? false
     readonly property bool canGoPrevious: player?.canGoPrevious ?? false
@@ -37,37 +36,30 @@ Singleton {
 
     function togglePlaying() {
         const p = root.player;
-        if (p?.canTogglePlaying)
-            p.togglePlaying();
+        if (p?.canTogglePlaying) p.togglePlaying();
     }
 
     function next() {
         const p = root.player;
-        if (p?.canGoNext)
-            p.next();
+        if (p?.canGoNext) p.next();
     }
 
     function previous() {
         const p = root.player;
-        if (p?.canGoPrevious)
-            p.previous();
+        if (p?.canGoPrevious) p.previous();
     }
 
-    // Absolute seek to `seconds` (e.g. from a progress slider).
     function seek(seconds) {
         const p = root.player;
-        if (!p || !root.canSeek)
-            return;
+        if (!p || !root.canSeek) return;
         let s = Math.max(0, root._num(seconds));
-        if (root.length > 0)
-            s = Math.min(s, root.length);
+        if (root.length > 0) s = Math.min(s, root.length);
         p.position = s;
     }
 
     function setVolume(v) {
         const p = root.player;
-        if (!p || !p.volumeSupported || !p.canControl)
-            return;
+        if (!p || !p.volumeSupported || !p.canControl) return;
         p.volume = Math.max(0, Math.min(1, root._num(v)));
     }
 
@@ -76,17 +68,14 @@ Singleton {
         return isFinite(n) ? n : 0;
     }
 
-    // Prefer the canonical Spotify bus name, else any player mentioning "spotify".
     function _findPlayer(list) {
         let fallback = null;
         const n = list?.length ?? 0;
         for (let i = 0; i < n; i++) {
             const p = list[i];
-            if (!p)
-                continue;
+            if (!p) continue;
             const bus = String(p.dbusName ?? "").toLowerCase();
-            if (bus === "org.mpris.mediaplayer2.spotify")
-                return p;
+            if (bus === "org.mpris.mediaplayer2.spotify") return p;
             if (fallback === null && [p.identity, p.desktopEntry, bus]
                     .some(s => String(s ?? "").toLowerCase().indexOf("spotify") >= 0))
                 fallback = p;
@@ -102,8 +91,7 @@ Singleton {
             root.player.positionChanged();
     }
 
-    // MPRIS position does not tick on its own: re-emit positionChanged only while SpotifyMenu
-    // is open (the bar island does not display the scrubber).
+    // Re-emit MPRIS positionChanged only while SpotifyMenu or SpotifyWidget holds it open.
     Timer {
         interval: 1000
         repeat: true

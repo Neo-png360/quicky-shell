@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Clean Noctalia-style weather report card (no background image): current icon + temperature,
-// divider, and 5-day forecast strip. Fetches only when configured and menu is open.
+// Weather report card: current icon + temperature, divider, and 5-day forecast strip.
+// Fetches only when configured and menu is open.
 MenuCard {
     id: root
 
@@ -74,37 +74,11 @@ MenuCard {
             }
         }
 
-        Rectangle {
-            implicitWidth: Math.round(26 * Theme.fontScale)
-            implicitHeight: implicitWidth
-            radius: implicitHeight / 2
-            color: refreshArea.containsMouse ? Theme.surfaceHover : "transparent"
-            border.width: 1
-            border.color: Theme.border
-
-            ThemedIcon {
-                anchors.centerIn: parent
-                name: "refresh"
-                size: Math.round(14 * Theme.fontScale)
-                color: refreshArea.containsMouse ? Theme.text : Theme.textDim
-
-                RotationAnimation on rotation {
-                    running: WeatherService.loading && Theme.animEnabled
-                    from: 0; to: 360
-                    duration: Theme.durSlow * 3
-                    loops: Animation.Infinite
-                    alwaysRunToEnd: true
-                }
-            }
-
-            MouseArea {
-                id: refreshArea
-                anchors.fill: parent
-                enabled: !WeatherService.loading
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: WeatherService.refresh()
-            }
+        CircleIconButton {
+            icon: "refresh"
+            enabled: !WeatherService.loading
+            spinning: root.visible && WeatherService.loading
+            onClicked: WeatherService.refresh()
         }
     }
 

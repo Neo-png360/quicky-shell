@@ -1,26 +1,26 @@
 pragma Singleton
 
-import QtQuick
 import Quickshell
 
-// Installed applications (DesktopEntries) for the launcher: search + launch.
+// Installed applications (DesktopEntries) for the launcher, Start Menu, and Dock.
 Singleton {
     id: root
 
-    // Visible apps, sorted by name (DesktopEntries already drops Hidden/NoDisplay).
     readonly property var apps: (DesktopEntries.applications?.values ?? [])
         .filter(e => e && !e.noDisplay && String(e.name ?? "") !== "")
         .sort((a, b) => String(a.name).localeCompare(String(b.name)))
 
-    // Search index and icon path cache are built lazily while LauncherMenu is open and
-    // cleared on close via releaseCache() so closed launcher state takes minimal RAM.
     property var _index: null
     property var _iconCache: ({})
-    onAppsChanged: root.releaseCache()
+    property int _iconCacheCount: 0
+    onAppsChanged: { root._index = null; root._iconCache = ({}); root._iconCacheCount = 0; }
 
     function releaseCache() {
+        if (PopupService.activeId !== "")
+            return;
         root._index = null;
         root._iconCache = ({});
+        root._iconCacheCount = 0;
     }
 
     function _ensureIndex() {
@@ -35,8 +35,6 @@ Singleton {
         return root._index;
     }
 
-    // Ranked matches: name starts with → word in name starts with → name contains →
-    // generic name / keywords / comment contain. Empty query = every app.
     function search(query, limit) {
         const q = String(query ?? "").trim().toLowerCase();
         const max = limit > 0 ? limit : 60;
@@ -44,36 +42,35 @@ Singleton {
             return root.apps.slice(0, max);
         const buckets = [[], [], [], []];
         for (const item of root._ensureIndex()) {
-            if (item.name.startsWith(q))
-                buckets[0].push(item.e);
-            else if (item.words.some(w => w.startsWith(q)))
-                buckets[1].push(item.e);
-            else if (item.name.includes(q))
-                buckets[2].push(item.e);
-            else if (item.extra.includes(q))
-                buckets[3].push(item.e);
+            if (item.name.startsWith(q)) buckets[0].push(item.e);
+            else if (item.words.some(w => w.startsWith(q))) buckets[1].push(item.e);
+            else if (item.name.includes(q)) buckets[2].push(item.e);
+            else if (item.extra.includes(q)) buckets[3].push(item.e);
         }
-        // Index is already sorted alphabetically, so buckets preserve alphabetical order within each rank.
         return buckets[0].concat(buckets[1], buckets[2], buckets[3]).slice(0, max);
     }
 
-    // Launch a Terminal=true command via configured terminal, $TERMINAL, xdg-terminal-exec,
-    // or whichever installed terminal emulator is found first.
     readonly property string _termLauncher:
+        'set -f; ' +
         'run(){ t="$1"; shift; ' +
-        'case "$t" in *" -e"|*" -x"|*" --") exec $t "$@";; *" "*) exec $t -e "$@";; esac; ' +
+        'if ! command -v "$t" >/dev/null 2>&1; then ' +
+        '  case "$t" in *" -e"|*" -x"|*" --"|*" start") exec $t "$@";; *" "*) exec $t -e "$@";; esac; ' +
+        'fi; ' +
         'case "${t##*/}" in xdg-terminal-exec) exec "$t" "$@";; wezterm) exec "$t" start -- "$@";; ' +
         'gnome-terminal|kgx|ptyxis) exec "$t" -- "$@";; xfce4-terminal) exec "$t" -x "$@";; ' +
         '*) exec "$t" -e "$@";; esac; }; ' +
         'cfg="$1"; shift; ' +
-        '[ -n "$cfg" ] && [ "$cfg" != "auto" ] && command -v "${cfg%% *}" >/dev/null 2>&1 && run "$cfg" "$@"; ' +
-        '[ -n "${TERMINAL:-}" ] && command -v "${TERMINAL%% *}" >/dev/null 2>&1 && run "$TERMINAL" "$@"; ' +
+        'if [ -n "$cfg" ] && [ "$cfg" != "auto" ]; then ' +
+        '  if command -v "$cfg" >/dev/null 2>&1 || command -v "${cfg%% *}" >/dev/null 2>&1; then run "$cfg" "$@"; fi; ' +
+        'fi; ' +
+        'if [ -n "${TERMINAL:-}" ]; then ' +
+        '  if command -v "$TERMINAL" >/dev/null 2>&1 || command -v "${TERMINAL%% *}" >/dev/null 2>&1; then run "$TERMINAL" "$@"; fi; ' +
+        'fi; ' +
         'for t in xdg-terminal-exec foot kitty ghostty alacritty wezterm rio konsole gnome-terminal kgx ptyxis xfce4-terminal tilix st urxvt xterm; do ' +
         'command -v "$t" >/dev/null 2>&1 && run "$t" "$@"; done'
 
     function launch(entry) {
-        if (!entry)
-            return;
+        if (!entry) return;
         if (entry.runInTerminal && (entry.command?.length ?? 0) > 0) {
             const cfg = String(ConfigService.options.terminal ?? "").trim();
             Quickshell.execDetached(["sh", "-c", root._termLauncher, "_", cfg].concat(Array.from(entry.command)));
@@ -84,14 +81,18 @@ Singleton {
 
     function iconSource(entry) {
         const name = String(entry?.icon ?? "");
-        if (name === "")
-            return "";
+        if (name === "") return "";
         if (name.startsWith("/"))
-            return "file://" + name;
+            return "file://" + name.replace(/%/g, "%25").replace(/#/g, "%23").replace(/\?/g, "%3F");
         if (Object.prototype.hasOwnProperty.call(root._iconCache, name))
             return root._iconCache[name];
+        if (root._iconCacheCount >= 250) {
+            root._iconCache = ({});
+            root._iconCacheCount = 0;
+        }
         const resolved = Quickshell.iconPath(name, true);
         root._iconCache[name] = resolved;
+        root._iconCacheCount += 1;
         return resolved;
     }
 }

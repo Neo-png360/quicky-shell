@@ -14,7 +14,7 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: body.implicitHeight + root.pad * 2
-    radius: Math.max(8, Theme.menuRadius)
+    radius: Theme.menuRadius
     color: root.fill
     border.width: root.showBorder ? Theme.thinBorderWidth : 0
     border.color: Theme.border

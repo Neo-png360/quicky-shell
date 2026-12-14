@@ -51,7 +51,7 @@ ColumnLayout {
             root.expanded = !root.expanded;
             ThemePresets.clearError();
             if (root.expanded)
-                Qt.callLater(() => nameInput.forceActiveFocus());
+                Qt.callLater(() => { if (root && nameInput) nameInput.forceActiveFocus(); });
         }
     }
 

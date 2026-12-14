@@ -1,10 +1,8 @@
 pragma Singleton
 
-import QtQuick
 import Quickshell
 
-// Session / power actions. Dry-run (logged only) unless ConfigService.options.livePower is true.
-// Commands come from ConfigService.options.cmdLock / cmdSuspend / cmdLogout / cmdReboot / cmdShutdown.
+// Session / power actions driven by ConfigService.options.cmd* when livePower is true.
 Singleton {
     id: root
 

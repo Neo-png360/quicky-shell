@@ -19,7 +19,9 @@ Rectangle {
     radius: Theme.badgeRadius
     color: Theme.surface
 
-    // Sliding active tab pill behind the tab labels.
+    property bool _ready: false
+    Component.onCompleted: Qt.callLater(() => { if (root) root._ready = true; })
+
     Rectangle {
         visible: root.currentItem !== null && root.currentItem.width > 0
         x: (root.currentItem ? root.currentItem.x : 0) + row.anchors.margins
@@ -29,15 +31,9 @@ Rectangle {
         radius: Math.max(2, Theme.badgeRadius - 2)
         color: Theme.badgeFill
 
-        Behavior on x {
-            NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
-        }
-        Behavior on width {
-            NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing }
-        }
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast }
-        }
+        Behavior on x { enabled: root._ready && Theme.animEnabled; NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing } }
+        Behavior on width { enabled: root._ready && Theme.animEnabled; NumberAnimation { duration: Theme.durNormal; easing.type: Theme.easing } }
+        Behavior on color { enabled: Theme.animEnabled; ColorAnimation { duration: Theme.durFast } }
     }
 
     RowLayout {
@@ -61,22 +57,18 @@ Rectangle {
                 radius: Math.max(2, Theme.badgeRadius - 2)
                 color: !current && tabMouse.containsMouse ? Theme.surfaceHover : "transparent"
 
-                Behavior on color {
-                    ColorAnimation { duration: Theme.durFast }
-                }
+                Behavior on color { enabled: Theme.animEnabled; ColorAnimation { duration: Theme.durFast } }
 
                 StyledText {
                     anchors.centerIn: parent
-                    width: Math.min(implicitWidth, parent.width - 4)
+                    width: Math.max(0, Math.min(implicitWidth, parent.width - 4))
                     horizontalAlignment: Text.AlignHCenter
                     text: tab.modelData
                     color: tab.current ? Theme.badgeFg : Theme.textDim
                     font.pixelSize: Theme.menuFontSizeSmall
                     font.weight: Font.Bold
 
-                    Behavior on color {
-                        ColorAnimation { duration: Theme.durFast }
-                    }
+                    Behavior on color { enabled: Theme.animEnabled; ColorAnimation { duration: Theme.durFast } }
                 }
 
                 MouseArea {

@@ -10,6 +10,7 @@ Rectangle {
     property string text: ""
     property string icon: ""
     property string trailingText: ""
+    property string trailingIcon: ""
     property bool highlighted: false
     property bool danger: false              // urgent color (e.g. Shutdown)
     property int horizontalAlignment: Qt.AlignLeft
@@ -29,12 +30,8 @@ Rectangle {
          : mouse.containsMouse ? Theme.surfaceHover : Theme.surface
     scale: mouse.pressed ? 0.97 : mouse.containsMouse ? 1.01 : 1.0
 
-    Behavior on color {
-        ColorAnimation { duration: Theme.durFast }
-    }
-    Behavior on scale {
-        NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
-    }
+    Behavior on color { enabled: Theme.animEnabled; ColorAnimation { duration: Theme.durFast } }
+    Behavior on scale { enabled: Theme.animEnabled; NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
 
     RowLayout {
         id: row
@@ -60,6 +57,7 @@ Rectangle {
             color: root.fgColor
             font.weight: Theme.fontWeight
             Layout.fillWidth: root.horizontalAlignment === Qt.AlignLeft
+            Layout.maximumWidth: Math.max(0, row.width - (root.icon !== "" ? Theme.menuIconSize + Theme.menuSpacing : 0))
         }
 
         StyledText {
@@ -67,6 +65,13 @@ Rectangle {
             text: root.trailingText
             color: root.highlighted ? root.fgColor : Theme.textDim
             font.pixelSize: Theme.menuFontSizeSmall
+        }
+
+        ThemedIcon {
+            visible: root.trailingIcon !== ""
+            name: root.trailingIcon
+            color: root.highlighted ? root.fgColor : Theme.textDim
+            size: Math.round(Theme.menuIconSize * 0.78)
         }
 
         Item {

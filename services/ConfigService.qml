@@ -13,12 +13,12 @@ Singleton {
     readonly property alias options: adapter
     readonly property var colorKeys: Defaults.colorKeys
     property string _lastSaved: ""
+    property real _lastWriteAt: 0
 
     signal configLoaded()
 
     function snapshot() { return Defaults.snapshot(adapter); }
 
-    // Write one setting. Arrays/objects must be passed as NEW values (reassign, don't mutate).
     function set(key, value) {
         if (!(key in Defaults.values)) {
             console.warn("[ConfigService] unknown setting:", key);
@@ -48,20 +48,19 @@ Singleton {
     }
 
     function hasIsland(id) {
-        return (adapter.layoutLeft ?? []).indexOf(id) >= 0
-            || (adapter.layoutCenter ?? []).indexOf(id) >= 0
-            || (adapter.layoutRight ?? []).indexOf(id) >= 0;
+        return Defaults.hasIsland(adapter, id);
     }
     readonly property bool hasStatusIsland: hasIsland("status")
 
     function statusBadgeShown(id) {
-        return root.hasStatusIsland && (adapter.statusItems ?? []).indexOf(id) >= 0;
+        return root.hasStatusIsland && Defaults.toPlain(adapter.statusItems ?? []).indexOf(id) >= 0;
     }
 
     function resetDefaults() {
         for (const key of Object.keys(Defaults.values))
             adapter[key] = Defaults.clone(Defaults.values[key]);
-        adapter.statusItems = Defaults.defaultStatusItems(BrightnessService.available, BatteryService.available);
+        const hasBright = BrightnessService.available || BatteryService.available;
+        adapter.statusItems = Defaults.defaultStatusItems(hasBright, BatteryService.available);
         saveTimer.restart();
     }
 
@@ -69,7 +68,7 @@ Singleton {
         id: file
         path: Quickshell.shellPath("config.json")
         watchChanges: true
-        blockLoading: true          // settings are available before the first frame
+        blockLoading: true
         printErrors: false
         onLoaded: {
             root._lastSaved = root.snapshot();
@@ -77,27 +76,29 @@ Singleton {
             if (root.snapshot() !== root._lastSaved) saveTimer.restart();
             root.configLoaded();
         }
-        onFileChanged: reload()
+        onFileChanged: {
+            if (!saveTimer.running && Date.now() - root._lastWriteAt > 600)
+                reload();
+        }
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
                 console.info("[ConfigService] creating", path);
                 adapter.schemaVersion = Defaults.values.schemaVersion;
                 root._lastSaved = root.snapshot();
+                root._lastWriteAt = Date.now();
                 writeAdapter();
             } else {
                 console.warn("[ConfigService] failed to load config.json, using defaults (error", error, ")");
             }
             root.configLoaded();
         }
-        onAdapterUpdated: saveTimer.restart()   // debounce rapid slider updates
+        onAdapterUpdated: saveTimer.restart()
 
         JsonAdapter {
             id: adapter
 
-            // 0 when missing from older config.json so Defaults.migrate() runs once on upgrade.
             property int schemaVersion: 0
 
-            // Dimensions
             property int barHeight: Defaults.values.barHeight
             property int barMargin: Defaults.values.barMargin
             property int islandSpacing: Defaults.values.islandSpacing
@@ -108,7 +109,6 @@ Singleton {
             property real fontScale: Defaults.values.fontScale
             property string fontFamily: Defaults.values.fontFamily
 
-            // Theme & colors
             property string themePreset: Defaults.values.themePreset
             property string colorIslandBg: Defaults.values.colorIslandBg
             property string colorCardBg: Defaults.values.colorCardBg
@@ -122,18 +122,17 @@ Singleton {
             property bool syncMangoBorders: Defaults.values.syncMangoBorders
             property string themeWallpaper: Defaults.values.themeWallpaper
             property string greeterMonitor: Defaults.values.greeterMonitor
-            // Blur & transparency
+
             property real islandOpacity: Defaults.values.islandOpacity
             property real windowOpacity: Defaults.values.windowOpacity
             property real borderOpacity: Defaults.values.borderOpacity
             property int borderWidth: Defaults.values.borderWidth
             property bool compositorBlur: Defaults.values.compositorBlur
-            // Animations & icons
+
             property bool animationsEnabled: Defaults.values.animationsEnabled
             property real animationSpeed: Defaults.values.animationSpeed
             property string iconPack: Defaults.values.iconPack
 
-            // Bar content
             property var layoutLeft: Defaults.clone(Defaults.values.layoutLeft)
             property var layoutCenter: Defaults.clone(Defaults.values.layoutCenter)
             property var layoutRight: Defaults.clone(Defaults.values.layoutRight)
@@ -150,7 +149,6 @@ Singleton {
             property bool notifShowIcons: Defaults.values.notifShowIcons
             property int tagCount: Defaults.values.tagCount
             property string clockFormat: Defaults.values.clockFormat
-            property string windowPlaceholder: Defaults.values.windowPlaceholder
             property int windowTitleMaxWidth: Defaults.values.windowTitleMaxWidth
             property bool spotifyHideWhenClosed: Defaults.values.spotifyHideWhenClosed
             property bool weatherAutoLocation: Defaults.values.weatherAutoLocation
@@ -163,7 +161,7 @@ Singleton {
             property var dockApps: Defaults.clone(Defaults.values.dockApps)
             property int dockIconSize: Defaults.values.dockIconSize
             property var keyboardLayouts: Defaults.clone(Defaults.values.keyboardLayouts)
-            // Backends
+
             property bool liveAudio: Defaults.values.liveAudio
             property string audioBackend: Defaults.values.audioBackend
             property bool liveNetwork: Defaults.values.liveNetwork
@@ -182,6 +180,7 @@ Singleton {
         const s = root.snapshot();
         if (s === root._lastSaved) return;
         root._lastSaved = s;
+        root._lastWriteAt = Date.now();
         file.writeAdapter();
     }
 

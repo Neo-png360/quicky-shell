@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../services"
 import "../components"
 
-// Battery details (UPower) + quick power-profile switch (power-profiles-daemon).
+// Battery details (UPower) + quick power-profile switch (tlp-pd or power-profiles-daemon).
 DropdownPopup {
     id: root
 

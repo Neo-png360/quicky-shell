@@ -51,6 +51,7 @@ MenuCard {
     }
 
     ListView {
+        id: pinnedList
         visible: DockService.hasApps
         Layout.fillWidth: true
         Layout.preferredHeight: Math.round(52 * Theme.fontScale)
@@ -59,6 +60,28 @@ MenuCard {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: DockService.entries
+
+        function runKeepScroll(fn) {
+            const savedX = pinnedList.contentX;
+            fn();
+            Qt.callLater(() => {
+                if (!pinnedList) return;
+                const maxX = Math.max(0, pinnedList.contentWidth - pinnedList.width);
+                pinnedList.contentX = Math.max(0, Math.min(savedX, maxX));
+            });
+        }
+
+        WheelHandler {
+            target: null
+            onWheel: event => {
+                const maxX = Math.max(0, pinnedList.contentWidth - pinnedList.width);
+                if (maxX <= 0) return;
+                const delta = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y;
+                if (delta === 0) return;
+                pinnedList.contentX = Math.max(0, Math.min(maxX, pinnedList.contentX - delta * 0.5));
+                event.accepted = true;
+            }
+        }
 
         delegate: Rectangle {
             id: chip
@@ -79,6 +102,7 @@ MenuCard {
                 spacing: Math.round(4 * Theme.fontScale)
 
                 Item {
+                    id: chipIconBox
                     implicitWidth: Math.round(24 * Theme.fontScale)
                     implicitHeight: implicitWidth
 
@@ -87,7 +111,7 @@ MenuCard {
                         anchors.fill: parent
                         visible: chip.ico !== "" && status === Image.Ready
                         source: chip.ico
-                        sourceSize: Qt.size(width * 2, height * 2)
+                        sourceSize: Qt.size(chipIconBox.implicitWidth * 2, chipIconBox.implicitHeight * 2)
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
@@ -109,7 +133,7 @@ MenuCard {
                     radius: Math.max(4, Theme.badgeRadius - 4)
                     color: lArea.containsMouse ? Theme.surfaceHover : "transparent"
                     ThemedIcon { anchors.centerIn: parent; name: "chevron-left"; size: Math.round(12 * Theme.fontScale); color: Theme.textDim }
-                    MouseArea { id: lArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: DockService.moveEntry(chip.modelData, -1) }
+                    MouseArea { id: lArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pinnedList.runKeepScroll(() => DockService.moveEntry(chip.modelData, -1)) }
                 }
 
                 Rectangle {
@@ -119,7 +143,7 @@ MenuCard {
                     radius: Math.max(4, Theme.badgeRadius - 4)
                     color: rArea.containsMouse ? Theme.surfaceHover : "transparent"
                     ThemedIcon { anchors.centerIn: parent; name: "chevron-right"; size: Math.round(12 * Theme.fontScale); color: Theme.textDim }
-                    MouseArea { id: rArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: DockService.moveEntry(chip.modelData, 1) }
+                    MouseArea { id: rArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pinnedList.runKeepScroll(() => DockService.moveEntry(chip.modelData, 1)) }
                 }
 
                 Rectangle {
@@ -128,7 +152,7 @@ MenuCard {
                     radius: Math.max(4, Theme.badgeRadius - 4)
                     color: xArea.containsMouse ? Theme.urgent : "transparent"
                     ThemedIcon { anchors.centerIn: parent; name: "close"; size: Math.round(11 * Theme.fontScale); color: xArea.containsMouse ? Theme.contrastOn(Theme.urgent) : Theme.textDim }
-                    MouseArea { id: xArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: DockService.removeEntry(chip.modelData) }
+                    MouseArea { id: xArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pinnedList.runKeepScroll(() => DockService.removeEntry(chip.modelData)) }
                 }
             }
         }

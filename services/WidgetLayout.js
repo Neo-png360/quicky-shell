@@ -52,36 +52,41 @@ function normalizeItem(raw, idx, metaFn) {
 function buildState(rawList, screens, primary, metaFn) {
     var list = toArray(rawList);
     var items = [];
-    var byId = {};
-    var activeCount = 0;
+    var byId = Object.create(null);
     for (var i = 0; i < list.length; i++) {
         var item = normalizeItem(list[i], i, metaFn);
         if (!item || byId[item.id])
             continue;
         items.push(item);
         byId[item.id] = item;
-        if (item.enabled)
-            activeCount++;
     }
 
-    var perScreen = {};
+    var perScreen = Object.create(null);
     var sigParts = [primary, screens.join(",")];
     for (var s = 0; s < screens.length; s++)
         perScreen[screens[s]] = [];
 
+    var activeCount = 0;
     for (var j = 0; j < items.length; j++) {
         var w = items[j];
         if (!w.enabled)
             continue;
         sigParts.push(w.id + ":" + w.type + ":" + w.screen);
+        var mounted = false;
         if (w.screen === "*") {
-            for (var k = 0; k < screens.length; k++)
+            for (var k = 0; k < screens.length; k++) {
                 perScreen[screens[k]].push(w.id);
+                mounted = true;
+            }
         } else {
             var target = w.screen !== "" ? w.screen : primary;
-            if (target !== "" && perScreen[target])
+            if (target !== "" && perScreen[target]) {
                 perScreen[target].push(w.id);
+                mounted = true;
+            }
         }
+        if (mounted)
+            activeCount++;
     }
 
     return {

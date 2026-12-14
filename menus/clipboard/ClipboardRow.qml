@@ -64,7 +64,9 @@ Rectangle {
 
             Image {
                 anchors.fill: parent
-                source: root.active && root.isImage && root.entry?.path ? "file://" + root.entry.path : ""
+                source: root.active && root.isImage && root.entry?.path
+                    ? "file://" + encodeURI(root.entry.path).replace(/#/g, "%23").replace(/\?/g, "%3F")
+                    : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Discovers installed Wayland/X11 desktop sessions and login users for Quicky Greeter.
+# Discovers installed Wayland desktop sessions and login users for Quicky Greeter.
 # Emits one JSON object on stdout: {"sessions":[...],"users":[...]}.
 
 set -euo pipefail
@@ -8,12 +8,15 @@ json_escape() {
   local s="$1"
   s="${s//\\/\\\\}"
   s="${s//\"/\\\"}"
+  s="${s//$'\t'/\\t}"
   s="${s//$'\n'/}"
   s="${s//$'\r'/}"
+  # Strip any remaining ASCII control chars (0x00-0x1F) so JSON stays valid.
+  s="$(printf '%s' "$s" | LC_ALL=C tr -d '\000-\037')"
   printf '%s' "$s"
 }
 
-# Parse .desktop session files in /usr/share/wayland-sessions and /usr/share/xsessions.
+# Parse .desktop session files in /usr/share/wayland-sessions and /usr/local/share/wayland-sessions.
 declare -a sess_json=()
 declare -A seen_sess=()
 
@@ -91,19 +94,29 @@ fi
 
 # Discover human login accounts (UID 1000..65533 with an interactive login shell).
 declare -a user_json=()
+declare -A seen_user=()
+_passwd_stream() {
+  if command -v getent >/dev/null 2>&1; then
+    getent passwd 2>/dev/null || cat /etc/passwd 2>/dev/null || true
+  else
+    cat /etc/passwd 2>/dev/null || true
+  fi
+}
 while IFS=: read -r uname _ uid _ gecos _ shell; do
   [[ "$uid" =~ ^[0-9]+$ ]] || continue
   (( uid >= 1000 && uid < 65534 )) || continue
+  [[ -n "${seen_user[$uname]+x}" ]] && continue
   case "$shell" in
     */nologin|*/false|""|/bin/sync|/sbin/shutdown|/sbin/halt) continue ;;
   esac
+  seen_user["$uname"]=1
   display="${gecos%%,*}"
   [[ -z "$display" ]] && display="$uname"
   local_item=""
   printf -v local_item '{"username":"%s","display":"%s"}' \
     "$(json_escape "$uname")" "$(json_escape "$display")"
   user_json+=("$local_item")
-done < /etc/passwd
+done < <(_passwd_stream)
 
 # Surface a fresh (<20s old) session launch failure on return to the greeter.
 last_err=""

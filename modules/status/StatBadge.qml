@@ -15,6 +15,7 @@ PillBadge {
     signal toggleMenu()
 
     property string kind: "cpu"                  // cpu | ram | gpu
+    property string _acquiredKind: ""
 
     readonly property real percent: kind === "cpu" ? SystemStatsService.cpu
                                   : kind === "ram" ? SystemStatsService.ram
@@ -26,16 +27,39 @@ PillBadge {
         : root.kind === "gpu" && SystemStatsService.gpuSleeping ? "off"
         : Math.round(root.percent) + "%"
     // Room for "100%" so the badge doesn't jitter as the number changes.
-    minWidth: Theme.iconSize + contentSpacing + hPadding * 2 + Math.round(Theme.fontSize * 2.5)
+    minWidth: Theme.iconSize + contentSpacing + hPadding * 2 + Math.ceil(pctMetrics.advanceWidth)
     fill: root.menuOpen ? Theme.accent
         : !root.gpuOff && root.percent >= 90 ? Theme.urgent
         : Theme.badgeFill
+
+    TextMetrics {
+        id: pctMetrics
+        text: "100%"
+        font.family: Theme.fontFamily
+        font.pixelSize: root.fontSize
+        font.weight: Theme.fontWeight
+    }
+
+    function _syncHold(nextKind) {
+        if (root._acquiredKind === nextKind)
+            return;
+        if (root._acquiredKind !== "")
+            SystemStatsService.release(root._acquiredKind);
+        root._acquiredKind = nextKind;
+        if (nextKind !== "")
+            SystemStatsService.acquire(nextKind);
+    }
+
+    onKindChanged: {
+        if (root._acquiredKind !== "")
+            root._syncHold(root.kind);
+    }
 
     onClicked: event => {
         if (event.button === Qt.LeftButton)
             root.toggleMenu();
     }
 
-    Component.onCompleted: SystemStatsService.acquire(root.kind)
-    Component.onDestruction: SystemStatsService.release(root.kind)
+    Component.onCompleted: root._syncHold(root.kind)
+    Component.onDestruction: root._syncHold("")
 }

@@ -76,11 +76,31 @@ detect_dms() {
   done | sort
 }
 
+_TMP_FILES=()
+cleanup_tmp() {
+  (( ${#_TMP_FILES[@]} > 0 )) && rm -f "${_TMP_FILES[@]}" 2>/dev/null || true
+}
+trap cleanup_tmp EXIT
+
+make_tmp() {
+  local f
+  f="$(mktemp)"
+  _TMP_FILES+=("$f")
+  printf '%s' "$f"
+}
+
 install_greeter_files() {
   local shell_dir="$1"
   [[ -f "$shell_dir/greeter/shell.qml" ]] || { echo "Error: $shell_dir/greeter/shell.qml not found." >&2; exit 1; }
 
   run_root install -d -m 755 "$SHARE_DIR" "$SHARE_DIR/assets" "$ETC_QUICKY"
+
+  # Remove stale QML files from older releases before installing the current set.
+  local old
+  for old in "$SHARE_DIR"/*.qml; do
+    [[ -f "$old" ]] || continue
+    [[ -f "$shell_dir/greeter/$(basename "$old")" ]] || run_root rm -f "$old"
+  done
 
   local f
   for f in "$shell_dir/greeter"/*.qml "$shell_dir/greeter/qmldir"; do
@@ -102,7 +122,7 @@ install_greeter_files() {
   fi
 
   local tmp_mango
-  tmp_mango="$(mktemp)"
+  tmp_mango="$(make_tmp)"
   cat >"$tmp_mango" <<'MANGO_GREETER'
 # Minimal MangoWM configuration dedicated to Quicky Login Manager (greetd).
 animations=0
@@ -111,7 +131,6 @@ cursor_size=24
 exec_once=/usr/share/quicky-greeter/run-qs.sh
 MANGO_GREETER
   run_root install -m 644 "$tmp_mango" "$ETC_QUICKY/mango.conf"
-  rm -f "$tmp_mango"
 }
 
 seed_initial_theme() {
@@ -130,12 +149,12 @@ seed_initial_theme() {
   if command -v python3 >/dev/null 2>&1; then
     local out
     out="$(python3 - "$cfg" "$shell_dir" "$target_user" <<'PY'
-import json, os, sys
+import json, os, pwd, sys
 cfg_path, shell_dir, user = sys.argv[1], sys.argv[2], sys.argv[3]
 defaults = {
     "themePreset": "Mockup Green",
     "colorIslandBg": "#0B0D0C", "colorCardBg": "#161C19", "colorBadgeFill": "#00A859",
-    "colorForeground": "#000000", "colorAccent": "#3DFF9A", "colorBorder": "#2A2F2C",
+    "colorAccent": "#3DFF9A", "colorBorder": "#2A2F2C",
     "colorText": "#E6ECE8", "colorUrgent": "#FF4D4D",
     "fontFamily": "Noto Sans", "fontScale": 1.0, "islandRadius": 11, "badgeRadius": 12,
     "borderWidth": 2, "borderOpacity": 0.12, "windowOpacity": 0.75, "iconPack": "minimal",
@@ -165,7 +184,11 @@ if not raw_w:
     }
     raw_w = by_preset.get(out["themePreset"], "assets/wallpapers/green.png")
 if raw_w.startswith("~/"):
-    wall = os.path.expanduser(raw_w)
+    try:
+        home_dir = pwd.getpwnam(user).pw_dir
+    except KeyError:
+        home_dir = os.path.expanduser("~")
+    wall = os.path.join(home_dir, raw_w[2:])
 elif raw_w.startswith("/"):
     wall = raw_w
 else:
@@ -188,6 +211,7 @@ PY
 
 GREETD_WAS_INSTALLED=0
 PREV_DMS_LIST=""
+YES_MODE=0
 
 ensure_greetd_installed() {
   [[ -n "$ROOT" ]] && return 0
@@ -195,12 +219,14 @@ ensure_greetd_installed() {
     return 0
   fi
   echo "  Installing greetd..."
+  local extra=()
+  (( YES_MODE )) && extra+=(--noconfirm)
   if command -v paru >/dev/null 2>&1; then
-    paru -S --needed greetd
+    paru -S --needed "${extra[@]}" greetd
   elif command -v yay >/dev/null 2>&1; then
-    yay -S --needed greetd
+    yay -S --needed "${extra[@]}" greetd
   elif command -v pacman >/dev/null 2>&1; then
-    sudo pacman -S --needed greetd
+    run_root pacman -S --needed "${extra[@]}" greetd
   else
     echo "Error: cannot install greetd automatically (no paru/yay/pacman)." >&2
     exit 1
@@ -216,12 +242,12 @@ ensure_greeter_user() {
   if ! id -u greeter >/dev/null 2>&1; then
     run_root useradd -M -G video -s /usr/bin/nologin greeter
   fi
-  if getent group video >/dev/null 2>&1; then
-    run_root usermod -aG video greeter 2>/dev/null || true
-  fi
-  if getent group input >/dev/null 2>&1; then
-    run_root usermod -aG input greeter 2>/dev/null || true
-  fi
+  local grp
+  for grp in video input render seat; do
+    if getent group "$grp" >/dev/null 2>&1; then
+      run_root usermod -aG "$grp" greeter 2>/dev/null || true
+    fi
+  done
 }
 
 write_greetd_config() {
@@ -233,7 +259,7 @@ write_greetd_config() {
   fi
 
   local tmp_cfg tmp_dropin
-  tmp_cfg="$(mktemp)"
+  tmp_cfg="$(make_tmp)"
   cat >"$tmp_cfg" <<'GREETD_TOML'
 # Managed by quicky-shell (Quicky Login Manager)
 [terminal]
@@ -244,24 +270,22 @@ command = "/usr/share/quicky-greeter/launch.sh"
 user = "greeter"
 GREETD_TOML
   run_root install -m 644 "$tmp_cfg" "$ETC_GREETD/config.toml"
-  rm -f "$tmp_cfg"
 
   # Prevent Plymouth/wlroots DRM race on boot (especially dual-GPU Arch/CachyOS systems).
-  tmp_dropin="$(mktemp)"
+  tmp_dropin="$(make_tmp)"
   cat >"$tmp_dropin" <<'PLYMOUTH_DROPIN'
 # Managed by quicky-shell: wait for Plymouth to release DRM master before starting MangoWM.
 [Service]
 ExecStartPre=/usr/bin/sh -c 'command -v plymouth >/dev/null 2>&1 && plymouth quit >/dev/null 2>&1 || true; i=0; while [ -e /run/plymouth/pid ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done'
 PLYMOUTH_DROPIN
   run_root install -m 644 "$tmp_dropin" "$DROPIN_DIR/10-quicky-plymouth.conf"
-  rm -f "$tmp_dropin"
 }
 
 record_greeter_manifest() {
   local shell_dir="$1"
   local state_manifest="$STATE_DIR/install-manifest"
   local tmp_m
-  tmp_m="$(mktemp)"
+  tmp_m="$(make_tmp)"
   # Preserve earlier facts if greeter is re-installed over itself.
   if [[ -f "$state_manifest" ]]; then
     cat "$state_manifest" >"$tmp_m"
@@ -278,7 +302,6 @@ record_greeter_manifest() {
       printf 'PKG=greetd\n' >>"$shell_dir/.quicky-manifest"
     fi
   fi
-  rm -f "$tmp_m"
 }
 
 switch_display_manager() {
@@ -322,15 +345,26 @@ switch_display_manager() {
   echo "  Enabled greetd.service (takes effect on next reboot)."
 }
 
+# Parse optional --yes/-y flag anywhere in argv.
+declare -a _pos=()
+for _arg in "$@"; do
+  case "$_arg" in
+    -y|--yes) YES_MODE=1 ;;
+    *) _pos+=("$_arg") ;;
+  esac
+done
+set -- "${_pos[@]+"${_pos[@]}"}"
+
 mode="${1:-}"
+default_target_user="${SUDO_USER:-${USER:-$(id -un)}}"
 case "$mode" in
   --detect-only)
     detect_dms 0
     ;;
   --install)
     shell_dir="${2:-}"
-    target_user="${3:-${SUDO_USER:-$USER}}"
-    [[ -n "$shell_dir" ]] || { echo "Usage: $0 --install <shell_dir> [user]" >&2; exit 2; }
+    target_user="${3:-$default_target_user}"
+    [[ -n "$shell_dir" ]] || { echo "Usage: $0 --install <shell_dir> [user] [--yes]" >&2; exit 2; }
     ensure_greetd_installed
     ensure_greeter_user
     install_greeter_files "$shell_dir"
@@ -342,7 +376,7 @@ case "$mode" in
     ;;
   --update-files)
     shell_dir="${2:-}"
-    target_user="${3:-${SUDO_USER:-$USER}}"
+    target_user="${3:-$default_target_user}"
     [[ -n "$shell_dir" ]] || { echo "Usage: $0 --update-files <shell_dir> [user]" >&2; exit 2; }
     [[ -d "$SHARE_DIR" ]] || exit 0
     install_greeter_files "$shell_dir"
@@ -352,11 +386,22 @@ case "$mode" in
   --disable)
     if [[ -z "$ROOT" && -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
       run_root systemctl disable greetd.service || true
-      echo "  Disabled greetd.service. Re-enable your previous login manager (e.g. sudo systemctl enable sddm)."
+      prev_dm=""
+      if [[ -r "$STATE_DIR/install-manifest" ]]; then
+        prev_line="$(grep '^PREV_DMS=' "$STATE_DIR/install-manifest" 2>/dev/null | tail -n1 || true)"
+        prev_dm="${prev_line#PREV_DMS=}"
+        prev_dm="${prev_dm%%,*}"
+      fi
+      if [[ -n "$prev_dm" ]]; then
+        echo "  Disabled greetd.service. Re-enabling previous login manager: $prev_dm"
+        run_root systemctl enable --force "$prev_dm" || echo "  Warning: could not re-enable $prev_dm automatically." >&2
+      else
+        echo "  Disabled greetd.service (no previous login manager recorded; next boot uses TTY or enable your preferred DM)."
+      fi
     fi
     ;;
   *)
-    echo "Usage: $0 --detect-only | --install <shell_dir> [user] | --update-files <shell_dir> [user] | --disable" >&2
+    echo "Usage: $0 --detect-only | --install <shell_dir> [user] [--yes] | --update-files <shell_dir> [user] | --disable" >&2
     exit 2
     ;;
 esac

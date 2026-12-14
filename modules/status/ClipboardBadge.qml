@@ -21,9 +21,6 @@ PillBadge {
             menu.toggle();
     }
 
-    // Touch ClipboardService on bar startup so wl-paste watches immediately while the popup stays lazy.
-    Component.onCompleted: void ClipboardService.available
-
     LazyMenu {
         id: menu
         menuName: "clipboard"

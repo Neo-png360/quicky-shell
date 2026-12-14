@@ -75,10 +75,7 @@ IslandContainer {
             implicitWidth: Theme.badgeHeight
             iconSize: Math.round(Theme.badgeHeight * 0.82)
             iconColor: menu.isOpen ? Theme.accent : logo.hovered ? Theme.badgeHover : Theme.badgeFill
-            onClicked: event => {
-                if (event.button === Qt.LeftButton)
-                    menu.toggle();
-            }
+            onClicked: menu.toggle()
         }
 
         StyledText {
@@ -100,10 +97,7 @@ IslandContainer {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: event => {
-                    if (event.button === Qt.LeftButton)
-                        menu.toggle();
-                }
+                onClicked: menu.toggle()
             }
         }
 
@@ -169,7 +163,6 @@ IslandContainer {
                 menuName: menu.menuName
                 screenName: root.screenName
                 barWindow: root.barWindow
-                topOffset: Theme.menuGap
             }
         }
     }

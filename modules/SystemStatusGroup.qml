@@ -9,9 +9,18 @@ IslandContainer {
     id: root
 
     readonly property var items: ConfigService.options.statusItems ?? []
-    shown: root.items.length > 0
+    shown: {
+        let any = false;
+        for (let i = 0; i < badgeRepeater.count; i++) {
+            const l = badgeRepeater.itemAt(i);
+            if (l && l.status === Loader.Ready && l.item && l.item.shown !== false)
+                any = true;
+        }
+        return any;
+    }
 
     Repeater {
+        id: badgeRepeater
         model: root.items
 
         delegate: Loader {
@@ -21,7 +30,7 @@ IslandContainer {
             Layout.preferredWidth: loader.item ? loader.item.implicitWidth : 0
             Layout.preferredHeight: loader.item ? loader.item.implicitHeight : 0
             Layout.alignment: Qt.AlignVCenter
-            visible: loader.status === Loader.Ready && loader.item.shown !== false
+            visible: loader.status === Loader.Ready && loader.item && loader.item.shown !== false
             asynchronous: false
             source: ModuleRegistry.statusBadgeUrl(String(loader.modelData))
 

@@ -3,13 +3,11 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Notification Center page inside StartMenu (Bell sidebar tab): DND toggle, Clear All,
+// Notification Center page inside StartMenu (Bell nav tab): DND toggle, Clear All,
 // and scrollable history styled with the same 2-card notification layout.
 ColumnLayout {
     id: root
 
-    Layout.fillWidth: true
-    Layout.fillHeight: true
     spacing: Theme.menuSpacing
 
     MenuCard {
@@ -69,7 +67,7 @@ ColumnLayout {
                 readonly property color hdrFg: modelData.critical ? Theme.contrastOn(Theme.urgent) : Theme.badgeFg
                 readonly property real pad: Math.round(Theme.menuPadding * 0.45)
 
-                width: ListView.view.width
+                width: ListView.view ? ListView.view.width : 0
                 implicitHeight: itemCol.implicitHeight + pad * 2
                 radius: Theme.badgeRadius
                 color: Theme.menuBg
@@ -94,10 +92,11 @@ ColumnLayout {
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Math.round(Theme.menuPadding * 0.5)
-                            anchors.rightMargin: Math.round(Theme.menuPadding * 0.45)
+                            anchors.rightMargin: Math.round(Theme.menuPadding * 0.3)
                             spacing: 6
 
                             Item {
+                                id: histIconBox
                                 implicitWidth: Math.round(Theme.menuIconSize * 0.95)
                                 implicitHeight: implicitWidth
 
@@ -106,7 +105,7 @@ ColumnLayout {
                                     anchors.fill: parent
                                     visible: ConfigService.options.notifShowIcons && item.modelData.iconSource !== "" && status === Image.Ready
                                     source: ConfigService.options.notifShowIcons ? item.modelData.iconSource : ""
-                                    sourceSize: Qt.size(width * 2, height * 2)
+                                    sourceSize: Qt.size(histIconBox.implicitWidth * 2, histIconBox.implicitHeight * 2)
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true; cache: false
                                 }
@@ -131,10 +130,16 @@ ColumnLayout {
                                 color: Qt.alpha(item.hdrFg, 0.8)
                                 font.pixelSize: Theme.menuFontSizeSmall
                             }
-                            ThemedIcon {
-                                name: "close"
-                                size: Math.round(Theme.menuIconSize * 0.65)
-                                color: item.hdrFg
+                            Item {
+                                implicitWidth: Math.round(22 * Theme.fontScale)
+                                implicitHeight: implicitWidth
+
+                                ThemedIcon {
+                                    anchors.centerIn: parent
+                                    name: "close"
+                                    size: Math.round(Theme.menuIconSize * 0.65)
+                                    color: item.hdrFg
+                                }
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
@@ -161,8 +166,8 @@ ColumnLayout {
                         }
                         StyledText {
                             Layout.fillWidth: true
-                            visible: text !== ""
-                            text: item.modelData.body
+                            visible: item.modelData.body !== ""
+                            text: NotificationService.formatBody(item.modelData.body)
                             textFormat: Text.StyledText
                             dim: true
                             wrapMode: Text.WordWrap

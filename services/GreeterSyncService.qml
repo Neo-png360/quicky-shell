@@ -4,8 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Automatically keeps /var/lib/quicky-greeter/{theme.json,wallpaper.img}
-// in sync with Quicky's active theme, wallpaper, and preferred login monitor.
+// Keeps /var/lib/quicky-greeter/{theme.json,wallpaper.img} synced with Quicky's active theme.
 Singleton {
     id: root
 
@@ -13,6 +12,7 @@ Singleton {
     readonly property bool syncing: syncProc.running
     readonly property int syncCount: _syncCount
     readonly property string _scriptPath: Quickshell.shellPath("scripts/sync-greeter-theme.sh")
+    readonly property string _stateDir: Quickshell.env("QUICKY_GREETER_STATE") || "/var/lib/quicky-greeter"
     readonly property string _resolvedWall: {
         const raw = String(o.themeWallpaper ?? "").trim();
         if (raw !== "")
@@ -21,7 +21,7 @@ Singleton {
     }
     readonly property string syncKey: [
         o.themePreset, o.colorIslandBg, o.colorCardBg, o.colorBadgeFill,
-        o.colorForeground, o.colorAccent, o.colorBorder, o.colorText, o.colorUrgent,
+        o.colorAccent, o.colorBorder, o.colorText, o.colorUrgent,
         o.fontFamily, o.fontScale, o.islandRadius, o.badgeRadius,
         o.borderWidth, o.borderOpacity, o.windowOpacity, o.iconPack,
         o.greeterMonitor, root._resolvedWall
@@ -30,23 +30,21 @@ Singleton {
     property bool _ready: false
     property bool _installed: false
     property string _lastSynced: ""
+    property string _syncingKey: ""
     property bool _rerun: false
     property int _syncCount: 0
-    readonly property string _stateFile: (Quickshell.env("QUICKY_GREETER_STATE") || "/var/lib/quicky-greeter") + "/theme.json"
 
     Component.onCompleted: {
         root._ready = true;
-        if (root._installed)
-            debounce.restart();
+        probeProc.running = true;
     }
 
     onSyncKeyChanged: if (root._ready && root._installed) debounce.restart()
 
     function syncNow() {
         debounce.stop();
-        root._installed = true;
         root._lastSynced = "";
-        root._sync();
+        root._sync(true);
     }
 
     function _payload() {
@@ -55,7 +53,6 @@ Singleton {
             colorIslandBg: o.colorIslandBg,
             colorCardBg: o.colorCardBg,
             colorBadgeFill: o.colorBadgeFill,
-            colorForeground: o.colorForeground,
             colorAccent: o.colorAccent,
             colorBorder: o.colorBorder,
             colorText: o.colorText,
@@ -73,44 +70,43 @@ Singleton {
         }, null, 2);
     }
 
-    function _sync() {
-        if (!root._installed)
-            return;
-        if (syncProc.running) {
-            root._rerun = true;
-            return;
-        }
+    function _sync(force) {
+        if (!force && !root._installed) return;
+        if (syncProc.running) { root._rerun = true; return; }
         const key = root.syncKey;
-        if (key === root._lastSynced)
-            return;
-        root._lastSynced = key;
-        syncProc.command = ["bash", root._scriptPath, root._payload(), root._resolvedWall];
+        if (!force && key === root._lastSynced) return;
+        root._syncingKey = key;
+        syncProc.command = ["bash", root._scriptPath, "--strict", root._payload(), root._resolvedWall];
         syncProc.running = true;
     }
 
-    // In-process probe: avoids spawning bash at startup or on every slider edit when greetd isn't installed.
-    FileView {
-        id: probeFile
-        path: root._stateFile
-        printErrors: false
-        onLoaded: {
-            root._installed = true;
-            if (root._ready) debounce.restart();
+    Process {
+        id: probeProc
+        command: ["sh", "-c", "[ -d \"$1\" ] && [ -w \"$1\" ]", "_", root._stateDir]
+        onExited: exitCode => {
+            root._installed = (exitCode === 0);
+            if (root._installed && root._ready) debounce.restart();
         }
-        onLoadFailed: root._installed = false
     }
 
-    Timer { id: debounce; interval: 400; onTriggered: root._sync() }
+    Timer { id: debounce; interval: 400; onTriggered: root._sync(false) }
 
     Process {
         id: syncProc
-        onExited: (exitCode, exitStatus) => {
+        onExited: exitCode => {
+            const doneKey = root._syncingKey;
+            root._syncingKey = "";
             syncProc.command = [];
-            if (exitCode === 0)
+            if (exitCode === 0) {
+                root._installed = true;
+                root._lastSynced = doneKey;
                 root._syncCount += 1;
+            } else if (exitCode === 2) {
+                root._installed = false;
+            }
             if (root._rerun) {
                 root._rerun = false;
-                debounce.restart();
+                if (root._installed) debounce.restart();
             }
         }
     }

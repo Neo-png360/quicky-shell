@@ -20,7 +20,8 @@ RowLayout {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: Math.round(42 * Theme.fontScale)
-        radius: Math.max(8, Theme.menuRadius)
+        radius: Theme.menuRadius
+        opacity: enabled ? 1.0 : 0.5
         color: on ? (tileArea.containsMouse ? Qt.lighter(Theme.badgeFill, 1.08) : Theme.badgeFill)
              : tileArea.containsMouse ? Theme.surfaceHover : Theme.cardBg
         border.width: Theme.thinBorderWidth
@@ -61,6 +62,7 @@ RowLayout {
         MouseArea {
             id: tileArea
             anchors.fill: parent
+            enabled: tile.enabled
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: tile.clicked()
@@ -71,6 +73,7 @@ RowLayout {
     spacing: Theme.menuSpacing
 
     QuickTile {
+        enabled: NetworkService.wiredConnected || !NetworkService.busy
         icon: NetworkService.wiredConnected ? "ethernet"
             : NetworkService.wifiEnabled ? "wifi" : "wifi-off"
         label: NetworkService.wiredConnected ? "Ethernet" : "Wi-Fi"
@@ -87,12 +90,14 @@ RowLayout {
     }
 
     QuickTile {
+        enabled: BluetoothService.available && !BluetoothService.blocked
         icon: BluetoothService.enabled ? "bluetooth" : "bluetooth-off"
         label: "Bluetooth"
         detail: !BluetoothService.available ? "Unavailable"
+              : BluetoothService.blocked ? "Blocked"
               : !BluetoothService.enabled ? "Off"
               : BluetoothService.connected ? (BluetoothService.connectedName || "Connected") : "On"
-        on: BluetoothService.available && BluetoothService.enabled
-        onClicked: if (BluetoothService.available) BluetoothService.toggle()
+        on: BluetoothService.available && !BluetoothService.blocked && BluetoothService.enabled
+        onClicked: BluetoothService.toggle()
     }
 }

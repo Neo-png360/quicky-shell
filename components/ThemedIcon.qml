@@ -12,6 +12,8 @@ Item {
     property string pack: ""            // "" = active pack (Theme.iconPack)
     property color color: Theme.badgeFg
     property real size: Theme.iconSize
+    property bool asyncLoad: false
+    property bool cachePixmap: true
 
     implicitWidth: size
     implicitHeight: size
@@ -28,7 +30,8 @@ Item {
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: false
-        asynchronous: false
+        asynchronous: root.asyncLoad
+        cache: root.cachePixmap
     }
 
     // Image is already a texture provider: sampling it directly avoids per-icon FBO allocation.

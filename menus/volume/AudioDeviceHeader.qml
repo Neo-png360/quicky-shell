@@ -94,13 +94,20 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Math.round(Theme.menuSpacing * 0.35)
 
-        Repeater {
+        ListView {
+            id: devList
+            visible: (root.devices ?? []).length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, Math.round(140 * Theme.fontScale))
+            clip: true
+            spacing: Math.round(Theme.menuSpacing * 0.35)
+            boundsBehavior: Flickable.StopAtBounds
             model: root.expanded ? (root.devices ?? []) : []
 
             delegate: MenuButton {
                 required property var modelData
 
-                Layout.fillWidth: true
+                width: devList.width
                 icon: modelData.active ? "check" : root.icon
                 text: modelData.name
                 highlighted: modelData.active

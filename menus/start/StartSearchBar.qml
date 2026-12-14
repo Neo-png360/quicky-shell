@@ -42,8 +42,10 @@ ColumnLayout {
 
     function move(delta) {
         const n = root.results.length;
-        if (n > 0)
+        if (n > 0) {
             root.selected = (root.selected + delta + n) % n;
+            list.positionViewAtIndex(root.selected, ListView.Contain);
+        }
     }
 
     Layout.fillWidth: true
@@ -51,7 +53,7 @@ ColumnLayout {
 
     Component.onCompleted: {
         if (root.active) {
-            Qt.callLater(() => root.focusInput());
+            Qt.callLater(() => { if (root) root.focusInput(); });
             focusRetry.restart();
         }
     }
@@ -59,7 +61,7 @@ ColumnLayout {
     onResultsChanged: if (root.selected >= root.results.length) root.selected = Math.max(0, root.results.length - 1)
     onActiveChanged: {
         if (root.active) {
-            Qt.callLater(() => root.focusInput());
+            Qt.callLater(() => { if (root) root.focusInput(); });
             focusRetry.restart();
         } else {
             focusRetry.stop();
@@ -93,7 +95,6 @@ ColumnLayout {
         model: root.results
         currentIndex: root.selected
         highlightFollowsCurrentItem: false
-        onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
 
         delegate: AppRow {
             required property var modelData

@@ -1,4 +1,4 @@
-# Quickshell MangoWM Floating Islands — Engineering Rules
+# Quicky Shell (Quickshell for MangoWM) — Engineering Rules
 
 Read `ARCHITECTURE.md` before any change: it holds the public API contract of every
 service, component and module. Keep it in sync when you change an API.
@@ -7,22 +7,22 @@ Also read and update `CHANGELOG.md` on every change so other contributors and AI
 ## Core Architecture
 - **Strict Separation of Concerns:**
   - `services/` contains ONLY `pragma Singleton` QML files managing state, `Process` IPC, `Mpris`, and `FileView` persistence. Never place visual `Item`, `Rectangle`, or layout code inside `services/`. Non-visual helper types used by one singleton go in `services/<name>/` (e.g. `services/audio/AudioChannel.qml`, a `Scope`) and that folder is imported in `shell.qml`; JS command/parser libraries (`.pragma library`) may sit next to the service.
-  - `modules/` contains ONLY top-bar island components (and `modules/status/` badges hosted by `SystemStatusGroup`). Modules read state from `services/` and open menus from `menus/`. Never run shell commands (`Process`) inside `modules/` or `menus/`.
+  - `modules/` contains ONLY top-bar island components (and `modules/status/` badges hosted by `SystemStatusGroup` / `MonitorGroup`). Modules read state from `services/` and open menus from `menus/`. Never run shell commands (`Process`) inside `modules/` or `menus/`.
   - `menus/` contains ONLY pull-down popup panels whose root is `components/DropdownPopup.qml` (large menus split into `menus/<name>/` sub-files).
   - `components/` contains ONLY generic, theme-aware UI primitives.
-  - `osd/` holds click-through overlay layer windows (`PanelWindow`, `mask: Region {}`, `ExclusionMode.Ignore`), e.g. the volume/brightness meter. They never grab input and never touch the bar window. `notifications/` holds the notification popup window and its cards; only the cards take input.
+  - `dock/` holds the bottom app dock windows (`DockLayer`, `DockWindow`, `DockItem`), `widgets/` holds draggable desktop widgets (`WlrLayer.Bottom`), `osd/` holds click-through overlay layer windows (`PanelWindow`, `mask: Region {}`, `ExclusionMode.Ignore`), `notifications/` holds the notification popup window and cards, `greeter/` holds the standalone `greetd` login shell (with its own `greeter/qmldir`), `themes/` holds JSON theme presets, and `scripts/` holds CLI/helper shell scripts.
 - **No Legacy Root Imports:** Never use `import "root:/..."` (breaks QML LSP and singletons). Always use relative imports (`import "../services"`, `import "../components"`, `import "../menus"`) and `qmldir` singletons.
 - **File Size Limit:** Keep every `.qml` file under 200 lines. If a component or settings tab grows larger, split it into subcomponents.
 - **Theme tokens only:** Never hardcode colors, radii, font sizes or durations in modules/menus. Read them from the `Theme` singleton (derived from `ConfigService`). New tokens go into `ConfigService` (persisted) + `Theme` (derived).
 - **Every new persisted setting** = its default in `services/ConfigDefaults.js` + one typed property in the `JsonAdapter` of `services/ConfigService.qml` (initialised from `Defaults.values.<key>`). Never mutate arrays/objects in place; assign new values via `ConfigService.set()`.
-- **`services/qmldir` is hand-written** (it disables Quickshell's auto-generated qmldir for that folder): every new singleton MUST be listed there. `bar/` holds the per-screen window (`Bar.qml`), `BarSection.qml` and `BarIpc.qml` (`qs ipc call bar …`).
+- **`services/qmldir` is hand-written** (it disables Quickshell's auto-generated qmldir for that folder): every new singleton MUST be listed there. `bar/` holds the per-screen window (`Bar.qml`), `BarSection.qml` and `BarIpc.qml` (`quicky ipc call bar …`).
 
 ## Layout & Compositor Rules
 - **Floating Islands:** The main `PanelWindow` MUST have `color: "transparent"`. Only individual islands (`IslandContainer.qml`) draw backgrounds, creating transparent gaps between modules.
 - **Non-Intrusive Dropdowns:** Never resize the main bar's `PanelWindow` height or `exclusiveZone` when opening a dropdown menu. All pull-down menus MUST render inside their own window, `DropdownPopup.qml`, so MangoWM tiled windows never shift. That window is a full-screen transparent OVERLAY layer surface with `ExclusionMode.Ignore`, NOT an xdg_popup: popups of the bar never got keyboard focus (text fields were dead) and grabbing popups froze input. It takes `WlrKeyboardFocus.Exclusive` only while open. Its mask covers only the area below the bar, so bar buttons stay clickable. Placement is set with `align` (left/center/right under the anchor) or `centered`.
 - **One menu at a time:** Menus open/close only through `PopupService` (`toggle(id)` / `close()`); never set a popup's visibility directly from a module.
 - **Multi-Monitor Isolation:** Instantiate one bar per screen via `Variants { model: Quickshell.screens }`. Pass `screen.name` to `TagBar` and `ActiveWindow` so each monitor displays its own MangoWM tags and focused client.
-- **Backends:** `AudioService`, `NetworkService`, `LayoutService` and `PowerService` run real commands when their `live*` flag is `true` (the default) and fall back to inert local state when it is off or the tool is missing — never crash or spam on missing CLI tools. Never show fake data (e.g. invented Wi-Fi networks); show an empty/“off” state instead.
+- **Backends:** `AudioService`, `NetworkService`, `LayoutService` and `PowerService` run real commands when their `live*` flag is `true` (`liveNetwork` defaults to `false`; the others default to `true`) and fall back to inert local state when off or the tool is missing — never crash or spam on missing CLI tools. Never show fake data (e.g. invented Wi-Fi networks); show an empty/“off” state instead.
 - **Dependencies:** every external program the bar runs or needs (CLI tool, daemon, font, Qt module) MUST be listed in `install.sh` (`DEPS` array: req/opt, command, package, purpose) and in README "Requirements". Add it in the same change that starts using it.
 - **Workspace tags:** at most 9 (`MangoService.tagsForMonitor` clamps, settings slider is 1–9).
 

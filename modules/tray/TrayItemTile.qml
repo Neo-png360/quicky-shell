@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Widgets
 import "../../services"
 
@@ -94,11 +93,14 @@ Rectangle {
             if (!tile.item)
                 return;
             if (event.button === Qt.RightButton) {
-                if (tile.item.hasMenu && tile.item.menu)
+                if (tile.item.hasMenu && tile.item.menu) {
                     tile.menuRequested(tile.item, tile);
-                else
+                } else {
+                    PopupService.close();
                     tile.item.activate();
+                }
             } else if (event.button === Qt.MiddleButton) {
+                PopupService.close();
                 tile.item.secondaryActivate();
             } else if (tile.item.onlyMenu && tile.item.hasMenu && tile.item.menu) {
                 tile.menuRequested(tile.item, tile);

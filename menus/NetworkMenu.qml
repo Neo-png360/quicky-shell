@@ -3,15 +3,13 @@ import QtQuick.Layouts
 import "../services"
 import "../components"
 
-// Network panel in 2 cards:
-//   1. Top connection card (Ethernet or active Wi-Fi status + Wi-Fi switch)
-//   2. Bottom Wi-Fi networks card (networks list when Wi-Fi is on, or "Wi-Fi is off")
+// Network panel:
+//   1. Top connection banner (Ethernet or active Wi-Fi status)
+//   2. Wi-Fi toggle & networks card (networks list when Wi-Fi is on, or "Wi-Fi is off")
 DropdownPopup {
     id: root
 
     property bool _holding: false
-    // Swap for "secured" if no emoji font is installed.
-    readonly property string lockGlyph: "🔒"
     readonly property var shownNetworks: (root.isOpen || root.visible) ? (NetworkService.networks ?? []).slice(0, 8) : []
     readonly property string topIcon: NetworkService.wiredConnected ? "ethernet"
         : NetworkService.wifiEnabled && NetworkService.connected ? root.iconFor(NetworkService.strength)
@@ -122,7 +120,8 @@ DropdownPopup {
                 Layout.fillWidth: true
                 icon: root.iconFor(modelData.strength)
                 text: modelData.ssid
-                trailingText: modelData.strength + "%" + (modelData.secure ? "  " + root.lockGlyph : "")
+                trailingText: modelData.strength + "%"
+                trailingIcon: modelData.secure ? "lock" : ""
                 highlighted: modelData.active
                 enabled: !NetworkService.busy
                 onClicked: if (!modelData.active) NetworkService.connect(modelData.ssid)

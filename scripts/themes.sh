@@ -29,11 +29,12 @@ case "$mode" in
       exit 2
     fi
     [[ -n "$payload" ]] || { echo "Empty theme payload" >&2; exit 2; }
-    mkdir -p "$themes_dir"
+    mkdir -p -- "$themes_dir"
     tmp="$(mktemp "$themes_dir/.theme.XXXXXX")"
-    trap 'rm -f "$tmp"' EXIT
+    trap 'rm -f -- "$tmp"' EXIT
     printf '%s\n' "$payload" >"$tmp"
-    mv -f "$tmp" "$themes_dir/$slug.json"
+    chmod 644 -- "$tmp"
+    mv -f -- "$tmp" "$themes_dir/$slug.json"
     ;;
   *)
     echo "Usage: $0 list <dir> | save <dir> <slug> <json>" >&2

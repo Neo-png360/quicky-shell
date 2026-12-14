@@ -16,7 +16,7 @@ PillBadge {
 
     square: true
     icon: NetworkService.wiredConnected ? "ethernet"
-        : root.offline ? "wifi-off" : (NetworkService.strength ?? 0) < 40 ? "wifi-low" : "wifi"
+        : root.offline ? "wifi-off" : (NetworkService.strength ?? 0) < 50 ? "wifi-low" : "wifi"
     fill: menu.isOpen ? Theme.accent : Theme.badgeFill
 
     onClicked: event => {

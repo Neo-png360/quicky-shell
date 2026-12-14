@@ -64,6 +64,7 @@ DropdownPopup {
 
         SliderRow {
             Layout.fillWidth: true
+            enabled: !AudioService.live || AudioService.backend !== "none"
             label: "Volume"
             from: 0
             to: 100
@@ -76,6 +77,7 @@ DropdownPopup {
 
         MenuButton {
             Layout.fillWidth: true
+            enabled: !AudioService.live || AudioService.backend !== "none"
             icon: AudioService.muted ? "speaker" : "speaker-mute"
             text: AudioService.muted ? "Unmute output" : "Mute output"
             highlighted: AudioService.muted
@@ -105,7 +107,7 @@ DropdownPopup {
 
         SliderRow {
             Layout.fillWidth: true
-            enabled: !AudioService.live || AudioService.inputAvailable
+            enabled: !AudioService.live || (AudioService.backend !== "none" && AudioService.inputAvailable)
             label: "Microphone"
             from: 0
             to: 100
@@ -118,7 +120,7 @@ DropdownPopup {
 
         MenuButton {
             Layout.fillWidth: true
-            enabled: !AudioService.live || AudioService.inputAvailable
+            enabled: !AudioService.live || (AudioService.backend !== "none" && AudioService.inputAvailable)
             icon: AudioService.inputMuted ? "mic" : "mic-mute"
             text: AudioService.inputMuted ? "Unmute microphone" : "Mute microphone"
             highlighted: AudioService.inputMuted

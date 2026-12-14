@@ -17,7 +17,6 @@ ColumnLayout {
         root.expandedPicker = root.expandedPicker === which ? "" : which;
     }
 
-    Layout.fillWidth: true
     spacing: Theme.menuSpacing
 
     MenuCard {
@@ -34,8 +33,10 @@ ColumnLayout {
 
         SliderRow {
             Layout.fillWidth: true
+            enabled: !AudioService.live || AudioService.backend !== "none"
             label: "Volume"
             from: 0; to: 100; stepSize: 1
+            wheelEnabled: true
             value: AudioService.volume * 100
             formatter: v => Math.round(v) + "%"
             onMoved: v => AudioService.setVolume(v / 100)
@@ -43,6 +44,7 @@ ColumnLayout {
 
         MenuButton {
             Layout.fillWidth: true
+            enabled: !AudioService.live || AudioService.backend !== "none"
             icon: AudioService.muted ? "speaker" : "speaker-mute"
             text: AudioService.muted ? "Unmute output" : "Mute output"
             highlighted: AudioService.muted
@@ -64,9 +66,10 @@ ColumnLayout {
 
         SliderRow {
             Layout.fillWidth: true
-            enabled: !AudioService.live || AudioService.inputAvailable
+            enabled: !AudioService.live || (AudioService.backend !== "none" && AudioService.inputAvailable)
             label: "Microphone"
             from: 0; to: 100; stepSize: 1
+            wheelEnabled: true
             value: AudioService.inputVolume * 100
             formatter: v => Math.round(v) + "%"
             onMoved: v => AudioService.setInputVolume(v / 100)
@@ -74,7 +77,7 @@ ColumnLayout {
 
         MenuButton {
             Layout.fillWidth: true
-            enabled: !AudioService.live || AudioService.inputAvailable
+            enabled: !AudioService.live || (AudioService.backend !== "none" && AudioService.inputAvailable)
             icon: AudioService.inputMuted ? "mic" : "mic-mute"
             text: AudioService.inputMuted ? "Unmute microphone" : "Mute microphone"
             highlighted: AudioService.inputMuted

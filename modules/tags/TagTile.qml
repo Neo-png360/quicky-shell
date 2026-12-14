@@ -78,7 +78,7 @@ Item {
     // Breathing opacity while the tag is urgent.
     SequentialAnimation {
         id: urgentAnim
-        running: tile.isUrgent && Theme.animEnabled
+        running: tile.visible && tile.isUrgent && Theme.animEnabled
         loops: Animation.Infinite
         NumberAnimation { target: tile; property: "urgentFade"; to: 0.45; duration: Theme.dur(650); easing.type: Easing.InOutSine }
         NumberAnimation { target: tile; property: "urgentFade"; to: 1.0; duration: Theme.dur(650); easing.type: Easing.InOutSine }

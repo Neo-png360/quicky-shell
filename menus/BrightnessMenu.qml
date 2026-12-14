@@ -31,6 +31,7 @@ DropdownPopup {
 
         SliderRow {
             Layout.fillWidth: true
+            enabled: BrightnessService.available
             label: "Screen"
             from: 1
             to: 100

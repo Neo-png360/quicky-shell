@@ -71,6 +71,8 @@ ClippingRectangle {
         onPressed: mouse => root._setFromX(mouse.x)
         onPositionChanged: mouse => { if (pressed) root._setFromX(mouse.x); }
         onWheel: wheel => {
+            if (wheel.angleDelta.y === 0)
+                return;
             const delta = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
             const next = Math.max(0, Math.min(1, root.value + delta));
             root.moved(Math.round(next * 100) / 100);

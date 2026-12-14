@@ -24,8 +24,10 @@ DropdownPopup {
 
     function move(delta) {
         const n = root.results.length;
-        if (n > 0)
+        if (n > 0) {
             root.selected = (root.selected + delta + n) % n;
+            list.positionViewAtIndex(root.selected, ListView.Contain);
+        }
     }
 
     panelWidth: Math.round(460 * Theme.fontScale)
@@ -43,7 +45,7 @@ DropdownPopup {
     // DropdownPopup focuses its panel when it opens; hand the focus to the search field.
     onVisibleChanged: {
         if (root.visible)
-            Qt.callLater(() => field.focusInput());
+            Qt.callLater(() => { if (root && field) field.focusInput(); });
     }
     Component.onDestruction: AppService.releaseCache()
 
@@ -92,7 +94,6 @@ DropdownPopup {
             model: root.results
             currentIndex: root.selected
             highlightFollowsCurrentItem: false
-            onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
 
             delegate: AppRow {
                 required property var modelData

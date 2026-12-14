@@ -1,11 +1,9 @@
 pragma Singleton
 
-import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Lightweight fastfetch-style host info for the Start Menu (OS, kernel, WM, packages, uptime).
-// Runs one quick shell query only when refresh() is called on Start Menu open — zero idle cost.
+// Fastfetch-style host info for Start Menu (OS, kernel, WM, packages, uptime).
 Singleton {
     id: root
 
@@ -23,33 +21,34 @@ Singleton {
     property string _packages: ""
     property string _uptime: ""
     property bool _staticLoaded: false
+    property bool _uptimeReady: false
 
     function refresh() {
         if (!root._staticLoaded && !staticProc.running)
             staticProc.running = true;
-        uptimeFile.reload();
+        if (!root._uptimeReady) root._uptimeReady = true;
+        else uptimeFile.reload();
     }
 
     function _parseStatic(text) {
+        let parsedAny = false;
         for (const raw of String(text ?? "").split("\n")) {
             const idx = raw.indexOf("=");
-            if (idx <= 0)
-                continue;
+            if (idx <= 0) continue;
             const k = raw.slice(0, idx).trim();
             const v = raw.slice(idx + 1).trim();
-            if (k === "USERHOST" && v !== "") root._userHost = v;
+            if (k === "USERHOST" && v !== "") { root._userHost = v; parsedAny = true; }
             else if (k === "OS" && v !== "") root._os = v;
-            else if (k === "KERNEL" && v !== "") root._kernel = v;
+            else if (k === "KERNEL" && v !== "") { root._kernel = v; parsedAny = true; }
             else if (k === "WM" && v !== "") root._wm = v;
             else if (k === "PKGS" && v !== "") root._packages = v;
         }
-        root._staticLoaded = true;
+        if (parsedAny) root._staticLoaded = true;
     }
 
     function _parseUptime(text) {
         const secs = Math.floor(parseFloat(String(text ?? "").trim().split(/\s+/)[0]) || 0);
-        if (secs <= 0)
-            return;
+        if (secs <= 0) return;
         const d = Math.floor(secs / 86400);
         const h = Math.floor((secs % 86400) / 3600);
         const m = Math.floor((secs % 3600) / 60);
@@ -60,18 +59,17 @@ Singleton {
         root._uptime = parts.join(" ");
     }
 
-    // In-process /proc/uptime read (zero forks on every Start Menu reopen).
     FileView {
         id: uptimeFile
-        path: "/proc/uptime"
+        path: root._uptimeReady ? "/proc/uptime" : ""
         printErrors: false
         onLoaded: root._parseUptime(uptimeFile.text())
     }
 
-    // Runs once per session on first Start Menu open.
     Process {
         id: staticProc
         command: ["sh", "-c",
+            "run_to() { if command -v timeout >/dev/null 2>&1; then timeout \"$@\"; else shift; \"$@\"; fi; }; " +
             "u=\"${USER:-$(id -un 2>/dev/null || echo user)}\"; " +
             "h=\"$(cat /etc/hostname 2>/dev/null || uname -n 2>/dev/null || echo linux)\"; " +
             "printf 'USERHOST=%s@%s\\n' \"$u\" \"$h\"; " +
@@ -80,7 +78,7 @@ Singleton {
             "printf 'KERNEL=%s\\n' \"$(uname -r 2>/dev/null || true)\"; " +
             "wm='MangoWM'; " +
             "if command -v mmsg >/dev/null 2>&1; then " +
-            "  v=\"$(timeout 1 mmsg get version 2>/dev/null | sed -n 's/.*\"version\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' | head -n1)\"; " +
+            "  v=\"$(run_to 1 mmsg get version 2>/dev/null | sed -n 's/.*\"version\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' | head -n1)\"; " +
             "  [ -n \"$v\" ] && wm=\"MangoWM $v\"; " +
             "fi; " +
             "printf 'WM=%s\\n' \"$wm\"; " +
@@ -94,16 +92,16 @@ Singleton {
             "  add_pkg \"$(rpm -qa 2>/dev/null | wc -l)\" rpm; " +
             "fi; " +
             "if command -v flatpak >/dev/null 2>&1; then " +
-            "  add_pkg \"$(flatpak list --app --columns=application 2>/dev/null | wc -l)\" flatpak; " +
+            "  add_pkg \"$(run_to 2 flatpak list --app --columns=application 2>/dev/null | wc -l)\" flatpak; " +
             "fi; " +
             "if command -v snap >/dev/null 2>&1; then " +
-            "  add_pkg \"$(snap list 2>/dev/null | awk 'NR>1{c++}END{print c+0}')\" snap; " +
+            "  add_pkg \"$(run_to 2 snap list 2>/dev/null | awk 'NR>1{c++}END{print c+0}')\" snap; " +
             "fi; " +
             "if command -v brew >/dev/null 2>&1; then " +
-            "  add_pkg \"$(brew list -1 2>/dev/null | wc -l)\" brew; " +
+            "  add_pkg \"$(run_to 2 brew list -1 2>/dev/null | wc -l)\" brew; " +
             "fi; " +
             "if command -v nix-store >/dev/null 2>&1; then " +
-            "  add_pkg \"$(nix-store -q --requisites /run/current-system/sw \"$HOME/.nix-profile\" 2>/dev/null | sort -u | wc -l)\" nix; " +
+            "  add_pkg \"$(run_to 2 nix-store -q --requisites /run/current-system/sw \"$HOME/.nix-profile\" 2>/dev/null | sort -u | wc -l)\" nix; " +
             "fi; " +
             "[ -n \"$pkgs\" ] && printf 'PKGS=%s\\n' \"$pkgs\""
         ]

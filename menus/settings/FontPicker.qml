@@ -32,27 +32,29 @@ ColumnLayout {
         root.expanded = false;
     }
 
+    function _syncHighlight(center) {
+        if (!root.expanded) return;
+        const idx = root.query === "" ? Math.max(0, root.matches.indexOf(root.current)) : 0;
+        root.highlighted = idx;
+        if (center)
+            Qt.callLater(() => { if (root && root.expanded && list) list.positionViewAtIndex(root.highlighted, ListView.Center); });
+    }
+
     spacing: 4
     Layout.fillWidth: true
 
+    onFamiliesChanged: if (root.expanded && root.query === "") root._syncHighlight(true)
     onExpandedChanged: {
         if (!root.expanded) { FontService.releaseList(); return; }
         FontService.ensureLoaded();
         search.clear();
-        root.highlighted = Math.max(0, root.matches.indexOf(root.current));
-        Qt.callLater(() => {
-            if (!root || !root.expanded) return;
-            list.positionViewAtIndex(root.highlighted, ListView.Center);
-            search.focusInput();
-        });
+        root._syncHighlight(true);
+        Qt.callLater(() => { if (root && root.expanded && search) search.focusInput(); });
     }
     Component.onDestruction: if (root.expanded) FontService.releaseList()
     onQueryChanged: root.highlighted = 0
 
-    StyledText {
-        text: root.label
-        Layout.fillWidth: true
-    }
+    StyledText { text: root.label; Layout.fillWidth: true }
 
     // ── Closed state: current font + chevron ────────────────────
     Rectangle {
@@ -64,33 +66,24 @@ ColumnLayout {
         border.color: root.expanded ? Theme.badgeFill : Theme.border
 
         StyledText {
-            anchors.left: parent.left
-            anchors.right: chevron.left
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left; anchors.right: chevron.left; anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: Math.round(Theme.menuPadding * 0.7)
-            // Theme.fontFamily = the chosen font, or the fallback when it was rejected.
             text: root.current
             font.family: Theme.fontFamily
         }
         ThemedIcon {
             id: chevron
-            anchors.right: parent.right
-            anchors.rightMargin: Math.round(Theme.menuPadding * 0.6)
+            anchors.right: parent.right; anchors.rightMargin: Math.round(Theme.menuPadding * 0.6)
             anchors.verticalCenter: parent.verticalCenter
             name: "chevron-right"
             rotation: root.expanded ? -90 : 90
             color: Theme.textDim
             size: Math.round(Theme.menuIconSize * 0.8)
-
-            Behavior on rotation {
-                NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
-            }
+            Behavior on rotation { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
         }
         MouseArea {
             id: buttonMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: root.expanded = !root.expanded
         }
     }
@@ -101,14 +94,22 @@ ColumnLayout {
         visible: root.expanded
         placeholder: "Search " + root.families.length + " fonts…"
         onTextChanged: root.query = text
-        onMoveUp: root.highlighted = Math.max(0, root.highlighted - 1)
-        onMoveDown: root.highlighted = Math.max(0, Math.min(root.matches.length - 1, root.highlighted + 1))
+        onMoveUp: {
+            root.highlighted = Math.max(0, root.highlighted - 1);
+            list.positionViewAtIndex(root.highlighted, ListView.Contain);
+        }
+        onMoveDown: {
+            root.highlighted = Math.max(0, Math.min(root.matches.length - 1, root.highlighted + 1));
+            list.positionViewAtIndex(root.highlighted, ListView.Contain);
+        }
         onAccepted: root.choose(root.matches[root.highlighted] ?? search.text)
+        Keys.onEscapePressed: event => {
+            if (root.expanded) { root.expanded = false; event.accepted = true; }
+        }
     }
 
     ListView {
         id: list
-
         visible: root.expanded
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(root.matches.length, 7) * root.rowHeight
@@ -117,7 +118,6 @@ ColumnLayout {
         model: root.expanded ? root.matches : []
         currentIndex: root.highlighted
         highlightFollowsCurrentItem: false
-        onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
 
         delegate: Rectangle {
             id: row

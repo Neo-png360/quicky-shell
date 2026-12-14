@@ -24,8 +24,9 @@ PanelWindow {
     property bool centerX: false                          // horizontally centered below the bar
     property bool centered: false                         // middle of the screen (launcher)
     property bool dim: false                              // darken everything behind the panel
-    property int panelBorderWidth: Theme.thinBorderWidth  // 1 px max (0 when borders are off)
+    property int panelBorderWidth: Theme.thinBorderWidth
     property bool showFooter: false
+    property bool handlesTab: false
     default property alias content: column.data
     property alias footer: footerCol.data
 
@@ -35,12 +36,11 @@ PanelWindow {
     readonly property bool _dockCutout: popup.isOpen && !popup.dim && popup.screenName !== ""
                                         && DockService.shownOnScreen(popup.screenName)
 
-    function toggle() { PopupService.toggle(menuId); }
-    function open() { PopupService.open(menuId); }
+    function toggle() { if (menuId !== "") PopupService.toggle(menuId); }
+    function open() { if (menuId !== "") PopupService.open(menuId); }
     function close() { PopupService.closeIf(menuId); }
     function focusPanel() { panel.forceActiveFocus(); }
 
-    // Anchor position in screen coordinates (the bar spans the full screen width).
     property real _anchorLeft: 0
     property real _anchorWidth: 0
     function _place() {
@@ -49,8 +49,11 @@ PanelWindow {
         popup._anchorWidth = popup.anchorItem.width;
     }
     onAnchorItemChanged: if (popup.isOpen) popup._place()
+    readonly property real _clampedWidth: popup.width > 0
+        ? Math.min(popup.panelWidth, Math.max(200, popup.width - Theme.edgeMargin * 2))
+        : popup.panelWidth
     readonly property real _panelX: {
-        const w = popup.width, pw = popup.panelWidth, m = Theme.edgeMargin;
+        const w = popup.width, pw = popup._clampedWidth, m = Theme.edgeMargin;
         let x;
         if (popup.centered || popup.centerX) x = (w - pw) / 2;
         else if (popup.align === Qt.AlignLeft) x = popup._anchorLeft - Theme.islandPadding;
@@ -64,7 +67,6 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     visible: false
-    // Area below the bar takes input while open, minus the bottom App Dock pill when visible.
     mask: Region {
         item: popup.isOpen ? catcher : null
         Region {
@@ -79,7 +81,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-menu"
     WlrLayershell.keyboardFocus: popup.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    BackgroundEffect.blurRegion: Theme.menuFrosted && popup.visible ? blurRegion : null
+    BackgroundEffect.blurRegion: Theme.menuFrosted && popup.visible && panel.openProgress > 0.05 ? blurRegion : null
 
     Region { id: blurRegion; item: bg; Region { item: footerBg.visible ? footerBg : null } }
 
@@ -100,6 +102,7 @@ PanelWindow {
     }
 
     Component.onCompleted: if (popup.isOpen) popup._syncOpen()
+    Component.onDestruction: PopupService.closeIf(popup.menuId)
     onIsOpenChanged: popup._syncOpen()
 
     NumberAnimation { id: openAnim; target: panel; property: "openProgress"; to: 1; duration: Theme.durNormal; easing.type: Theme.easing }
@@ -122,13 +125,17 @@ PanelWindow {
 
         property real openProgress: 0
 
+        readonly property int footerPad: Math.round(Theme.menuPadding * 0.7)
         readonly property real naturalHeight: column.implicitHeight + Theme.menuPadding * 2
         readonly property real bottomPad: popup._dockCutout ? DockService.reservedBottom : Theme.menuGap * 2
         readonly property real footerNatural: popup.showFooter && footerCol.implicitHeight > 0
-            ? footerCol.implicitHeight + Math.round(Theme.menuPadding * 1.4) : 0
+            ? footerCol.implicitHeight + footerPad * 2 : 0
         readonly property real availH: popup.height > 0 ? Math.max(0, popup.height - y - bottomPad) : naturalHeight + footerNatural + Theme.menuSpacing
+        readonly property real reservedFooter: footerNatural > 0
+            ? Math.min(footerNatural, Math.max(Math.round(64 * Theme.fontScale), Math.round(availH * 0.45))) + Theme.menuSpacing
+            : 0
         readonly property real mainHeight: popup.height > 0
-            ? Math.max(0, Math.min(naturalHeight, availH - (footerNatural > 0 ? Math.min(footerNatural, Math.round(64 * Theme.fontScale)) + Theme.menuSpacing : 0)))
+            ? Math.max(0, Math.min(naturalHeight, availH - reservedFooter))
             : naturalHeight
         readonly property real footerHeight: footerNatural > 0
             ? Math.max(0, Math.min(footerNatural, availH - mainHeight - Theme.menuSpacing)) : 0
@@ -136,7 +143,7 @@ PanelWindow {
         x: popup._panelX
         y: popup.centered ? Math.round(Math.max(popup.barBottom + popup.topOffset, popup.height * 0.22))
                           : popup.barBottom + popup.topOffset
-        width: popup.panelWidth
+        width: popup._clampedWidth
         height: mainHeight + (footerHeight > 0 ? Theme.menuSpacing + footerHeight : 0)
         opacity: openProgress
         scale: 0.96 + 0.04 * openProgress
@@ -144,15 +151,16 @@ PanelWindow {
         layer.enabled: openProgress > 0 && openProgress < 1
         focus: true
         Keys.onEscapePressed: popup.close()
-        Keys.onTabPressed: event => { event.accepted = true; popup.tabRequested(false); }
-        Keys.onBacktabPressed: event => { event.accepted = true; popup.tabRequested(true); }
+        Keys.onTabPressed: event => { if (popup.handlesTab) { event.accepted = true; popup.tabRequested(false); } }
+        Keys.onBacktabPressed: event => { if (popup.handlesTab) { event.accepted = true; popup.tabRequested(true); } }
         transform: Translate { y: (1 - panel.openProgress) * -10 }
 
         Rectangle {
             id: bg
             width: panel.width; height: panel.mainHeight; radius: Theme.menuRadius
             color: Theme.menuBg; border.width: popup.panelBorderWidth; border.color: Theme.menuBorder
-            Behavior on color { ColorAnimation { duration: Theme.durNormal } }
+            clip: true
+            Behavior on color { enabled: Theme.animEnabled; ColorAnimation { duration: Theme.durNormal } }
             FrostSheen { strength: Theme.menuFrostStrength }
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
             ColumnLayout {
@@ -169,13 +177,13 @@ PanelWindow {
             width: panel.width; height: panel.footerHeight; radius: Theme.menuRadius
             color: Theme.menuBg; border.width: popup.panelBorderWidth; border.color: Theme.menuBorder
             clip: true
-            Behavior on color { ColorAnimation { duration: Theme.durNormal } }
+            Behavior on color { enabled: Theme.animEnabled; ColorAnimation { duration: Theme.durNormal } }
             FrostSheen { strength: Theme.menuFrostStrength }
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
             ColumnLayout {
                 id: footerCol
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: Math.round(Theme.menuPadding * 0.7); spacing: Theme.menuSpacing
+                anchors.margins: panel.footerPad; spacing: Theme.menuSpacing
             }
         }
     }

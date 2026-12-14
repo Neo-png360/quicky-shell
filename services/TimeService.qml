@@ -10,7 +10,7 @@ Singleton {
     id: root
 
     readonly property date now: clock.date
-    readonly property bool _needSeconds: String(ConfigService.options.clockFormat ?? "").indexOf("s") >= 0
+    readonly property bool _needSeconds: String(ConfigService.options.clockFormat ?? "").replace(/'[^']*'/g, "").indexOf("s") >= 0
 
     function format(fmt) {
         return Qt.formatDateTime(root.now, fmt);

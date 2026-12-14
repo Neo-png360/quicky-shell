@@ -53,13 +53,14 @@ Singleton {
 
     function idsForScreen(screenName) {
         void root._structRev;
-        return root._screenIds[screenName] ?? [];
+        return (screenName && Object.prototype.hasOwnProperty.call(root._screenIds, screenName))
+            ? root._screenIds[screenName] : [];
     }
     function hasWidgetsOnScreen(screenName) { return idsForScreen(screenName).length > 0; }
 
     function widgetById(id) {
         void root._rev;
-        return root._byId[id] ?? null;
+        return (id && Object.prototype.hasOwnProperty.call(root._byId, id)) ? root._byId[id] : null;
     }
 
     function firstOfType(type) {
@@ -81,11 +82,11 @@ Singleton {
 
     function _commit(next, immediate) {
         ConfigService.set("desktopWidgets", next);
-        if (immediate)
-            ConfigService.saveNow();
+        if (immediate) ConfigService.saveNow();
     }
 
     function _update(id, patchFn, immediate) {
+        if (!id || !Object.prototype.hasOwnProperty.call(root._byId, id)) return;
         _commit(root.items.map(w => w.id === id ? patchFn(Object.assign({}, w)) : Object.assign({}, w)), immediate);
     }
 
@@ -114,7 +115,7 @@ Singleton {
         const m = WidgetRegistry.meta(type);
         if (!m) return "";
         let n = 1;
-        while (root._byId[type + "-" + n]) n++;
+        while (Object.prototype.hasOwnProperty.call(root._byId, type + "-" + n)) n++;
         const id = type + "-" + n;
         const next = root.items.map(w => Object.assign({}, w));
         next.push({ id: id, type: type, screen: String(screen ?? "").trim(),
@@ -124,13 +125,18 @@ Singleton {
     }
 
     function setTypeEnabled(type, on) {
-        const existing = firstOfType(type);
-        if (existing) setWidgetEnabled(existing.id, on);
-        else if (on) addWidget(type, "");
-    }
-
-    function removeWidget(id) {
-        _commit(root.items.filter(w => w.id !== id).map(w => Object.assign({}, w)), true);
+        const want = Boolean(on);
+        const matches = root.items.filter(w => w.type === type);
+        if (matches.length === 0) {
+            if (want) addWidget(type, "");
+            return;
+        }
+        if (want) {
+            setWidgetEnabled(matches[0].id, true);
+        } else {
+            _commit(root.items.map(w => w.type === type
+                ? Object.assign({}, w, { enabled: false }) : Object.assign({}, w)), true);
+        }
     }
 
     function resetWidget(id) {

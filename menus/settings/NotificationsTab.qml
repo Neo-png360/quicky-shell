@@ -21,7 +21,7 @@ ColumnLayout {
         SwitchRow {
             label: "Show notifications"
             description: "Only one notification daemon can run: turn this off to keep mako / dunst / "
-                         + "noctalia's popups instead."
+                         + "another daemon's popups instead."
             checked: tab.o.notificationsEnabled
             onToggled: c => ConfigService.set("notificationsEnabled", c)
         }
@@ -97,7 +97,7 @@ ColumnLayout {
         StyledText {
             Layout.fillWidth: true
             text: "If the test shows another app's popup, that daemon still owns notifications "
-                  + "(e.g. run `pkill noctalia`); the bar takes over as soon as it quits."
+                  + "(e.g. stop mako or dunst); the bar takes over as soon as it quits."
             dim: true
             wrapMode: Text.WordWrap
             font.pixelSize: Theme.menuFontSizeSmall

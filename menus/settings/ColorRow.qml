@@ -21,20 +21,25 @@ ColumnLayout {
     property real hue: 0
     property real sat: 0
     property real val: 0
-    readonly property color preview: Qt.hsva(hue, sat, val, 1)
+    property real alpha: 1
+    readonly property color preview: Qt.hsva(hue, sat, val, alpha)
 
-    function hexOf(c) {
+    function hexOf(c, forceAlpha) {
         const ch = x => Math.round(x * 255).toString(16).padStart(2, "0");
-        return ("#" + ch(c.r) + ch(c.g) + ch(c.b)).toUpperCase();
+        const includeAlpha = forceAlpha !== undefined
+            ? forceAlpha
+            : (root.current.replace(/^#/, "").length === 8 || c.a < 0.999);
+        return ("#" + (includeAlpha ? ch(c.a) : "") + ch(c.r) + ch(c.g) + ch(c.b)).toUpperCase();
     }
 
-    // Pull H/S/V from the stored color unless it is the one the picker just produced.
+    // Pull H/S/V/A from the stored color unless it is the one the picker just produced.
     function syncPicker() {
-        if (hexOf(preview) === hexOf(currentColor))
+        if (hexOf(preview, true) === hexOf(currentColor, true))
             return;
         hue = Math.max(0, currentColor.hsvHue);   // -1 for achromatic colors
         sat = currentColor.hsvSaturation;
         val = currentColor.hsvValue;
+        alpha = currentColor.a;
     }
 
     // Skip no-op writes: setColor would still flip the preset to "Custom".

@@ -34,13 +34,15 @@ Scope {
     onPollStateChanged: if (pollState) refreshState()
     onBackendChanged: {
         _gen++;
+        throttle.stop(); _pending = -1;
         const busy = stateProc.running || nameProc.running || listProc.running;
         if (stateProc.running) stateProc.running = false;
         if (nameProc.running) nameProc.running = false;
         if (listProc.running) listProc.running = false;
+        nameProc.wantRetry = false; listProc.wantRetry = false;
         failed = false; failStreak = 0; _hasName = false; _warned = false;
         deviceName = placeholderName; devices = []; _lastDevicesSig = "";
-        if (pollState) refreshState();
+        if (active) refreshState();
         if (pollName) { refreshName(); refreshDevices(); }
         if (busy && active) settle.restart();
     }
@@ -78,7 +80,7 @@ Scope {
     function _run(proc, cmd) {
         if (!active || proc.running) return;
         proc.gen = ch._gen; proc.command = cmd;
-        if (proc === stateProc) { stateProc.code = -1; stateProc.outText = null; }
+        if (proc === stateProc) { stateProc.exited = false; stateProc.began = false; stateProc.code = 0; stateProc.outText = null; }
         proc.running = true;
     }
 
@@ -101,9 +103,9 @@ Scope {
     }
 
     function _finishState() {
-        if (stateProc.gen !== ch._gen || stateProc.code < 0 || stateProc.outText === null) return;
+        if (stateProc.gen !== ch._gen || !stateProc.exited || stateProc.outText === null) return;
         const code = stateProc.code, text = stateProc.outText;
-        stateProc.code = -1; stateProc.outText = null;
+        stateProc.exited = false; stateProc.outText = null;
         if (code !== 0) { ch._noteFail("exit " + code); return; }
         const st = Cmd.parseState(backend, text);
         if (!st) { ch._noteFail("unparsed output"); return; }
@@ -128,32 +130,25 @@ Scope {
     }
 
     Process {
-        id: stateProc
-        property int gen: 0
-        property int code: -1
-        property var outText: null
+        id: stateProc; property int gen: 0; property int code: 0; property bool exited: false; property bool began: false; property var outText: null
         environment: ch._env
         stdout: StdioCollector { onStreamFinished: { stateProc.outText = this.text; ch._finishState(); } }
         stderr: StdioCollector { onStreamFinished: if (stateProc.gen === ch._gen) ch._warnOnce(String(this.text || "").trim()) }
-        onExited: (exitCode, exitStatus) => { stateProc.code = exitCode; ch._finishState(); }
+        onStarted: stateProc.began = true
+        onRunningChanged: if (!running && !began && stateProc.gen === ch._gen) ch._noteFail("failed to start")
+        onExited: (exitCode, exitStatus) => { stateProc.code = exitStatus === 0 ? exitCode : 1; stateProc.exited = true; ch._finishState(); }
     }
-
     Process {
-        id: nameProc
-        property int gen: 0
-        environment: ch._env
+        id: nameProc; property int gen: 0; property bool wantRetry: false; environment: ch._env
         stdout: StdioCollector { onStreamFinished: if (nameProc.gen === ch._gen) ch._applyName(this.text) }
+        onRunningChanged: if (!running && wantRetry) { wantRetry = false; if (ch.pollName) ch.refreshName(); }
     }
-
     Process {
-        id: listProc
-        property int gen: 0
-        environment: ch._env
+        id: listProc; property int gen: 0; property bool wantRetry: false; environment: ch._env
         stdout: StdioCollector { onStreamFinished: if (listProc.gen === ch._gen) ch._applyDevices(this.text) }
         stderr: StdioCollector { onStreamFinished: if (listProc.gen === ch._gen) ch._warnOnce(String(this.text || "").trim()) }
-        onExited: (exitCode, exitStatus) => {
-            if (listProc.gen === ch._gen && exitCode !== 0) ch._warnOnce("list exit " + exitCode);
-        }
+        onExited: exitCode => { if (listProc.gen === ch._gen && exitCode !== 0) ch._warnOnce("list exit " + exitCode); }
+        onRunningChanged: if (!running && wantRetry) { wantRetry = false; if (ch.pollName) ch.refreshDevices(); }
     }
 
     Timer {
@@ -184,10 +179,10 @@ Scope {
     Timer {
         interval: 15000; repeat: true; running: ch.active && ch.pollName
         onTriggered: {
-            if (nameProc.running) { nameProc.gen = -1; nameProc.signal(9); }
-            if (listProc.running) { listProc.gen = -1; listProc.signal(9); }
-            ch.refreshName();
-            ch.refreshDevices();
+            if (nameProc.running) { nameProc.gen = -1; nameProc.wantRetry = true; nameProc.signal(9); }
+            else ch.refreshName();
+            if (listProc.running) { listProc.gen = -1; listProc.wantRetry = true; listProc.signal(9); }
+            else ch.refreshDevices();
         }
     }
 }

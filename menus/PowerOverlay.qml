@@ -57,7 +57,7 @@ DropdownPopup {
     }
     onVisibleChanged: {
         if (root.visible)
-            Qt.callLater(() => keyHost.forceActiveFocus());
+            Qt.callLater(() => { if (root && keyHost) keyHost.forceActiveFocus(); });
     }
 
     Timer {
@@ -158,7 +158,12 @@ DropdownPopup {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: root.selected = tile.index
+                            onEntered: {
+                                if (root.selected !== tile.index) {
+                                    root.selected = tile.index;
+                                    root.disarm();
+                                }
+                            }
                             onClicked: root.activate(tile.index)
                         }
                     }

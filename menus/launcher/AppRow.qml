@@ -29,6 +29,7 @@ Rectangle {
         spacing: Theme.menuSpacing
 
         Item {
+            id: iconBox
             implicitWidth: Math.round(Theme.menuIconSize * 1.4)
             implicitHeight: implicitWidth
 
@@ -37,8 +38,8 @@ Rectangle {
                 anchors.fill: parent
                 visible: root.iconSource !== "" && status === Image.Ready
                 source: root.iconSource
-                sourceSize.width: width * 2
-                sourceSize.height: height * 2
+                sourceSize.width: iconBox.implicitWidth * 2
+                sourceSize.height: iconBox.implicitHeight * 2
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: false

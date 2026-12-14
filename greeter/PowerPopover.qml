@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Bottom-left power button (matching sketch) with an upward themed menu
+// Bottom-left power button with an upward themed menu
 // offering Suspend, Reboot (2-click confirm), and Shut down (2-click confirm).
 Item {
     id: root
@@ -48,6 +48,8 @@ Item {
         color: GreeterTheme.panelBg
         border.width: GreeterTheme.thinBorder
         border.color: GreeterTheme.border
+
+        MouseArea { anchors.fill: parent }
 
         ColumnLayout {
             id: menuCol

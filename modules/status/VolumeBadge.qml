@@ -25,10 +25,12 @@ PillBadge {
     minWidth: Theme.iconSize + root.contentSpacing + Math.ceil(widest.advanceWidth) + root.hPadding * 2
 
     onClicked: event => {
-        if (event.button === Qt.LeftButton)
+        if (event.button === Qt.LeftButton) {
             menu.toggle();
-        else if (event.button === Qt.MiddleButton)
+        } else if (event.button === Qt.MiddleButton) {
             AudioService.toggleMute();
+            OsdService.show("volume", root.screenName);
+        }
     }
 
     onScrolled: wheel => {
