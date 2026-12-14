@@ -42,8 +42,9 @@ Rectangle {
 
     HoverHandler { id: cardHover }
 
-    NumberAnimation on remaining {
+    NumberAnimation {
         id: countdown
+        target: card; property: "remaining"
         running: card.timeout > 0
         paused: running && (cardHover.hovered || hover.containsMouse || closeMouse.containsMouse)
         from: 1; to: 0
