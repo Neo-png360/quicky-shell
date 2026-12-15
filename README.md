@@ -34,17 +34,23 @@ middle-click scrolling, English/Romanian date localization, and an optional blur
 - Optional: `greetd` if you choose to enable `#quicky` Login Manager during `install.sh` (or via `quicky greeter`), with optional auto-login & default user controls in Start Menu → Login.
 - Optional: `noto-fonts` (default font) and `fontconfig` (`fc-list` for Settings → Size → Font family).
 
-## Install (Arch, CachyOS and other Arch-based systems)
+## Install (Arch, CachyOS and other Arch-based systems — `experimental` branch)
 
 ```bash
-git clone https://github.com/Neo-png360/quicky-shell.git
+git clone -b experimental https://github.com/Neo-png360/quicky-shell.git
 cd quicky-shell
 bash install.sh
 ```
+
+Already have `#quicky` installed from `main`? Switch directly to `experimental` without re-cloning:
+```bash
+QUICKY_BRANCH=experimental quicky update
+```
+
 `install.sh` walks you through the setup interactively before making changes:
 1. scans your hardware (laptop vs desktop, NVIDIA GPU, PipeWire/PulseAudio, active Wi-Fi/network daemon) and checks dependencies (ignoring packages already installed), showing a clear plan of what will change;
 2. asks for your agreement before installing missing packages (`paru` / `yay` / `pacman`, all missing or required-only) and before copying files;
-3. installs `#quicky` to `~/.config/quickshell/quicky` (keeping `config.json` & custom `themes/*.json`, backing up any foreign config to `quicky.bak-<date>`), installs the `quicky` CLI on `PATH`, configures MangoWM autostart/keybinds + `xdg-desktop-portal-wlr` screensharing, optionally sets up `#quicky` Login Manager (`greetd`), and removes the downloaded source folder once done.
+3. installs `#quicky` to `~/.config/quickshell/quicky` (storing all user settings & custom themes in 1 file at `~/.config/quicky/config.json`, migrating any legacy config, and backing up any foreign config to `quicky.bak-<date>`), installs the `quicky` CLI on `PATH` (pinned to `experimental` for future `quicky update` runs), configures MangoWM autostart/keybinds + `xdg-desktop-portal-wlr` screensharing, optionally sets up `#quicky` Login Manager (`greetd`), and removes the downloaded source folder once done.
 
 Options: `--keep-source` (keep downloaded folder), `--required` (skip optional packages), `--deps-only`, `--check` (report only, change nothing),
 `--rebuild` (rebuild quickshell after a Qt update), `--laptop` / `--desktop`, `--greeter` (enable `#quicky` `greetd` login manager), `-y` / `--yes` (auto-accept prompts), `--no-color`. `INSTALL_DIR=/other/path bash install.sh` installs elsewhere.

@@ -986,7 +986,7 @@ section "3/4" "Installing Files & Launcher"
 repo_url="${QUICKY_REPO:-https://github.com/Neo-png360/quicky-shell}"
 repo_url="${repo_url%.git}"
 repo_branch="${QUICKY_BRANCH:-$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)}"
-[[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="main"
+[[ -z "$repo_branch" || "$repo_branch" == "HEAD" ]] && repo_branch="experimental"
 
 if [[ "$real_src" == "$real_dst" ]]; then
   ok_msg "Already running from $INSTALL_DIR: nothing to copy."
