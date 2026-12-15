@@ -17,7 +17,7 @@ middle-click scrolling, English/Romanian date localization, and an optional blur
 - Screen-sharing portals: `xdg-desktop-portal` + `xdg-desktop-portal-wlr` (installed by `install.sh` for Discord / browser / OBS screensharing on MangoWM, and intentionally kept on the system on uninstall)
 - Audio & per-app stream controls: `wireplumber` (`wpctl`), `pipewire-audio` (`libspa-bluez5.so` for Bluetooth headphones/speakers), and `pipewire-pulse` (`pactl` for per-application Volume & Microphone controls) — **or** `libpulse` + `pulseaudio-bluetooth` on native PulseAudio — auto-detected
 - Wi-Fi + ethernet icon: `networkmanager` (`nmcli`), `iwd` (`iwctl`), **or** `wpa_supplicant` (`wpa_cli`) — `install.sh` auto-detects your active Wi-Fi/network stack and configures `#quicky` to work alongside it (pairing `systemd-networkd` / `dhcpcd` setups with `iwd` when no Wi-Fi daemon is active); ethernet always works via sysfs
-- Brightness & battery (optional, laptops only): `brightnessctl` and `upower` (UPower daemon, DBus). `install.sh` skips both (and `tlp` / `tlp-pd`) on desktops.
+- Brightness & battery (optional, laptops only): `brightnessctl` and `upower` (UPower daemon, DBus). `install.sh` skips both (and `power-profiles-daemon`) on desktops.
 - Clipboard history (optional): `wl-clipboard` (`wl-paste` / `wl-copy`). Stores text and image history strictly in RAM (`tmpfs`, `$XDG_RUNTIME_DIR` / `/dev/shm`), so everything wipes automatically on reboot.
 - System tray: built in (DBus `StatusNotifierItem` via `Quickshell.Services.SystemTray`, no extra packages). Appears as a floating island next to workspace tags whenever background apps run a tray icon, and auto-hides when empty.
 - Screenshots (optional, installed by `install.sh` from Arch's official `extra` repo — no AUR needed): `grim` (capture), `slurp` (region picker), and `hyprpicker` (screen freeze during region selection, official-repo alternative to `wayfreeze`), plus `wl-clipboard` & `libnotify` for clipboard copy and thumbnail notifications. Optional annotation editor for `quicky screenshot edit`: `satty` or `swappy`.
@@ -27,7 +27,7 @@ middle-click scrolling, English/Romanian date localization, and an optional blur
   The GPU isn't queried while the driver has it powered down (it shows "off"), so the badge doesn't wake
   the dGPU. Once something else wakes it, raise the refresh interval in Settings → Features or turn the GPU badge off to save battery.
 - Bluetooth (optional): `bluez` + `bluez-utils` (`bluetoothctl`) with `bluetooth.service` running, plus `pipewire-audio` (`libspa-bluez5.so`) for A2DP/HFP Bluetooth audio outputs. `#quicky` stops HCI discovery before pairing/connecting and registers a BlueZ authorization agent so headphones pair, stay connected, and appear immediately as audio outputs.
-- Laptop power management (optional, laptops only): `tlp` + `tlp-pd` (`tlpctl`, replaces `power-profiles-daemon`; falls back to `powerprofilesctl` if already installed). `install.sh` auto-detects laptop vs desktop and skips it on desktops (`--laptop` / `--desktop` to override).
+- Laptop power profiles (optional, laptops only): `power-profiles-daemon` (`powerprofilesctl`). `install.sh` never installs TLP and never removes power-profiles-daemon: switching to TLP caused hard reboots on an NVIDIA hybrid laptop. If you installed TLP yourself, the bar uses `tlpctl` instead and the installer leaves it alone. `install.sh` auto-detects laptop vs desktop and skips it on desktops (`--laptop` / `--desktop` to override).
 - Rebuild Quickshell after Qt updates (`bash install.sh --rebuild`), or it may crash on Qt ABI mismatch.
 - Optional: `cava` for the live audio visualizer inside the Spotify popup & desktop widget.
 - Optional: `swaybg` for setting theme wallpapers from the Start Menu's Theme tab.
@@ -124,7 +124,7 @@ Volume, Wi-Fi, keyboard layout, and power run real commands by default (`liveAud
 | `liveNetwork` | `true` | auto-detects active Wi-Fi daemon: `nmcli` (NetworkManager), `iwctl` (iwd), or `wpa_cli` (wpa_supplicant) without conflicting with preinstalled daemons |
 | `liveLayout` | `true` | `mmsg dispatch switch_keyboard_layout,<n>` (n from 1) and `mmsg watch keyboardlayout` |
 | `livePower` | `true` | `cmdLock`, `cmdSuspend`, `cmdLogout`, `cmdReboot`, `cmdShutdown` (editable strings) |
-| — (always) | — | `tlpctl list/set` when `tlp` + `tlp-pd` are installed (or `powerprofilesctl` fallback; hidden on desktops) |
+| — (always) | — | `powerprofilesctl list/set` (or `tlpctl` if you installed TLP yourself; hidden on desktops) |
 | — (always) | — | Bluetooth via BlueZ DBus + `scripts/bt-helper.sh` agent (Start Menu Bluetooth tab or optional `bluetooth` bar badge) |
 
 The tags, active window and Spotify are always live: they use `mmsg watch all-monitors` and MPRIS.

@@ -24,6 +24,7 @@ Also read and update `CHANGELOG.md` on every change so other contributors and AI
 - **Multi-Monitor Isolation:** Instantiate one bar per screen via `Variants { model: Quickshell.screens }`. Pass `screen.name` to `TagBar` and `ActiveWindow` so each monitor displays its own MangoWM tags and focused client.
 - **Backends:** `AudioService`, `NetworkService`, `LayoutService` and `PowerService` run real commands when their `live*` flag is `true` (all four default to `true`) and fall back to inert local state when off or the tool is missing — never crash or spam on missing CLI tools. Never show fake data (e.g. invented Wi-Fi networks); show an empty/“off” state instead.
 - **Dependencies:** every external program the bar runs or needs (CLI tool, daemon, font, Qt module) MUST be listed in `install.sh` (`DEPS` array: req/opt, command, package, purpose) and in README "Requirements". Add it in the same change that starts using it.
+- **Never swap system daemons in the installer:** `install.sh` must not install TLP, and must not stop or remove `power-profiles-daemon` (or any other system service the user already runs). Replacing PPD with TLP on 2026-12-10 caused hard reboots on an NVIDIA hybrid laptop. Install missing packages only; never `pacman -R` anything.
 - **Workspace tags:** at most 9 (`MangoService.tagsForMonitor` clamps, settings slider is 1–9).
 
 ## Directory registration (learned on first run)

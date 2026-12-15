@@ -14,6 +14,15 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-15 — Claude: installer no longer replaces power-profiles-daemon with TLP (crash fix)
+- **Summary:**
+  - Since `1432956` (2026-12-10) `install.sh` stopped and force-removed `power-profiles-daemon` (`pacman -Rdd`) on laptops and installed `tlp` + `tlp-pd`. On the maintainer's ASUS TUF A15 (NVIDIA hybrid) that caused hard reboots within minutes of boot; booting a pre-TLP snapshot and removing TLP fixed it. Every `quicky update` would have reinstalled TLP.
+  - `install.sh` now installs/enables only `power-profiles-daemon` on laptops, never installs TLP and never removes power-profiles-daemon. If the user installed TLP themselves it is left alone (PPD is skipped since they conflict).
+  - `PowerProfileService` still reads `tlpctl` when TLP is present, otherwise `powerprofilesctl` (unchanged).
+- **Files:** `install.sh`, `README.md`, `CHANGELOG.md`.
+- **Status:** UNVERIFIED (not run); `bash -n install.sh` passes.
+- **Rule for contributors:** do not reintroduce TLP or any `pacman -R` of system power daemons in the installer.
+
 ### 2026-12-15 — Antigravity: Fix Wi-Fi connection across all daemons & add inline Wi-Fi password / "Add new network" prompt
 - **Summary:**
   - Fixed broken `--` argument before `nmcli`/`iwctl` subcommands in `services/network/NetworkCommands.js` and added `scripts/wifi-connect.sh` supporting saved profiles, open networks, password-protected networks, and hidden SSIDs across **NetworkManager (`nmcli`)**, **iwd (`iwctl` with `--passphrase` + `</dev/null`)**, and **wpa_supplicant (`wpa_cli`)** with passwords passed safely via `QUICKY_WIFI_PASS` env var.

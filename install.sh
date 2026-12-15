@@ -19,7 +19,7 @@
 #   bash install.sh --check         report system/dependencies & plan only, change nothing
 #   bash install.sh --rebuild       rebuild quickshell (fixes "built against Qt x but system has Qt y")
 #   bash install.sh --laptop        force laptop mode   (default: auto-detected from battery/chassis)
-#   bash install.sh --desktop       force desktop mode  (skips tlp, tlp-pd, brightnessctl, upower)
+#   bash install.sh --desktop       force desktop mode  (skips power-profiles-daemon, brightnessctl, upower)
 #   bash install.sh -y, --yes       non-interactive: auto-accept missing deps and installation
 #   bash install.sh --update        update mode (used by `quicky update`; skips file re-confirm)
 #   bash install.sh --greeter       also set up Quicky Login Manager (greetd) non-interactively
@@ -241,8 +241,7 @@ DEPS=(
   "alt|-|pulseaudio-bluetooth|Bluetooth audio module on native PulseAudio"
   "net_nm|nmcli|networkmanager|Wi-Fi + Ethernet daemon (auto-selected when no Wi-Fi daemon is active)"
   "net_iwd|iwctl|iwd|Wi-Fi daemon alongside systemd-networkd / dhcpcd"
-  "lap|tlp|tlp|laptop power management (better battery saving & AC performance)"
-  "lap|tlpctl|tlp-pd|TLP power profiles daemon (Power Saver / Balanced / Performance)"
+  "lap|powerprofilesctl|power-profiles-daemon|laptop power profiles (Power Saver / Balanced / Performance)"
   "lap|brightnessctl|brightnessctl|screen brightness badge/menu (laptops)"
   "lap|upower|upower|laptop battery badge (UPower daemon over DBus)"
   "nv|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
@@ -563,7 +562,13 @@ for entry in "${DEPS[@]}"; do
   skip_reason=""
   if (( ! ok )); then
     case "$kind" in
-      lap) (( ! IS_LAPTOP )) && skip_reason="skipped: desktop" ;;
+      lap)
+        if (( ! IS_LAPTOP )); then
+          skip_reason="skipped: desktop"
+        elif [[ "$pkg" == "power-profiles-daemon" ]] && have_pkg tlp; then
+          skip_reason="skipped: TLP installed (left as is)"
+        fi
+        ;;
       nv)  (( ! HAS_NVIDIA )) && skip_reason="skipped: no NVIDIA GPU" ;;
       pw)  (( NATIVE_PA_ONLY )) && skip_reason="skipped: native PulseAudio active" ;;
       net_nm)
@@ -681,9 +686,6 @@ else
       "$C_YELLOW" "$SYM_BULLET" "$C_RESET" "$p" "$C_YELLOW" "$C_RESET" "${pkg_desc[$p]:-}"
   done
   printf '     %sCommand:%s %s %s\n' "$C_DIM" "$C_RESET" "${PM[*]}" "${cand_all[*]}"
-  if (( IS_LAPTOP )) && have_pkg power-profiles-daemon && [[ " ${cand_all[*]} " == *" tlp"* ]]; then
-    printf '     %sNote:%s power-profiles-daemon will be stopped & replaced by tlp + tlp-pd.\n' "$C_YELLOW" "$C_RESET"
-  fi
 fi
 
 if (( COPY_FILES )); then
@@ -825,20 +827,6 @@ if (( ${#chosen_pkgs[@]} > 0 )); then
     info "Install these packages as root: pacman -S --needed ${chosen_pkgs[*]}"
     pkg_rc=127
   else
-    if (( IS_LAPTOP )) && [[ " ${chosen_pkgs[*]} " == *" tlp"* ]]; then
-      if [[ -d /run/systemd/system ]]; then
-        if systemctl is-enabled --quiet power-profiles-daemon.service 2>/dev/null \
-           || systemctl is-active --quiet power-profiles-daemon.service 2>/dev/null; then
-          info "Stopping power-profiles-daemon before installing TLP (tlp + tlp-pd)..."
-          sudo systemctl disable --now power-profiles-daemon.service 2>/dev/null || true
-        fi
-      fi
-      # tlp-pd conflicts with power-profiles-daemon; remove PPD first so non-interactive install succeeds.
-      if [[ " ${chosen_pkgs[*]} " == *" tlp-pd"* ]] && have_pkg power-profiles-daemon; then
-        info "Removing conflicting power-profiles-daemon package before installing tlp-pd..."
-        sudo pacman -Rdd --noconfirm power-profiles-daemon 2>/dev/null || true
-      fi
-    fi
     info "Running: ${PM[*]} ${chosen_pkgs[*]}"
     "${PM[@]}" "${chosen_pkgs[@]}" || pkg_rc=$?
   fi
@@ -888,21 +876,16 @@ fi
 
 # ── Services & Quickshell runtime check ─────────────────────────
 if [[ -d /run/systemd/system ]]; then
-  if (( IS_LAPTOP )) && have_pkg tlp; then
-    need_tlp_svcs=()
-    systemctl is-enabled --quiet tlp.service 2>/dev/null || need_tlp_svcs+=("tlp.service")
-    if have_pkg tlp-pd && ! systemctl is-enabled --quiet tlp-pd.service 2>/dev/null; then
-      need_tlp_svcs+=("tlp-pd.service")
-    fi
-    if (( ${#need_tlp_svcs[@]} > 0 )); then
-      if (( YES )) || { [[ -t 0 ]] && ask_yn "Enable and start TLP power management (${need_tlp_svcs[*]}) now?" "y"; }; then
-        for svc in "${need_tlp_svcs[@]}"; do
-          if sudo systemctl enable --now "$svc"; then
-            newly_enabled_svcs+=("$svc")
-          else
-            warn "Could not enable $svc."
-          fi
-        done
+  # Power profiles: power-profiles-daemon only. The installer must NEVER install TLP or remove
+  # power-profiles-daemon: switching this laptop (ASUS TUF A15, NVIDIA hybrid) to TLP + tlp-pd on
+  # 2026-12-10 caused hard reboots within minutes of boot until TLP was removed again.
+  if (( IS_LAPTOP )) && have_pkg power-profiles-daemon && ! have_pkg tlp \
+     && ! systemctl is-enabled --quiet power-profiles-daemon.service 2>/dev/null; then
+    if (( YES )) || { [[ -t 0 ]] && ask_yn "Enable and start power-profiles-daemon now?" "y"; }; then
+      if sudo systemctl enable --now power-profiles-daemon.service; then
+        newly_enabled_svcs+=("power-profiles-daemon.service")
+      else
+        warn "Could not enable power-profiles-daemon.service."
       fi
     fi
   fi
