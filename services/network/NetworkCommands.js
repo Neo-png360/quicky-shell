@@ -144,9 +144,10 @@ function scanCmd(backend, dev) {
 
 function connectCmd(backend, dev, ssid) {
     if (backend === "nm")
-        return ["nmcli", "--", "device", "wifi", "connect", ssid];
+        return dev ? ["nmcli", "device", "wifi", "connect", ssid, "ifname", dev]
+                   : ["nmcli", "device", "wifi", "connect", ssid];
     if (backend === "iwd" && dev)
-        return ["iwctl", "--", "station", dev, "connect", ssid];
+        return ["iwctl", "station", dev, "connect", ssid];
     if (backend === "wpa" && dev)
         return ["sh", "-c",
             "id=$(wpa_cli -i \"$1\" list_networks 2>/dev/null | awk -F '\\t' -v s=\"$2\" 'NR>1 && $2==s {print $1; exit}'); "
@@ -157,10 +158,10 @@ function connectCmd(backend, dev, ssid) {
 
 function disconnectCmd(backend, dev, ssid) {
     if (backend === "nm")
-        return dev ? ["nmcli", "--", "device", "disconnect", dev]
-                   : ["nmcli", "--", "connection", "down", "id", ssid];
+        return dev ? ["nmcli", "device", "disconnect", dev]
+                   : ["nmcli", "connection", "down", "id", ssid];
     if (backend === "iwd" && dev)
-        return ["iwctl", "--", "station", dev, "disconnect"];
+        return ["iwctl", "station", dev, "disconnect"];
     if (backend === "wpa" && dev)
         return ["wpa_cli", "-i", dev, "disconnect"];
     return [];

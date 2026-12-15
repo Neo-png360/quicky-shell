@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 import "../components"
+import "network"
 
 // Network panel:
 //   1. Top connection banner (Ethernet or active Wi-Fi status)
-//   2. Wi-Fi toggle & networks card (networks list when Wi-Fi is on, or "Wi-Fi is off")
+//   2. Wi-Fi toggle, inline connect/add-network prompt & networks card
 DropdownPopup {
     id: root
 
@@ -21,9 +22,7 @@ DropdownPopup {
         : NetworkService.connected ? (NetworkService.ssid + " · " + NetworkService.strength + "%")
         : "Not connected"
 
-    function iconFor(strength) {
-        return strength >= 50 ? "wifi" : "wifi-low";
-    }
+    function iconFor(strength) { return strength >= 50 ? "wifi" : "wifi-low"; }
 
     function _hold(on) {
         if (on === root._holding) return;
@@ -68,33 +67,19 @@ DropdownPopup {
             Layout.fillWidth: true
             spacing: Math.round(Theme.menuSpacing * 0.6)
 
-            ThemedIcon {
-                name: "wifi-off"
-                color: Theme.textDim
-                size: Theme.menuIconSize
-            }
-            StyledText {
-                Layout.fillWidth: true
-                dim: true
-                text: "Wi-Fi is off"
-            }
+            ThemedIcon { name: "wifi-off"; color: Theme.textDim; size: Theme.menuIconSize }
+            StyledText { Layout.fillWidth: true; dim: true; text: "Wi-Fi is off" }
         }
 
         StyledText {
             visible: NetworkService.conflictWarning !== ""
-            Layout.fillWidth: true
-            text: NetworkService.conflictWarning
-            color: Theme.urgent
-            wrapMode: Text.WordWrap
-            font.pixelSize: Theme.menuFontSizeSmall
+            Layout.fillWidth: true; text: NetworkService.conflictWarning
+            color: Theme.urgent; wrapMode: Text.WordWrap; font.pixelSize: Theme.menuFontSizeSmall
         }
 
         StyledText {
             visible: !NetworkService.wifiEnabled && NetworkService.conflictWarning === ""
-            Layout.fillWidth: true
-            dim: true
-            wrapMode: Text.WordWrap
-            font.pixelSize: Theme.menuFontSizeSmall
+            Layout.fillWidth: true; dim: true; wrapMode: Text.WordWrap; font.pixelSize: Theme.menuFontSizeSmall
             text: !NetworkService.live ? "Wi-Fi is off by default — toggle above or enable in Settings → System"
                 : NetworkService.backend === "none" ? "No active Wi-Fi daemon detected (NetworkManager, iwd, or wpa_supplicant)"
                 : "Backend: " + NetworkService.backendLabel
@@ -111,29 +96,46 @@ DropdownPopup {
             }
         }
 
+        WifiConnectPrompt { visible: NetworkService.wifiEnabled && NetworkService.promptOpen }
+
+        StyledText {
+            visible: NetworkService.wifiEnabled && !NetworkService.promptOpen && NetworkService.lastError !== ""
+            Layout.fillWidth: true; text: NetworkService.lastError
+            color: Theme.urgent; wrapMode: Text.WordWrap; font.pixelSize: Theme.menuFontSizeSmall
+        }
+
         Repeater {
             model: NetworkService.wifiEnabled ? root.shownNetworks : []
 
             delegate: MenuButton {
                 required property var modelData
+                readonly property bool isConnecting: NetworkService.connectingSsid === modelData.ssid
 
                 Layout.fillWidth: true
                 icon: root.iconFor(modelData.strength)
                 text: modelData.ssid
-                trailingText: modelData.strength + "%"
+                trailingText: isConnecting ? "Connecting…" : (modelData.strength + "%")
                 trailingIcon: modelData.secure ? "lock" : ""
                 highlighted: modelData.active
                 enabled: !NetworkService.busy
-                onClicked: if (!modelData.active) NetworkService.connect(modelData.ssid)
+                onClicked: if (!modelData.active) NetworkService.connect(modelData.ssid, modelData.secure)
             }
         }
 
         StyledText {
             visible: NetworkService.wifiEnabled && root.shownNetworks.length === 0
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
             text: NetworkService.scanning ? "Scanning…" : "No networks found"
             dim: true
+        }
+
+        MenuButton {
+            visible: NetworkService.wifiEnabled && !NetworkService.promptOpen
+            Layout.fillWidth: true
+            icon: "wifi"
+            text: "Add new network…"
+            enabled: !NetworkService.busy
+            onClicked: NetworkService.openPrompt("", true)
         }
 
         MenuButton {

@@ -14,6 +14,14 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-15 — Antigravity: Fix Wi-Fi connection across all daemons & add inline Wi-Fi password / "Add new network" prompt
+- **Summary:**
+  - Fixed broken `--` argument before `nmcli`/`iwctl` subcommands in `services/network/NetworkCommands.js` and added `scripts/wifi-connect.sh` supporting saved profiles, open networks, password-protected networks, and hidden SSIDs across **NetworkManager (`nmcli`)**, **iwd (`iwctl` with `--passphrase` + `</dev/null`)**, and **wpa_supplicant (`wpa_cli`)** with passwords passed safely via `QUICKY_WIFI_PASS` env var.
+  - Added `services/network/WifiConnector.qml` + `NetworkService` password-prompt state (`promptOpen`, `promptSsid`, `promptNew`, `connectingSsid`, `lastError`): clicking a saved or open network connects immediately, while clicking a new secured network automatically opens an inline password prompt (with Show/Hide toggle, Enter/Esc, and clear error feedback).
+  - Created shared `menus/network/WifiConnectPrompt.qml` and added an **"Add new network…"** button (with editable SSID, optional password, and **Hidden network** toggle) to both `menus/NetworkMenu.qml` and `menus/start/StartNetworkPage.qml`.
+- **Files:** `scripts/wifi-connect.sh` (added), `services/network/WifiConnector.qml` (added), `menus/network/WifiConnectPrompt.qml` (added), `services/network/NetworkCommands.js`, `services/NetworkService.qml`, `menus/NetworkMenu.qml`, `menus/start/StartNetworkPage.qml`, `shell.qml`, `CHANGELOG.md`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via static QML/bash audit and sandboxed mock `nmcli`/`iwctl`/`wpa_cli` tests of `scripts/wifi-connect.sh`.
+
 ### 2026-12-15 — Antigravity: Always-on USB auto-mount & required top-bar USB icon next to time
 - **Summary:**
   - Added event-driven USB storage auto-mounting via `scripts/usb-automount.sh` (`udevadm monitor` + `lsblk` + `udisksctl mount --no-user-interaction`, skipping OS/system disks and swap/LUKS partitions) and `services/UsbService.qml` (always initialized on shell boot in `shell.qml`).
