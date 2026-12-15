@@ -13,6 +13,7 @@ middle-click scrolling, English/Romanian date localization, and an optional blur
 - `qt6-svg`, `qt6-declarative`
 - `mangowm` with `mmsg` (≥ 0.19)
 - `xkeyboard-config` (keyboard layouts), `systemd` (`loginctl` / `systemctl`)
+- USB auto-mount: `udisks2` (`udisksctl`, required — automatically mounts plugged USB drives and shows a required USB icon next to the clock that opens your file manager on click)
 - Screen-sharing portals: `xdg-desktop-portal` + `xdg-desktop-portal-wlr` (installed by `install.sh` for Discord / browser / OBS screensharing on MangoWM, and intentionally kept on the system on uninstall)
 - Audio & per-app stream controls: `wireplumber` (`wpctl`), `pipewire-audio` (`libspa-bluez5.so` for Bluetooth headphones/speakers), and `pipewire-pulse` (`pactl` for per-application Volume & Microphone controls) — **or** `libpulse` + `pulseaudio-bluetooth` on native PulseAudio — auto-detected
 - Wi-Fi + ethernet icon: `networkmanager` (`nmcli`), `iwd` (`iwctl`), **or** `wpa_supplicant` (`wpa_cli`) — `install.sh` auto-detects your active Wi-Fi/network stack and configures `#quicky` to work alongside it (pairing `systemd-networkd` / `dhcpcd` setups with `iwd` when no Wi-Fi daemon is active); ethernet always works via sysfs

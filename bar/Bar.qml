@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../services"
 import "../components"
+import "../modules/status"
 import "../menus"
 import "../osd"
 
@@ -15,6 +16,7 @@ PanelWindow {
     readonly property bool hasClipboardWidget: ConfigService.statusBadgeShown("clipboard")
     readonly property bool hasLauncherWidget: ConfigService.hasIsland("launcher")
     readonly property bool hasNotificationsWidget: ConfigService.hasIsland("notifications")
+    readonly property bool hasStatusIsland: ConfigService.hasIsland("status")
     readonly property bool osdWanted: OsdService.active && OsdService.screenName === bar.screenName
     property bool _osdAlive: false
 
@@ -59,11 +61,23 @@ PanelWindow {
             screenName: bar.screenName; barWindow: bar
         }
 
-        BarSection {
-            id: rightSection
+        Row {
             anchors.right: parent.right; anchors.top: parent.top
-            moduleIds: ConfigService.options.layoutRight
-            screenName: bar.screenName; barWindow: bar
+            height: Theme.barHeight
+            spacing: Theme.islandSpacing
+
+            IslandContainer {
+                visible: !bar.hasStatusIsland && UsbService.hasUsb
+                square: true
+                screenName: bar.screenName; barWindow: bar
+                UsbBadge { screenName: bar.screenName; barWindow: bar }
+            }
+
+            BarSection {
+                id: rightSection
+                moduleIds: ConfigService.options.layoutRight
+                screenName: bar.screenName; barWindow: bar
+            }
         }
     }
 

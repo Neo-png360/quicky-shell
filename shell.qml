@@ -41,6 +41,7 @@ ShellRoot {
         void WallpaperService.currentWallpaper;
         void WeatherService.configured;
         void GreeterSyncService.syncKey;
+        void UsbService.hasUsb;
     }
 
     Variants {

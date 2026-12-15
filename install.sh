@@ -231,6 +231,7 @@ DEPS=(
   "req|mmsg|-|MangoWM IPC: tags, window title, layouts, logout (comes with mango itself)"
   "req|loginctl|systemd|lock session"
   "req|systemctl|systemd|suspend / reboot / shutdown"
+  "req|udisksctl|udisks2|automatic USB storage mounting (udisks2 daemon)"
   "req|-|xdg-desktop-portal|XDG desktop portal service (screensharing for Discord & browsers; kept on uninstall)"
   "req|-|xdg-desktop-portal-wlr|wlroots screen capture portal for MangoWM (Discord / OBS screensharing; kept on uninstall)"
   "req|wpctl|wireplumber|volume + mic control on PipeWire"

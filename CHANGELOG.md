@@ -14,6 +14,15 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-15 — Antigravity: Always-on USB auto-mount & required top-bar USB icon next to time
+- **Summary:**
+  - Added event-driven USB storage auto-mounting via `scripts/usb-automount.sh` (`udevadm monitor` + `lsblk` + `udisksctl mount --no-user-interaction`, skipping OS/system disks and swap/LUKS partitions) and `services/UsbService.qml` (always initialized on shell boot in `shell.qml`).
+  - Added `usb.svg` matching the USB-plug-with-checkmark design in both `assets/icons/default/` and `assets/icons/minimal/`.
+  - Added required `modules/status/UsbBadge.qml` permanently placed next to the clock inside `modules/SystemStatusGroup.qml` (with a fallback `IslandContainer` in `bar/Bar.qml` if the status island is hidden) so USB auto-mount cannot be turned off in Settings, while the icon appears strictly when a USB drive is plugged in; left-click opens the mounted USB directory in the user's file manager (right-click safely unmounts/ejects).
+  - Added `udisks2` (`udisksctl`) to required `DEPS` in `install.sh` and `README.md`.
+- **Files:** `assets/icons/{default,minimal}/usb.svg` (added), `scripts/usb-automount.sh` (added), `services/UsbService.qml` (added), `modules/status/UsbBadge.qml` (added), `services/qmldir`, `shell.qml`, `modules/SystemStatusGroup.qml`, `bar/Bar.qml`, `menus/settings/FeaturesTab.qml`, `install.sh`, `README.md`, `CHANGELOG.md`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via static QML/icon/bash audit and sandboxed `usb-automount.sh` auto-mount, open, and eject tests.
+
 ### 2026-12-15 — Antigravity: Smooth per-app audio slider dragging, Bluetooth battery %, square-seam notification cards & `Super+H` keybind
 - **Summary:**
   - **Audio slider dragging fix:** Replaced the direct JS-array `Repeater` model in `menus/volume/AudioStreamSection.qml` with an ID-diffed `ListModel` updated in-place so dragging per-app audio sliders no longer destroys/recreates the active slider delegate mid-drag; hardened `ThemedSlider` press/cancel handling.

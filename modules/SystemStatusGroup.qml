@@ -2,15 +2,18 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 import "../components"
+import "status"
 
 // One island hosting the status badges listed in ConfigService.options.statusItems
-// (ids resolved by ModuleRegistry.statusBadges). Badges hide themselves through `shown`.
+// (ids resolved by ModuleRegistry.statusBadges), plus the required UsbBadge right next to time
+// (always enabled, shown automatically whenever a USB drive is plugged in).
 IslandContainer {
     id: root
 
     readonly property var items: ConfigService.options.statusItems ?? []
     connectedPill: ConfigService.options.connectIslandItems
     shown: {
+        if (usbBadge.shown) return true;
         let any = false;
         for (let i = 0; i < badgeRepeater.count; i++) {
             const l = badgeRepeater.itemAt(i);
@@ -46,5 +49,14 @@ IslandContainer {
                     console.warn("[SystemStatusGroup] failed to load status badge:", loader.modelData);
             }
         }
+    }
+
+    UsbBadge {
+        id: usbBadge
+        screenName: root.screenName
+        barWindow: root.barWindow
+        connected: root.connectedPill
+        visible: shown
+        Layout.alignment: Qt.AlignVCenter
     }
 }

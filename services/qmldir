@@ -31,3 +31,4 @@ singleton WidgetRegistry 1.0 WidgetRegistry.qml
 singleton WidgetService 1.0 WidgetService.qml
 singleton DockService 1.0 DockService.qml
 singleton CursorService 1.0 CursorService.qml
+singleton UsbService 1.0 UsbService.qml

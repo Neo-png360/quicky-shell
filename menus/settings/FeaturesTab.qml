@@ -182,7 +182,7 @@ ColumnLayout {
 
         StyledText {
             dim: true
-            text: "The settings button always stays, so this menu can't be hidden."
+            text: "Settings and USB auto-mount always stay enabled (the USB icon appears next to the clock whenever a USB drive is plugged in)."
             wrapMode: Text.WordWrap
             font.pixelSize: Theme.menuFontSizeSmall
             Layout.fillWidth: true
