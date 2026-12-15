@@ -3,7 +3,7 @@
 // Single source of truth for persisted setting defaults.
 
 var values = {
-    schemaVersion: 6,
+    schemaVersion: 7,
 
     // ── Dimensions ─────────────────────────────────────────────
     barHeight: 34,
@@ -29,6 +29,7 @@ var values = {
     colorText: "#E6ECE8",
     colorUrgent: "#FF4D4D",
     colorCapsule: "#E6ECE8",
+    customThemes: [],
     syncMangoBorders: true,
     themeWallpaper: "assets/wallpapers/green.png",
     greeterMonitor: "",
@@ -230,13 +231,40 @@ function migrate(adapter) {
         if (isFinite(oldWinOp))
             adapter.windowOpacity = Math.round(Math.max(0, Math.min(1, (oldWinOp - 0.6) / 0.4)) * 100) / 100;
         adapter.liveNetwork = true;
-        adapter.schemaVersion = values.schemaVersion;
     } else if (hasIsland(adapter, "power")) {
         adapter.layoutLeft = _replacePowerIsland(adapter.layoutLeft);
         adapter.layoutCenter = _replacePowerIsland(adapter.layoutCenter);
         adapter.layoutRight = _replacePowerIsland(adapter.layoutRight);
     }
 
+    // 6) v7: Single-file user settings (~/.config/quicky/config.json) including customThemes array.
+    if (ver < 7) {
+        var curCustom = toPlain(adapter.customThemes || []);
+        adapter.customThemes = Array.isArray(curCustom) ? curCustom : [];
+        adapter.schemaVersion = values.schemaVersion;
+    }
+
     if (adapter.themeWallpaper === "assets/wallpapers/pink.png")
         adapter.themeWallpaper = "assets/wallpapers/cupcake.png";
+}
+
+function resolveConfigPath(envConfig, xdgConfigHome, home, fallbackShellConfig) {
+    var explicit = String(envConfig ?? "").trim();
+    if (explicit !== "")
+        return explicit;
+    var xdg = String(xdgConfigHome ?? "").trim().replace(/\/+$/, "");
+    if (xdg !== "")
+        return xdg + "/quicky/config.json";
+    var h = String(home ?? "").trim().replace(/\/+$/, "");
+    if (h !== "")
+        return h + "/.config/quicky/config.json";
+    return String(fallbackShellConfig ?? "");
+}
+
+function portablePath(rawPath, home) {
+    var s = String(rawPath ?? "").trim();
+    var h = String(home ?? "").trim().replace(/\/+$/, "");
+    if (h !== "" && s.indexOf(h + "/") === 0)
+        return "~/" + s.slice(h.length + 1);
+    return s;
 }

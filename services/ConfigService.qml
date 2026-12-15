@@ -3,89 +3,81 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "config"
 import "ConfigDefaults.js" as Defaults
 
-// Persistent user settings in <shell dir>/config.json (FileView + JsonAdapter).
-// Defaults live in ConfigDefaults.js; declare each key below with its type.
+// Single-file user settings in ~/.config/quicky/config.json (FileView + JsonAdapter).
+// Stores all bar, theme, custom theme, widget, dock, cursor, and backend settings in 1 shareable file.
 Singleton {
     id: root
 
     readonly property alias options: adapter
     readonly property var colorKeys: Defaults.colorKeys
+    readonly property string configPath: Defaults.resolveConfigPath(
+        Quickshell.env("QUICKY_CONFIG"), Quickshell.env("XDG_CONFIG_HOME"),
+        Quickshell.env("HOME"), Quickshell.shellPath("config.json"))
+    readonly property bool shareBusy: share.busy
+    readonly property string shareStatus: share.statusText
     property string _lastSaved: ""
     property real _lastWriteAt: 0
+    property bool _triedLegacyInit: false
 
     signal configLoaded()
 
     function snapshot() { return Defaults.snapshot(adapter); }
-
     function set(key, value) {
-        if (!(key in Defaults.values)) {
-            console.warn("[ConfigService] unknown setting:", key);
-            return;
-        }
-        adapter[key] = value;
+        if (!(key in Defaults.values)) { console.warn("[ConfigService] unknown setting:", key); return; }
+        adapter[key] = key === "themeWallpaper" ? Defaults.portablePath(value, Quickshell.env("HOME")) : value;
         saveTimer.restart();
     }
-
     function setColor(key, hex) {
         const h = String(hex).trim();
-        if (colorKeys.indexOf(key) < 0 || !/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(h))
-            return false;
-        adapter[key] = h.toUpperCase();
-        adapter.themePreset = "Custom";
-        saveTimer.restart();
-        return true;
+        if (colorKeys.indexOf(key) < 0 || !/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(h)) return false;
+        adapter[key] = h.toUpperCase(); adapter.themePreset = "Custom"; saveTimer.restart(); return true;
     }
-
     function applyPreset(name) {
         const p = ThemePresets.get(name);
         if (!p) return;
-        for (const key of colorKeys)
-            if (p[key] !== undefined) adapter[key] = p[key];
-        adapter.themePreset = name;
-        saveTimer.restart();
+        for (const key of colorKeys) if (p[key] !== undefined) adapter[key] = p[key];
+        adapter.themePreset = name; saveTimer.restart();
     }
-
-    function hasIsland(id) {
-        return Defaults.hasIsland(adapter, id);
-    }
+    function hasIsland(id) { return Defaults.hasIsland(adapter, id); }
     readonly property bool hasStatusIsland: hasIsland("status")
-
-    function statusBadgeShown(id) {
-        return root.hasStatusIsland && Defaults.toPlain(adapter.statusItems ?? []).indexOf(id) >= 0;
+    function statusBadgeShown(id) { return root.hasStatusIsland && Defaults.toPlain(adapter.statusItems ?? []).indexOf(id) >= 0; }
+    function resetDefaults() {
+        for (const key of Object.keys(Defaults.values)) adapter[key] = Defaults.clone(Defaults.values[key]);
+        adapter.statusItems = Defaults.defaultStatusItems(BrightnessService.available || BatteryService.available, BatteryService.available);
+        saveTimer.restart();
+    }
+    function exportConfig(outPath, includePrivate) { root.saveNow(); share.exportShareable(outPath || "", !!includePrivate); }
+    function importConfig(inPath, overwritePrivate) { share.importFromFile(inPath || "", !!overwritePrivate); }
+    function copyConfigPath() { share.copyPathToClipboard(); }
+    function _writeFreshDefaults() {
+        adapter.schemaVersion = Defaults.values.schemaVersion;
+        root._lastSaved = root.snapshot(); root._lastWriteAt = Date.now();
+        file.writeAdapter();
     }
 
-    function resetDefaults() {
-        for (const key of Object.keys(Defaults.values))
-            adapter[key] = Defaults.clone(Defaults.values[key]);
-        const hasBright = BrightnessService.available || BatteryService.available;
-        adapter.statusItems = Defaults.defaultStatusItems(hasBright, BatteryService.available);
-        saveTimer.restart();
+    ConfigShare {
+        id: share
+        configPath: root.configPath
+        onMigrationDone: migrated => { if (migrated) file.reload(); else { root._writeFreshDefaults(); root.configLoaded(); } }
+        onImportDone: ok => { if (ok) file.reload(); }
     }
 
     FileView {
         id: file
-        path: Quickshell.shellPath("config.json")
-        watchChanges: true; blockLoading: true; printErrors: false
+        path: root.configPath; watchChanges: true; blockLoading: true; printErrors: false
         onLoaded: {
-            root._lastSaved = root.snapshot();
-            Defaults.migrate(adapter);
+            root._lastSaved = root.snapshot(); Defaults.migrate(adapter);
             if (root.snapshot() !== root._lastSaved) saveTimer.restart();
             root.configLoaded();
         }
-        onFileChanged: {
-            if (!saveTimer.running && Date.now() - root._lastWriteAt > 600) reload();
-        }
+        onFileChanged: { if (!saveTimer.running && Date.now() - root._lastWriteAt > 600) reload(); }
         onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) {
-                adapter.schemaVersion = Defaults.values.schemaVersion;
-                root._lastSaved = root.snapshot();
-                root._lastWriteAt = Date.now();
-                writeAdapter();
-            } else {
-                console.warn("[ConfigService] failed to load config.json, using defaults (error", error, ")");
-            }
+            if (error === FileViewError.FileNotFound && !root._triedLegacyInit) { root._triedLegacyInit = true; share.runLegacyInit(); return; }
+            if (error === FileViewError.FileNotFound) root._writeFreshDefaults();
+            else console.warn("[ConfigService] failed to load", root.configPath, "(error", error, ")");
             root.configLoaded();
         }
         onAdapterUpdated: saveTimer.restart()
@@ -93,7 +85,6 @@ Singleton {
         JsonAdapter {
             id: adapter
             property int schemaVersion: 0
-
             property int barHeight: Defaults.values.barHeight
             property int barMargin: Defaults.values.barMargin
             property int islandSpacing: Defaults.values.islandSpacing
@@ -105,7 +96,6 @@ Singleton {
             property int tagRoundness: Defaults.values.tagRoundness
             property real fontScale: Defaults.values.fontScale
             property string fontFamily: Defaults.values.fontFamily
-
             property string themePreset: Defaults.values.themePreset
             property string colorIslandBg: Defaults.values.colorIslandBg
             property string colorCardBg: Defaults.values.colorCardBg
@@ -116,6 +106,7 @@ Singleton {
             property string colorText: Defaults.values.colorText
             property string colorUrgent: Defaults.values.colorUrgent
             property string colorCapsule: Defaults.values.colorCapsule
+            property var customThemes: Defaults.clone(Defaults.values.customThemes)
             property bool syncMangoBorders: Defaults.values.syncMangoBorders
             property string themeWallpaper: Defaults.values.themeWallpaper
             property string greeterMonitor: Defaults.values.greeterMonitor
@@ -124,17 +115,14 @@ Singleton {
             property string cursorTheme: Defaults.values.cursorTheme
             property int cursorSize: Defaults.values.cursorSize
             property bool middleClickScroll: Defaults.values.middleClickScroll
-
             property real islandOpacity: Defaults.values.islandOpacity
             property real windowOpacity: Defaults.values.windowOpacity
             property real borderOpacity: Defaults.values.borderOpacity
             property int borderWidth: Defaults.values.borderWidth
             property bool compositorBlur: Defaults.values.compositorBlur
-
             property bool animationsEnabled: Defaults.values.animationsEnabled
             property real animationSpeed: Defaults.values.animationSpeed
             property string iconPack: Defaults.values.iconPack
-
             property var layoutLeft: Defaults.clone(Defaults.values.layoutLeft)
             property var layoutCenter: Defaults.clone(Defaults.values.layoutCenter)
             property var layoutRight: Defaults.clone(Defaults.values.layoutRight)
@@ -166,7 +154,6 @@ Singleton {
             property var dockApps: Defaults.clone(Defaults.values.dockApps)
             property int dockIconSize: Defaults.values.dockIconSize
             property var keyboardLayouts: Defaults.clone(Defaults.values.keyboardLayouts)
-
             property bool liveAudio: Defaults.values.liveAudio
             property string audioBackend: Defaults.values.audioBackend
             property bool liveNetwork: Defaults.values.liveNetwork

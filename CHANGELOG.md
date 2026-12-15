@@ -14,6 +14,16 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-15 — Antigravity: Single-file shareable user settings (`~/.config/quicky/config.json`)
+- **Summary:**
+  - Consolidated all `#quicky` user settings **and** custom saved themes (`customThemes`) into **1 single file** at `~/.config/quicky/config.json` (overridable via `QUICKY_CONFIG`, separated from the QML installation folder so updates never touch user settings and a single JSON file can be shared cleanly with anyone).
+  - Updated `ThemePresets.qml` and `ThemeStore.js` to store user-saved custom themes directly inside `ConfigService.options.customThemes` (with `$HOME/...` paths normalized to `~/...`) instead of writing separate files under `<shell>/themes/`.
+  - Added automatic one-time migration (`scripts/config-share.sh init`) in both `ConfigService.qml` and `install.sh` that merges legacy `<shell>/config.json` + custom `<shell>/themes/*.json` into `~/.config/quicky/config.json`.
+  - Added portable sharing controls: **Settings → System → Config & Sharing** (`menus/settings/ConfigShareCard.qml`: copy path, one-click export to `~/quicky-config.json`, inline import) and CLI commands `quicky config`, `quicky export [file] [--include-private]`, and `quicky import <file> [--overwrite-private]` (normalizes `~/` paths and preserves/strips machine-private login & weather fields by default).
+- **Files:** `scripts/config-share.sh` (added), `services/config/ConfigShare.qml` (added), `menus/settings/ConfigShareCard.qml` (added), `services/{ConfigDefaults.js,ConfigService.qml,ThemeStore.js,ThemePresets.qml}`, `menus/settings/{SystemTab.qml,ThemeSaveBox.qml}`, `scripts/{install-greeter,help,uninstall}.sh`, `install.sh`, `shell.qml`, `README.md`, `ARCHITECTURE.md`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via static QML/config/import audit, `bash -n`, Node.js unit tests, and sandboxed migration/export/import/uninstall integration tests.
+- **Config / Migration notes:** `schemaVersion` bumped to `7` (`customThemes: []`). Existing `<shell>/config.json` and non-builtin `<shell>/themes/*.json` are migrated automatically into `~/.config/quicky/config.json`.
+
 ### 2026-12-14 — Antigravity: `#quicky` experimental feature overhaul, Black/White themes, Romanian calendar, per-app audio, cursors, auto-login & Wi-Fi/Bluetooth fixes
 - **Summary:**
   - **Icons, Themes, Corners, Opacity & Connected Islands:** Replaced Ethernet SVG (`minimal` & `default`) with the monitor + RJ45 plug design; added **Black** (`themes/black.json`, `black.png`) and soft grey-white **White** (`themes/white.json`, `white.png`) themes; made `0 px` `islandRadius` & `menuRadius` genuinely square and proportionally linked `badgeRadius` when scrolling `Island corner radius`; separated `Bar items radius` (`barItemRadius`) into Settings → Size → Bar; added `Window item padding` (`windowPadding`) in Settings → Size → Corners; rescaled `Window opacity` (`0..100%` → `0.60..1.00`, so `0%` matches the previous `60%`); and added `Connect island features` (`connectIslandItems`) in Settings → Features to merge multi-badge islands into one continuous pill.

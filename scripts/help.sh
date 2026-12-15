@@ -77,7 +77,8 @@ is_shell_running() {
 }
 
 # ── Quick live status inspection (zero network, minimal forks) ──
-cfg_file="$INSTALL_DIR/config.json"
+cfg_file="${QUICKY_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/quicky/config.json}"
+[[ ! -f "$cfg_file" && -f "$INSTALL_DIR/config.json" ]] && cfg_file="$INSTALL_DIR/config.json"
 mango_quicky="${XDG_CONFIG_HOME:-$HOME/.config}/mango/cfg/quicky-quickshell.conf"
 
 active_theme="Mockup Green (default)"
@@ -117,6 +118,9 @@ cmd_row "quicky"                 "Start #quicky in foreground (Ctrl+C stops it)"
 cmd_row "quicky -d"              "Start in background daemon mode"
 cmd_row "quicky kill"            "Stop the running #quicky instance"
 cmd_row "quicky log -f"          "Stream live Quickshell logs"
+cmd_row "quicky config"          "Print path to your single shareable config.json"
+cmd_row "quicky export [file]"   "Export clean shareable config (incl. custom themes)"
+cmd_row "quicky import <file>"   "Import a shared config.json & live-reload #quicky"
 cmd_row "quicky update"          "Pull latest updates from GitHub, install & restart"
 cmd_row "quicky screenshot"      "Screenshot tool (region | copy | full | all | window | edit)"
 cmd_row "quicky greeter"         "Set up #quicky Login Manager with greetd (--disable to turn off)"
@@ -159,6 +163,6 @@ printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
 echo
 printf '%s%s%s%s%s\n' "$C_DIM" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
 box_line "$C_DIM" "$C_RESET" "${SYM_BULLET} Desktop widgets live in Start Menu -> Theme (under Widgets)." 70
-box_line "$C_DIM" "$C_RESET" "${SYM_BULLET} Custom themes & config.json survive updates automatically." 70
+box_line "$C_DIM" "$C_RESET" "${SYM_BULLET} All settings & custom themes live in 1 file: ~/.config/quicky/config.json" 70
 printf '%s%s%s%s%s\n' "$C_DIM" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo

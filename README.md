@@ -58,6 +58,9 @@ Background, logs, update, screenshots, login manager, stop (works from any direc
 ```bash
 quicky -d
 quicky log -f
+quicky config              # print path to your 1 shareable config file (~/.config/quicky/config.json)
+quicky export [file]       # export a clean shareable config (incl. custom themes; --include-private for backup)
+quicky import <file>       # import a shared config file & live-reload #quicky (--overwrite-private optional)
 quicky update
 quicky screenshot          # frozen region (also: copy | full | all | window | edit)
 quicky greeter             # set up #quicky Login Manager with greetd (--disable to turn off)
@@ -119,10 +122,11 @@ Volume, Wi-Fi, keyboard layout, and power run real commands by default (`liveAud
 The tags, active window and Spotify are always live: they use `mmsg watch all-monitors` and MPRIS.
 If `mmsg` isn't reachable, the tags fall back to a local dummy state.
 
-## Settings
-`config.json` is created next to `shell.qml` on first run. Every change in the Settings menu is
-saved automatically, and hand edits hot-reload. The Settings menu covers size (bar item radius, square-capable island/badge corners, window item padding), theme presets (including Black & White) and
-hex colors, transparency and blur, animations, icon packs, features (including connected island pills & notification history island), notifications, backends, English/Romanian global calendar & date language, and Reset to Defaults.
+## Settings & Sharing
+All user settings **and** custom saved themes are stored together in **1 single file**:
+`~/.config/quicky/config.json` (overridable via `QUICKY_CONFIG`, auto-migrated from legacy installs).
+Every change in the Settings menu is saved automatically, and dropping or editing that file hot-reloads `#quicky` live.
+To share your setup with someone else, either share `~/.config/quicky/config.json` directly, click **Export file** under **Settings → System → Config & Sharing**, or run `quicky export` / `quicky import <file>`.
 
 ## Notes
 - On the very first start `config.json` is created; hand edits hot-reload automatically once the file exists.

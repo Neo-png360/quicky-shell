@@ -6,30 +6,27 @@ import Quickshell.Io
 import "ConfigDefaults.js" as Defaults
 import "ThemeStore.js" as Store
 
-// Color presets backed by JSON files in <shell>/themes/*.json.
+// Color presets: built-in themes from <shell>/themes/*.json + user custom themes stored
+// inside the single ~/.config/quicky/config.json (`customThemes`) so everything shares in 1 file.
 Singleton {
     id: root
 
     readonly property var names: _names
     readonly property var presets: _presets
     readonly property int version: _version
-    readonly property bool saving: _saving
+    readonly property bool saving: false
     readonly property string lastError: _lastError
     readonly property string themesDir: Quickshell.shellPath("themes")
     readonly property string _scriptPath: Quickshell.shellPath("scripts/themes.sh")
+    readonly property var _customThemesRef: ConfigService.options.customThemes
 
+    property var _baseState: Store.initialState()
     property var _names: []
     property var _presets: ({})
     property var _slugs: ({})
     property var _wallpapers: ({})
     property int _version: 0
-    property bool _saving: false
     property string _lastError: ""
-    property var _pendingSave: null
-    property string _saveErr: ""
-    property bool _saveExited: false
-    property bool _saveErrDone: false
-    property int _saveExitCode: 0
 
     signal themeSaved(string name)
 
@@ -69,14 +66,24 @@ Singleton {
 
     function clearError() { root._lastError = ""; }
 
+    function _rebuild() {
+        const custom = Defaults.toPlain(ConfigService.options.customThemes ?? []);
+        const merged = Store.mergeCustomThemes(root._baseState, custom, Defaults.values, Defaults.colorKeys);
+        root._presets = merged.presets;
+        root._slugs = merged.slugs;
+        root._wallpapers = merged.wallpapers;
+        root._names = merged.names;
+        root._version += 1;
+    }
+
     function reload() {
+        root._rebuild();
         if (listProc.running) return;
         listProc.command = ["bash", root._scriptPath, "list", root.themesDir];
         listProc.running = true;
     }
 
     function saveTheme(rawName, sourceOptions) {
-        if (root._saving) return false;
         const name = Store.cleanName(rawName);
         const slug = Store.slugify(name);
         if (name === "" || slug === "") {
@@ -87,75 +94,43 @@ Singleton {
         for (const k of Defaults.colorKeys)
             colors[k] = String(sourceOptions?.[k] ?? Defaults.values[k]).trim().toUpperCase();
         const existing = root.existingNameFor(name);
-        const wall = (existing !== "" ? root.wallpaperRaw(existing) : "")
+        const rawWall = (existing !== "" ? root.wallpaperRaw(existing) : "")
             || String(sourceOptions?.themeWallpaper ?? "").trim();
-        const payload = Store.serializeTheme(name, colors, Defaults.colorKeys, wall);
+        const wall = Defaults.portablePath(rawWall, Quickshell.env("HOME"));
+        const curList = Defaults.toPlain(ConfigService.options.customThemes ?? []);
+        const nextList = Store.upsertCustomTheme(curList, name, colors, Defaults.colorKeys, wall);
+        if (!nextList) {
+            root._lastError = "Could not save theme.";
+            return false;
+        }
         root._lastError = "";
-        root._saveErr = "";
-        root._saveExited = false;
-        root._saveErrDone = false;
-        root._saving = true;
-        root._pendingSave = { name: name, slug: slug, colors: colors, wallpaper: wall };
-        saveProc.command = ["bash", root._scriptPath, "save", root.themesDir, slug, payload];
-        saveProc.running = true;
+        ConfigService.set("customThemes", nextList);
+        ConfigService.set("themePreset", name);
+        ConfigService.saveNow();
+        root._rebuild();
+        root.themeSaved(name);
         return true;
     }
 
     function _applyLoaded(text) {
         const res = Store.parseListOutput(text, Defaults.values, Defaults.colorKeys);
         for (const w of res.warnings) console.warn("[ThemePresets]", w);
-        if (res.names.length === 0) return;
-        root._presets = res.presets;
-        root._slugs = res.slugs;
-        root._wallpapers = res.wallpapers;
-        root._names = res.names;
-        root._version += 1;
-    }
-
-    function _commitSave(entry) {
-        const nextPresets = Object.assign({}, root._presets);
-        const nextSlugs = Object.assign({}, root._slugs);
-        const nextWalls = Object.assign({}, root._wallpapers);
-        for (const existing of Object.keys(nextSlugs)) {
-            if (nextSlugs[existing] === entry.slug && existing !== entry.name) {
-                delete nextPresets[existing];
-                delete nextSlugs[existing];
-                delete nextWalls[existing];
-            }
-        }
-        nextPresets[entry.name] = Object.assign({}, entry.colors);
-        nextSlugs[entry.name] = entry.slug;
-        if (entry.wallpaper) nextWalls[entry.name] = entry.wallpaper;
-        else delete nextWalls[entry.name];
-        root._presets = nextPresets;
-        root._slugs = nextSlugs;
-        root._wallpapers = nextWalls;
-        root._names = Store.sortNames(Object.keys(nextPresets));
-        root._version += 1;
-        ConfigService.set("themePreset", entry.name);
-        root.themeSaved(entry.name);
-    }
-
-    function _finishSave() {
-        if (!root._saveExited || !root._saveErrDone) return;
-        const entry = root._pendingSave;
-        root._pendingSave = null;
-        root._saving = false;
-        if (root._saveExitCode === 0 && entry) {
-            root._commitSave(entry);
-        } else {
-            root._lastError = root._saveErr || "Could not save theme file.";
-            console.warn("[ThemePresets] save failed:", root._lastError);
-        }
+        if (res.names.length > 0)
+            root._baseState = res;
+        root._rebuild();
     }
 
     Component.onCompleted: {
-        const init = Store.initialState();
-        root._presets = init.presets;
-        root._slugs = init.slugs;
-        root._wallpapers = init.wallpapers;
-        root._names = init.names;
+        root._baseState = Store.initialState();
+        root._rebuild();
         root.reload();
+    }
+
+    on_CustomThemesRefChanged: root._rebuild()
+
+    Connections {
+        target: ConfigService
+        function onConfigLoaded() { root._rebuild(); }
     }
 
     Process {
@@ -166,19 +141,6 @@ Singleton {
                 const err = String(this.text || "").trim();
                 if (err !== "") console.warn("[ThemePresets]", err);
             }
-        }
-    }
-
-    Process {
-        id: saveProc
-        stderr: StdioCollector {
-            onStreamFinished: { root._saveErr = String(this.text || "").trim(); root._saveErrDone = true; root._finishSave(); }
-        }
-        onExited: exitCode => {
-            saveProc.command = [];
-            root._saveExitCode = exitCode;
-            root._saveExited = true;
-            root._finishSave();
         }
     }
 }

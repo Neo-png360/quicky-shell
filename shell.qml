@@ -7,6 +7,7 @@ import "bar"
 // imported here or its types ("IslandContainer is not a type") won't resolve.
 // Add any new directory (e.g. modules/foo) to this list.
 import "services"
+import "services/config"
 import "services/audio"
 import "services/network"
 import "components"

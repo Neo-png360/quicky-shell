@@ -171,6 +171,8 @@ mango_main="$mango_dir/config.conf"
 mango_quicky="$mango_cfg_dir/quicky-quickshell.conf"
 mango_theme="$mango_cfg_dir/quicky-theme.conf"
 mango_cursor="$mango_cfg_dir/quicky-cursor.conf"
+user_cfg_dir="$cfg_root/quicky"
+user_cfg_file="${QUICKY_CONFIG:-$user_cfg_dir/config.json}"
 user_greeter_state="$state_root/quicky-greeter"
 
 greeter_share="${ROOT}/usr/share/quicky-greeter"
@@ -181,6 +183,8 @@ greetd_toml="${ROOT}/etc/greetd/config.toml"
 
 has_shell=0
 is_safe_shell_dir "$INSTALL_DIR" && has_shell=1
+has_user_cfg=0
+[[ -f "$user_cfg_file" ]] && has_user_cfg=1
 
 declare -a bin_targets=()
 declare -A seen_bin=()
@@ -255,15 +259,16 @@ box_line "$C_RED" "$C_BOLD" "#quicky — Full Uninstall" 64
 printf '%s%s%s%s%s\n' "$C_RED" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
 
-if (( ! has_shell && ${#bin_targets[@]} == 0 && ! has_mango && ! has_greeter && ! has_user_state && ${#manifest_pkgs[@]} == 0 && ${#manifest_svcs[@]} == 0 )); then
+if (( ! has_shell && ! has_user_cfg && ${#bin_targets[@]} == 0 && ! has_mango && ! has_greeter && ! has_user_state && ${#manifest_pkgs[@]} == 0 && ${#manifest_svcs[@]} == 0 )); then
   info "Nothing to remove — #quicky does not appear to be installed."
   exit 0
 fi
 
 printf '  %sThe following #quicky items will be removed:%s\n' "$C_BOLD" "$C_RESET"
 (( has_shell )) && printf '    %s Shell directory:       %s (+ empty parent & Quickshell caches)\n' "$SYM_BULLET" "$INSTALL_DIR"
-(( KEEP_CONFIG && has_shell )) && [[ -f "$INSTALL_DIR/config.json" ]] && \
-  printf '    %s Config backup:         %s/quicky-config.backup.json\n' "$SYM_BULLET" "$cfg_root"
+(( has_user_cfg && ! KEEP_CONFIG )) && printf '    %s User settings file:    %s\n' "$SYM_BULLET" "$user_cfg_file"
+(( KEEP_CONFIG )) && [[ -f "$user_cfg_file" || -f "$INSTALL_DIR/config.json" ]] && \
+  printf '    %s Config kept/backed up: %s\n' "$SYM_BULLET" "$user_cfg_file"
 for b in "${bin_targets[@]+"${bin_targets[@]}"}"; do
   printf '    %s Launcher command:      %s\n' "$SYM_BULLET" "$b"
 done
@@ -439,13 +444,23 @@ if (( has_user_state )); then
 fi
 
 if (( has_shell )); then
-  if (( KEEP_CONFIG )) && [[ -f "$INSTALL_DIR/config.json" ]]; then
-    bak_cfg="$cfg_root/quicky-config.backup.json"
-    cp "$INSTALL_DIR/config.json" "$bak_cfg"
-    ok_msg "Saved config backup to $bak_cfg"
+  if (( KEEP_CONFIG )) && [[ ! -f "$user_cfg_file" && -f "$INSTALL_DIR/config.json" ]]; then
+    mkdir -p "$(dirname "$user_cfg_file")"
+    cp "$INSTALL_DIR/config.json" "$user_cfg_file"
+    ok_msg "Saved config backup to $user_cfg_file"
   fi
   rm -rf "$INSTALL_DIR"
   ok_msg "Removed $INSTALL_DIR"
+fi
+
+if (( has_user_cfg )); then
+  if (( KEEP_CONFIG )); then
+    ok_msg "Kept single-file user settings: $user_cfg_file"
+  else
+    rm -f "$user_cfg_file" "${user_cfg_file}.bak"
+    rmdir "$user_cfg_dir" 2>/dev/null || true
+    ok_msg "Removed user settings file: $user_cfg_file"
+  fi
 fi
 
 # Remove ~/.config/quickshell ONLY if now empty; clear Quickshell caches only if no other Quickshell instance is running.

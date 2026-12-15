@@ -135,7 +135,11 @@ MANGO_GREETER
 
 seed_initial_theme() {
   local shell_dir="$1" target_user="$2"
-  local cfg="$shell_dir/config.json"
+  local user_home=""
+  user_home="$(getent passwd "$target_user" 2>/dev/null | cut -d: -f6 || true)"
+  [[ -z "$user_home" ]] && user_home="$HOME"
+  local cfg="${QUICKY_CONFIG:-${XDG_CONFIG_HOME:-$user_home/.config}/quicky/config.json}"
+  [[ ! -f "$cfg" && -f "$shell_dir/config.json" ]] && cfg="$shell_dir/config.json"
 
   run_root install -d -m 755 "$STATE_DIR"
   if [[ -z "$ROOT" ]]; then

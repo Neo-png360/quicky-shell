@@ -33,6 +33,7 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CURRENT_USER="${USER:-$(id -un)}"
 CFG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 INSTALL_DIR="${INSTALL_DIR:-$CFG_HOME/quickshell/quicky}"
+USER_CFG_FILE="${QUICKY_CONFIG:-$CFG_HOME/quicky/config.json}"
 BIN_DIR="${BIN_DIR:-/usr/local/bin}"
 MARKER=".floating-islands"      # marks a folder created by this installer
 
@@ -1092,6 +1093,20 @@ if [[ "${1:-}" == "help" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     exec bash "$DIR/scripts/help.sh" --dir "$DIR" "$@"
   fi
 fi
+if [[ "${1:-}" == "config" ]]; then
+  shift
+  exec bash "$DIR/scripts/config-share.sh" path "$@"
+fi
+if [[ "${1:-}" == "export" ]]; then
+  shift
+  cfg_path="$(bash "$DIR/scripts/config-share.sh" path)"
+  exec bash "$DIR/scripts/config-share.sh" export "$cfg_path" "$@"
+fi
+if [[ "${1:-}" == "import" ]]; then
+  shift
+  cfg_path="$(bash "$DIR/scripts/config-share.sh" path)"
+  exec bash "$DIR/scripts/config-share.sh" import "$cfg_path" "$@"
+fi
 if [[ "${1:-}" == "screenshot" ]]; then
   shift
   exec bash "$DIR/scripts/screenshot.sh" "$@"
@@ -1300,8 +1315,16 @@ if (( mango_changed )) && command -v mmsg >/dev/null 2>&1 && [[ -n "${MANGO_INST
   mmsg dispatch reload_config >/dev/null 2>&1 || true
 fi
 
+# Migrate legacy <shell>/config.json + custom themes/*.json into the 1 user config file.
+cfg_file="$USER_CFG_FILE"
+mkdir -p "$(dirname "$cfg_file")"
+if [[ ! -f "$cfg_file" && -f "$INSTALL_DIR/scripts/config-share.sh" ]]; then
+  if bash "$INSTALL_DIR/scripts/config-share.sh" init "$INSTALL_DIR" "$cfg_file" "$old_root"; then
+    ok_msg "Migrated existing settings & custom themes into $cfg_file"
+  fi
+fi
+
 # Hardware-aware laptop feature defaults + liveNetwork enabled by default for Wi-Fi scanning.
-cfg_file="$INSTALL_DIR/config.json"
 if command -v python3 >/dev/null 2>&1; then
   python3 - "$cfg_file" "$IS_LAPTOP" <<'PY'
 import json, os, sys
@@ -1329,7 +1352,7 @@ if existed and ver < 4:
         data["schemaVersion"] = 4
         changed = True
 elif not existed:
-    data["schemaVersion"] = 6
+    data["schemaVersion"] = 7
     data["liveNetwork"] = True
     if is_laptop:
         data["statusItems"] = ["clipboard", "layout", "volume", "brightness", "network", "battery", "clock"]
@@ -1338,6 +1361,7 @@ if existed and data.get("liveNetwork") is not True and ver < 6:
     data["liveNetwork"] = True
     changed = True
 if changed:
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
@@ -1376,6 +1400,7 @@ if os.path.isfile(path):
         pass
 data["weatherAutoLocation"] = (auto_s == "true")
 data["weatherLocation"] = loc
+os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
 tmp = path + ".tmp"
 with open(tmp, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=4)
@@ -1383,7 +1408,7 @@ with open(tmp, "w", encoding="utf-8") as f:
 os.replace(tmp, path)
 PY
   elif command -v jq >/dev/null 2>&1; then
-    tmp_cfg="$(mktemp "$INSTALL_DIR/.config.XXXXXX")"
+    tmp_cfg="$(mktemp "$(dirname "$cfg_file")/.config.XXXXXX")"
     if [[ -f "$cfg_file" ]]; then
       if jq --argjson auto "$weather_auto" --arg loc "$weather_loc" \
         '.weatherAutoLocation = $auto | .weatherLocation = $loc' "$cfg_file" >"$tmp_cfg"; then
@@ -1514,6 +1539,8 @@ printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky screenshot"      "$C_RESET" "froze
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter"         "$C_RESET" "set up #quicky Login Manager with greetd (--disable to turn off)"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter-preview" "$C_RESET" "preview the login screen safely (Esc to close)"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky uninstall"       "$C_RESET" "completely remove #quicky, hooks & greeter (--keep-config)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky export [file]"   "$C_RESET" "export 1 shareable config.json (settings + custom themes)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky import <file>"   "$C_RESET" "import a shared config.json & live-reload #quicky"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky help"            "$C_RESET" "show TUI command, IPC & keybind reference"
 echo
 printf '  %sMangoWM keybinds%s %s(%s)%s:\n' "$C_BOLD" "$C_RESET" "$C_DIM" "$mango_quicky" "$C_RESET"
@@ -1522,7 +1549,7 @@ printf '    Super+Escape (settings) | Super+V (clipboard) | Super+P (power) | Su
 echo
 printf '  %sNotes:%s\n' "$C_BOLD" "$C_RESET"
 printf '    %s Stop other bars or notification daemons (mako, dunst, waybar) first.\n' "$SYM_BULLET"
-printf '    %s Settings live in %s/config.json and survive updates.\n' "$SYM_BULLET" "$INSTALL_DIR"
+printf '    %s All settings & custom themes live in 1 shareable file: %s\n' "$SYM_BULLET" "$USER_CFG_FILE"
 if [[ "$installed_bin" == "$HOME/.local/bin/quicky" && ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
   warn "Add \$HOME/.local/bin to your PATH to run 'quicky' from anywhere."
 fi

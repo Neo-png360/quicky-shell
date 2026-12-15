@@ -211,3 +211,65 @@ function findMatchingPreset(currentColors, names, presets, colorKeys) {
     }
     return "";
 }
+
+function mergeCustomThemes(baseState, rawCustomList, defaults, colorKeys) {
+    var presets = Object.assign({}, baseState.presets || {});
+    var slugs = Object.assign({}, baseState.slugs || {});
+    var wallpapers = Object.assign({}, baseState.wallpapers || {});
+    var bySlug = Object.create(null);
+    var baseNames = Object.keys(presets);
+    for (var b = 0; b < baseNames.length; b++)
+        bySlug[slugs[baseNames[b]] || slugify(baseNames[b])] = baseNames[b];
+
+    var list = Array.isArray(rawCustomList) ? rawCustomList : [];
+    for (var i = 0; i < list.length; i++) {
+        var entry = normalizeTheme(list[i], "", defaults, colorKeys);
+        if (!entry) continue;
+        if (bySlug[entry.slug] && bySlug[entry.slug] !== entry.name) {
+            delete presets[bySlug[entry.slug]];
+            delete slugs[bySlug[entry.slug]];
+            delete wallpapers[bySlug[entry.slug]];
+        }
+        presets[entry.name] = entry.colors;
+        slugs[entry.name] = entry.slug;
+        if (entry.wallpaper !== "")
+            wallpapers[entry.name] = entry.wallpaper;
+        else
+            delete wallpapers[entry.name];
+        bySlug[entry.slug] = entry.name;
+    }
+    return { names: sortNames(Object.keys(presets)), presets: presets, slugs: slugs, wallpapers: wallpapers };
+}
+
+function upsertCustomTheme(rawCustomList, name, colors, colorKeys, wallpaper) {
+    var clean = cleanName(name);
+    var slug = slugify(clean);
+    if (clean === "" || slug === "")
+        return null;
+    var entry = { name: clean };
+    for (var i = 0; i < colorKeys.length; i++) {
+        var k = colorKeys[i];
+        entry[k] = String(colors[k] ?? "").trim().toUpperCase();
+    }
+    var w = typeof wallpaper === "string" ? wallpaper.trim() : "";
+    if (w !== "")
+        entry.wallpaper = w;
+
+    var list = Array.isArray(rawCustomList) ? rawCustomList : [];
+    var out = [];
+    var replaced = false;
+    for (var j = 0; j < list.length; j++) {
+        var item = list[j];
+        if (!item || typeof item !== "object") continue;
+        var itemSlug = slugify(item.name || "");
+        if (itemSlug === slug) {
+            out.push(entry);
+            replaced = true;
+        } else {
+            out.push(item);
+        }
+    }
+    if (!replaced)
+        out.push(entry);
+    return out;
+}

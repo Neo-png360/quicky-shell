@@ -9,6 +9,7 @@ bar/Bar.qml                PanelWindow per screen (transparent, top, exclusive z
 bar/BarSection.qml         Row of islands loaded by id from ModuleRegistry
 bar/BarIpc.qml             IpcHandler ("bar") for keybinds & CLI control
 services/                  pragma Singleton state + IPC (qmldir lists every singleton);
+                           services/config/ = ConfigShare;
                            services/audio/ = AudioChannel, AudioStreams, AudioCommands.js;
                            services/network/ = NetworkCommands.js, WiredStatus;
                            services/clipboard/ = capture.sh
@@ -23,10 +24,10 @@ osd/                       click-through overlay layer windows (LevelOsd: volume
 notifications/             notification popup window + cards (NotificationService)
 widgets/                   draggable desktop / background widgets on WlrLayer.Bottom (WidgetService)
 greeter/                   standalone #quicky Login Manager for greetd (own qmldir + shell.qml)
-themes/                    built-in & user-saved JSON color/wallpaper presets (ThemePresets / ThemeStore.js)
-scripts/                   CLI & service helper scripts (help, screenshot, uninstall, install-greeter, bt-helper, themes, wallpaper, cava, weather, sync-*)
+themes/                    read-only built-in JSON color/wallpaper presets (user custom themes live in config.json)
+scripts/                   CLI & service helper scripts (help, config-share, screenshot, uninstall, install-greeter, bt-helper, themes, wallpaper, cava, weather, sync-*)
 assets/icons/<pack>/       24×24 white SVGs, identical file names in every pack
-config.json                auto-created on first run (FileView + JsonAdapter, schemaVersion 6)
+~/.config/quicky/config.json   single shareable user settings file (settings + customThemes, schemaVersion 7)
 ```
 
 Imports: always relative — `import "../services"`, `import "../components"`, `import "../menus"`.
@@ -36,14 +37,15 @@ From `modules/status/` and `menus/settings/` use `"../../services"` etc.
 
 ## Services (singletons)
 
-### ConfigService
-- `options` — the `JsonAdapter`; every key of `ConfigDefaults.js` (`schemaVersion: 6`) is a property (read: `ConfigService.options.barHeight`).
-- `set(key, value)` — write one setting (persists, debounced). `saveNow()` flushes immediately.
+### ConfigService (+ `services/config/ConfigShare.qml`, `scripts/config-share.sh`)
+- `options` — the `JsonAdapter`; every key of `ConfigDefaults.js` (`schemaVersion: 7`, including `customThemes`) is a property (read: `ConfigService.options.barHeight`).
+- `configPath` — resolved single user config path (`QUICKY_CONFIG` or `${XDG_CONFIG_HOME:-$HOME/.config}/quicky/config.json`), completely separate from the shell code directory. Auto-migrates legacy `<shell>/config.json` + custom `<shell>/themes/*.json` on first run.
+- `set(key, value)` — write one setting (persists, debounced; normalizes `$HOME/...` wallpapers to `~/...`). `saveNow()` flushes immediately.
 - `setColor(key, hex)` — validates `#RRGGBB`/`#AARRGGBB`, sets it, switches `themePreset` to `"Custom"`. Returns `bool`.
 - `applyPreset(name)` — copies a `ThemePresets` entry into the color keys.
+- `exportConfig(outPath, includePrivate)` / `importConfig(inPath, overwritePrivate)` / `copyConfigPath()`, plus `shareBusy` & `shareStatus`.
 - `resetDefaults()` — restores every key from `ConfigDefaults.js` (hardware-aware for laptop badges).
 - `colorKeys` — list of color setting keys. `statusBadgeShown(id)` checks both `"status"` island and `statusItems`.
-- File: `Quickshell.shellPath("config.json")`, created on first run, hand edits hot-reload.
 - New setting = default in `services/ConfigDefaults.js` + typed property in the JsonAdapter.
 
 > `services/qmldir` is hand-written, which disables Quickshell's automatic qmldir
@@ -66,7 +68,7 @@ Icons: `iconPacks iconPack iconNames iconUrlFor(pack, name)`. Helper: `contrastO
 (list came from fontconfig), `loading`, `usable(family)`, `ensureLoaded()`, `releaseList()`, `refresh()`.
 
 ### ThemePresets & ThemeStore.js
-`names` (ordered list, including built-in `Mockup Green`, `Cupcake`, `Nord Frost`, `Stardust`, `Black`, `White`), `presets` (name → color/wallpaper map), `version`, `saving`, `lastError`, `get(name)`, `wallpaperUrl(name)`, `slugFor(name)`, `existingNameFor(name)`, `saveTheme(name, opts)`, `reload()`, `clearError()`.
+`names` (ordered list: built-in `Mockup Green`, `Cupcake`, `Nord Frost`, `Stardust`, `Black`, `White` merged with `ConfigService.options.customThemes`), `presets`, `version`, `saving`, `lastError`, `get(name)`, `wallpaperUrl(name)`, `slugFor(name)`, `existingNameFor(name)`, `saveTheme(name, opts)` (writes into `ConfigService.options.customThemes` inside `~/.config/quicky/config.json`), `reload()`, `clearError()`.
 
 ### PopupService — one open dropdown across all screens
 `activeId`, `hasOpen`, `activeScreen`, `settingsTab`, `makeId(menuName, screenName)`, `isOpen(id)`, `open(id)`, `toggle(id)`, `close()`, `closeIf(id)`, `scheduleGc()`.

@@ -148,4 +148,6 @@ ColumnLayout {
             onToggled: c => ConfigService.set("weatherUnit", c ? "F" : "C")
         }
     }
+
+    ConfigShareCard {}
 }

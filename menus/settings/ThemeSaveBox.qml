@@ -138,7 +138,7 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 text: ThemePresets.lastError !== ""
                     ? ThemePresets.lastError
-                    : "Saves to themes/" + root.slug + ".json"
+                    : "Saves into your single config.json (shareable)"
             }
         }
     }
