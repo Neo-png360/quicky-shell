@@ -7,34 +7,34 @@ var builtinOrder = ["Mockup Green", "Nord Frost", "Stardust", "Cupcake", "Black"
 // Fallback copies so frame 0 always has presets even before themes/*.json finishes loading.
 var builtins = {
     "Mockup Green": {
-        colorIslandBg: "#0B0D0C", colorCardBg: "#161C19", colorBadgeFill: "#00A859", colorForeground: "#000000",
-        colorAccent: "#3DFF9A", colorBorder: "#2A2F2C", colorText: "#E6ECE8",
-        colorUrgent: "#FF4D4D", colorCapsule: "#E6ECE8"
+        colorIslandBg: "#12110E", colorCardBg: "#1D1C17", colorBadgeFill: "#4A9E62", colorForeground: "#14120F",
+        colorAccent: "#9ED98A", colorBorder: "#38342B", colorText: "#EFECE2",
+        colorUrgent: "#E85D4A", colorCapsule: "#EFECE2"
     },
     "Nord Frost": {
-        colorIslandBg: "#2E3440", colorCardBg: "#3B4252", colorBadgeFill: "#88C0D0", colorForeground: "#2E3440",
-        colorAccent: "#ECEFF4", colorBorder: "#4C566A", colorText: "#ECEFF4",
-        colorUrgent: "#BF616A", colorCapsule: "#E5E9F0"
+        colorIslandBg: "#2C2E33", colorCardBg: "#393B40", colorBadgeFill: "#7EB3B8", colorForeground: "#222428",
+        colorAccent: "#E8DFD5", colorBorder: "#525259", colorText: "#F0EAE1",
+        colorUrgent: "#D46B6A", colorCapsule: "#E5DDD2"
     },
     "Stardust": {
-        colorIslandBg: "#142923", colorCardBg: "#1E3D34", colorBadgeFill: "#E8A355", colorForeground: "#18221D",
-        colorAccent: "#8EE4C4", colorBorder: "#3B5E52", colorText: "#EDF7F1",
-        colorUrgent: "#E9533A", colorCapsule: "#F2F6B6"
+        colorIslandBg: "#1E1D18", colorCardBg: "#2B2A22", colorBadgeFill: "#E59B4B", colorForeground: "#1A1713",
+        colorAccent: "#E8C67A", colorBorder: "#4A4437", colorText: "#F4EDE0",
+        colorUrgent: "#E65A42", colorCapsule: "#F5E5B8"
     },
     "Cupcake": {
-        colorIslandBg: "#221A1D", colorCardBg: "#302429", colorBadgeFill: "#C97E8D", colorForeground: "#1E1518",
-        colorAccent: "#D9AD98", colorBorder: "#523E46", colorText: "#EAE0DC",
-        colorUrgent: "#D44D50", colorCapsule: "#DEC5B9"
+        colorIslandBg: "#241B19", colorCardBg: "#332623", colorBadgeFill: "#D4847A", colorForeground: "#1E1614",
+        colorAccent: "#E5B594", colorBorder: "#57423D", colorText: "#F2E7DF",
+        colorUrgent: "#DE5450", colorCapsule: "#EAD0BE"
     },
     "Black": {
-        colorIslandBg: "#08080A", colorCardBg: "#121316", colorBadgeFill: "#EAECEF", colorForeground: "#0A0B0D",
-        colorAccent: "#FFFFFF", colorBorder: "#2C2F36", colorText: "#F2F4F7",
-        colorUrgent: "#FF4D4D", colorCapsule: "#F2F4F7"
+        colorIslandBg: "#0E0D0B", colorCardBg: "#1A1815", colorBadgeFill: "#ECE6DC", colorForeground: "#110F0D",
+        colorAccent: "#FAF5EC", colorBorder: "#38332C", colorText: "#F5EFE6",
+        colorUrgent: "#F0544F", colorCapsule: "#F5EFE6"
     },
     "White": {
-        colorIslandBg: "#D6DAE0", colorCardBg: "#E5E8ED", colorBadgeFill: "#272B33", colorForeground: "#F3F5F8",
-        colorAccent: "#181B20", colorBorder: "#98A0AB", colorText: "#1B1E24",
-        colorUrgent: "#D63B3B", colorCapsule: "#272B33"
+        colorIslandBg: "#DFDAD2", colorCardBg: "#ECE8E1", colorBadgeFill: "#2E2A25", colorForeground: "#F6F2EB",
+        colorAccent: "#1F1C18", colorBorder: "#ABA397", colorText: "#211E1A",
+        colorUrgent: "#D6453D", colorCapsule: "#2E2A25"
     }
 };
 

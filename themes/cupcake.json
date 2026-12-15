@@ -1,13 +1,13 @@
 {
   "name": "Cupcake",
-  "colorIslandBg": "#221A1D",
-  "colorCardBg": "#302429",
-  "colorBadgeFill": "#C97E8D",
-  "colorForeground": "#1E1518",
-  "colorAccent": "#D9AD98",
-  "colorBorder": "#523E46",
-  "colorText": "#EAE0DC",
-  "colorUrgent": "#D44D50",
-  "colorCapsule": "#DEC5B9",
+  "colorIslandBg": "#241B19",
+  "colorCardBg": "#332623",
+  "colorBadgeFill": "#D4847A",
+  "colorForeground": "#1E1614",
+  "colorAccent": "#E5B594",
+  "colorBorder": "#57423D",
+  "colorText": "#F2E7DF",
+  "colorUrgent": "#DE5450",
+  "colorCapsule": "#EAD0BE",
   "wallpaper": "assets/wallpapers/cupcake.png"
 }
