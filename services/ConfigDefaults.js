@@ -3,15 +3,17 @@
 // Single source of truth for persisted setting defaults.
 
 var values = {
-    schemaVersion: 5,
+    schemaVersion: 6,
 
     // ── Dimensions ─────────────────────────────────────────────
     barHeight: 34,
     barMargin: 4,
     islandSpacing: 6,
     sliderThickness: 24,
+    barItemRadius: 12,
     islandRadius: 11,
     badgeRadius: 12,
+    windowPadding: 14,
     tagRoundness: 100,
     fontScale: 1.0,
     fontFamily: "Noto Sans",
@@ -30,10 +32,15 @@ var values = {
     syncMangoBorders: true,
     themeWallpaper: "assets/wallpapers/green.png",
     greeterMonitor: "",
+    greeterAutoLogin: false,
+    greeterDefaultUser: "",
+    cursorTheme: "",
+    cursorSize: 24,
+    middleClickScroll: false,
 
     // ── Blur & transparency ────────────────────────────────────
     islandOpacity: 0.4,
-    windowOpacity: 0.75,
+    windowOpacity: 0.38,
     borderOpacity: 0.12,
     borderWidth: 2,
     compositorBlur: true,
@@ -48,9 +55,11 @@ var values = {
     // ── Bar content ────────────────────────────────────────────
     layoutLeft: ["settings", "tags", "tray"],
     layoutCenter: ["launcher", "window", "spotify"],
-    layoutRight: ["monitor", "status", "power"],
+    layoutRight: ["monitor", "status", "notifications"],
     monitorItems: ["cpu", "ram", "gpu"],
     statusItems: ["clipboard", "layout", "volume", "network", "clock"],
+    connectIslandItems: false,
+    superTabWorkspaceScroll: true,
     statsInterval: 2000,
     terminal: "",
     notificationsEnabled: true,
@@ -62,6 +71,7 @@ var values = {
     notifShowIcons: true,
     tagCount: 9,
     clockFormat: "HH:mm - dd/MM/yyyy",
+    dateLanguage: "en",
     windowTitleMaxWidth: 360,
     spotifyHideWhenClosed: true,
     weatherAutoLocation: false,
@@ -88,7 +98,7 @@ var values = {
     // ── Backends ───────────────────────────────────────────────
     liveAudio: true,
     audioBackend: "auto",
-    liveNetwork: false,
+    liveNetwork: true,
     liveLayout: true,
     livePower: true,
     cmdLock: "loginctl lock-session",
@@ -145,6 +155,17 @@ function hasIsland(adapter, id) {
         .some(function(arr) { return toPlain(arr || []).indexOf(id) >= 0; });
 }
 
+function _replacePowerIsland(list) {
+    var arr = toPlain(list || []);
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+        var id = arr[i] === "power" ? "notifications" : arr[i];
+        if (out.indexOf(id) < 0)
+            out.push(id);
+    }
+    return out;
+}
+
 function migrate(adapter) {
     var ver = Number(adapter.schemaVersion) || 0;
 
@@ -198,7 +219,22 @@ function migrate(adapter) {
         var curW = toPlain(adapter.desktopWidgets || []);
         if (!Array.isArray(curW) || curW.length === 0)
             adapter.desktopWidgets = clone(values.desktopWidgets);
+    }
+
+    // 5) v6: Replace power island with notifications, rescale windowOpacity (0% = old 60%), enable liveNetwork.
+    if (ver < 6) {
+        adapter.layoutLeft = _replacePowerIsland(adapter.layoutLeft);
+        adapter.layoutCenter = _replacePowerIsland(adapter.layoutCenter);
+        adapter.layoutRight = _replacePowerIsland(adapter.layoutRight);
+        var oldWinOp = Number(adapter.windowOpacity);
+        if (isFinite(oldWinOp))
+            adapter.windowOpacity = Math.round(Math.max(0, Math.min(1, (oldWinOp - 0.6) / 0.4)) * 100) / 100;
+        adapter.liveNetwork = true;
         adapter.schemaVersion = values.schemaVersion;
+    } else if (hasIsland(adapter, "power")) {
+        adapter.layoutLeft = _replacePowerIsland(adapter.layoutLeft);
+        adapter.layoutCenter = _replacePowerIsland(adapter.layoutCenter);
+        adapter.layoutRight = _replacePowerIsland(adapter.layoutRight);
     }
 
     if (adapter.themeWallpaper === "assets/wallpapers/pink.png")

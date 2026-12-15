@@ -37,7 +37,7 @@ ColumnLayout {
         { id: "spotify", label: "Spotify controls", description: "" },
         { id: "monitor", label: "System monitor island", description: "Separate island for CPU / RAM / GPU badges." },
         { id: "status", label: "Status badges island", description: "Hosts clock, volume, network, Bluetooth and laptop badges." },
-        { id: "power", label: "Power button", description: "Power menu with session actions and power profiles." }
+        { id: "notifications", label: "Notification history", description: "Bar bell button with notification history and Do Not Disturb (right-click toggles DND)." }
     ]
     readonly property string bluetoothNote: !BluetoothService.available
         ? "No adapter found — needs bluez and a running bluetooth.service."
@@ -98,6 +98,17 @@ ColumnLayout {
         ConfigService.set(s, tab.insertRanked(tab.o[s] ?? [], id, Defaults.values[s]));
         if (id === "monitor" && (tab.o.monitorItems ?? []).length === 0)
             ConfigService.set("monitorItems", Defaults.values.monitorItems.slice());
+    }
+
+    MenuCard {
+        SectionHeader { text: "Island Style" }
+
+        SwitchRow {
+            label: "Connect island features"
+            description: "Merge badges inside multi-item islands into one continuous pill."
+            checked: tab.o.connectIslandItems
+            onToggled: c => ConfigService.set("connectIslandItems", c)
+        }
     }
 
     MenuCard {

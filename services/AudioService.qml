@@ -4,9 +4,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "audio"
-import "AudioCommands.js" as Cmd
+import "audio/AudioCommands.js" as Cmd
 
-// Default output + input (microphone). Backend auto-detects wpctl (PipeWire) or pactl (PulseAudio).
+// Default output + input (microphone) and per-app audio streams. Auto-detects wpctl or pactl.
 Singleton {
     id: root
 
@@ -19,23 +19,27 @@ Singleton {
         if (backendSetting === "auto") return _detected[_autoIndex] ?? _detected[0] ?? "none";
         return _detected.indexOf(backendSetting) >= 0 ? backendSetting : "none";
     }
+    readonly property string streamBackend: Cmd.pickStreamBackend(backend, _detected)
     readonly property string backendLabel: Cmd.labels[backend] ?? backend
 
     readonly property real volume: outCh.volume
     readonly property bool muted: outCh.muted
     readonly property string deviceName: outCh.deviceName
     readonly property var outputs: outCh.devices
+    readonly property var outputStreams: outStreams.streams
 
     readonly property bool inputAvailable: inCh.available
     readonly property real inputVolume: inCh.volume
     readonly property bool inputMuted: inCh.muted
     readonly property string inputName: inCh.deviceName
     readonly property var inputs: inCh.devices
+    readonly property var inputStreams: inStreams.streams
 
     property var _detected: []
     property int _autoIndex: 0
     property int _autoTries: 0
     property int _menuOpenCount: 0
+    property int _hotplugLeft: 0
     readonly property bool _detailActive: _menuOpenCount > 0
 
     Component.onCompleted: if (root.live) root.redetect()
@@ -50,9 +54,13 @@ Singleton {
                 root.redetect();
             outCh.refresh(true);
             inCh.refresh(true);
+            outStreams.refresh();
+            inStreams.refresh();
         } else if (prev > 0 && root._menuOpenCount === 0) {
             outCh.clearDevices();
             inCh.clearDevices();
+            outStreams.clear();
+            inStreams.clear();
         }
     }
 
@@ -60,12 +68,22 @@ Singleton {
     function changeVolume(delta) { outCh.setVolume(outCh.volume + (Number(delta) || 0)); }
     function toggleMute() { outCh.toggleMute(); }
     function setDefaultOutput(id) { outCh.setDefault(id); }
+    function setOutputStreamVolume(id, v) { outStreams.setStreamVolume(id, v); }
+    function toggleOutputStreamMute(id) { outStreams.toggleStreamMute(id); }
 
     function setInputVolume(v) { inCh.setVolume(v); }
     function toggleInputMute() { inCh.toggleMute(); }
     function setDefaultInput(id) { inCh.setDefault(id); }
+    function setInputStreamVolume(id, v) { inStreams.setStreamVolume(id, v); }
+    function toggleInputStreamMute(id) { inStreams.toggleStreamMute(id); }
 
     function setBackend(name) { ConfigService.set("audioBackend", name); }
+
+    function refreshDevicesSoon() {
+        if (!root.live) return;
+        root._hotplugLeft = 3;
+        hotplugTimer.restart();
+    }
 
     function redetect() {
         root._autoIndex = 0;
@@ -101,6 +119,32 @@ Singleton {
         pollState: root._detailActive
         pollName: root._detailActive
         placeholderName: !root.live ? "Audio control off" : root.backend === "none" ? "No audio tool found" : "No input device"
+    }
+
+    AudioStreams {
+        id: outStreams
+        kind: "sink"
+        streamBackend: root.streamBackend
+        poll: root._detailActive
+    }
+
+    AudioStreams {
+        id: inStreams
+        kind: "source"
+        streamBackend: root.streamBackend
+        poll: root._detailActive
+    }
+
+    Timer {
+        id: hotplugTimer
+        interval: 1200
+        repeat: true
+        onTriggered: {
+            outCh.refresh(root._detailActive);
+            if (root._detailActive) inCh.refresh(true);
+            root._hotplugLeft -= 1;
+            if (root._hotplugLeft <= 0) stop();
+        }
     }
 
     Process {

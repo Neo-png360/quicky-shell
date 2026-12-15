@@ -4,15 +4,20 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Keeps /var/lib/quicky-greeter/{theme.json,wallpaper.img} synced with Quicky's active theme.
+// Keeps /var/lib/quicky-greeter/{theme.json,wallpaper.img} and greetd auto-login synced with #quicky.
 Singleton {
     id: root
 
     readonly property var o: ConfigService.options
     readonly property bool syncing: syncProc.running
     readonly property int syncCount: _syncCount
+    readonly property string lastNote: _lastNote
     readonly property string _scriptPath: Quickshell.shellPath("scripts/sync-greeter-theme.sh")
     readonly property string _stateDir: Quickshell.env("QUICKY_GREETER_STATE") || "/var/lib/quicky-greeter"
+    readonly property string _defaultUser: {
+        const explicit = String(o.greeterDefaultUser ?? "").trim();
+        return explicit !== "" ? explicit : (Quickshell.env("USER") || "");
+    }
     readonly property string _resolvedWall: {
         const raw = String(o.themeWallpaper ?? "").trim();
         if (raw !== "")
@@ -24,7 +29,7 @@ Singleton {
         o.colorAccent, o.colorBorder, o.colorText, o.colorUrgent,
         o.fontFamily, o.fontScale, o.islandRadius, o.badgeRadius,
         o.borderWidth, o.borderOpacity, o.windowOpacity, o.iconPack,
-        o.greeterMonitor, root._resolvedWall
+        o.greeterMonitor, o.greeterAutoLogin, root._defaultUser, o.dateLanguage, root._resolvedWall
     ].join("|")
 
     property bool _ready: false
@@ -32,7 +37,9 @@ Singleton {
     property string _lastSynced: ""
     property string _syncingKey: ""
     property bool _rerun: false
+    property bool _escalate: false
     property int _syncCount: 0
+    property string _lastNote: ""
 
     Component.onCompleted: {
         root._ready = true;
@@ -44,7 +51,13 @@ Singleton {
     function syncNow() {
         debounce.stop();
         root._lastSynced = "";
-        root._sync(true);
+        root._sync(true, false);
+    }
+
+    function applyAutoLogin() {
+        debounce.stop();
+        root._lastSynced = "";
+        root._sync(true, true);
     }
 
     function _payload() {
@@ -65,18 +78,23 @@ Singleton {
             borderOpacity: o.borderOpacity,
             windowOpacity: o.windowOpacity,
             iconPack: o.iconPack,
+            dateLanguage: o.dateLanguage === "ro" ? "ro" : "en",
             loginMonitor: String(o.greeterMonitor ?? "").trim(),
-            defaultUser: Quickshell.env("USER") || ""
+            autoLogin: !!o.greeterAutoLogin,
+            defaultUser: root._defaultUser
         }, null, 2);
     }
 
-    function _sync(force) {
+    function _sync(force, escalate) {
         if (!force && !root._installed) return;
-        if (syncProc.running) { root._rerun = true; return; }
+        if (syncProc.running) { root._rerun = true; root._escalate = root._escalate || escalate; return; }
         const key = root.syncKey;
         if (!force && key === root._lastSynced) return;
         root._syncingKey = key;
-        syncProc.command = ["bash", root._scriptPath, "--strict", root._payload(), root._resolvedWall];
+        const args = ["bash", root._scriptPath, "--strict"];
+        if (escalate) args.push("--apply-autologin");
+        args.push(root._payload(), root._resolvedWall);
+        syncProc.command = args;
         syncProc.running = true;
     }
 
@@ -89,10 +107,16 @@ Singleton {
         }
     }
 
-    Timer { id: debounce; interval: 400; onTriggered: root._sync(false) }
+    Timer { id: debounce; interval: 400; onTriggered: root._sync(false, false) }
 
     Process {
         id: syncProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const msg = String(this.text || "").trim();
+                if (msg !== "") root._lastNote = msg;
+            }
+        }
         onExited: exitCode => {
             const doneKey = root._syncingKey;
             root._syncingKey = "";
@@ -103,10 +127,12 @@ Singleton {
                 root._syncCount += 1;
             } else if (exitCode === 2) {
                 root._installed = false;
+                root._lastNote = "#quicky Login Manager is not installed yet (run 'quicky greeter' to enable greetd).";
             }
             if (root._rerun) {
-                root._rerun = false;
-                if (root._installed) debounce.restart();
+                const esc = root._escalate;
+                root._rerun = false; root._escalate = false;
+                if (root._installed || esc) debounce.restart();
             }
         }
     }

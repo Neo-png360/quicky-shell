@@ -90,6 +90,7 @@ DropdownPopup {
 
     panelWidth: Math.round(580 * Theme.fontScale)
     centerX: true
+    dropFromTop: true
     handlesTab: true
     showFooter: root.activeTab === "home"
 
@@ -155,7 +156,14 @@ DropdownPopup {
         onLaunchDone: root.close()
     }
 
-    Component { id: homeComp;    StartHomePage { active: root.isOpen || root.visible; onOpenTab: tabId => root.switchTab(tabId) } }
+    Component {
+        id: homeComp
+        StartHomePage {
+            active: root.isOpen || root.visible
+            screenName: root.screenName
+            onOpenTab: tabId => root.switchTab(tabId)
+        }
+    }
     Component { id: netComp;     StartNetworkPage { active: root.isOpen || root.visible } }
     Component { id: audioComp;   StartAudioPage {} }
     Component { id: btComp;      StartBluetoothPage { active: root.isOpen || root.visible } }

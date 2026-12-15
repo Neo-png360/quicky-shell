@@ -10,8 +10,10 @@ import "../services"
 //   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
 //   bind=SUPER,p,spawn,quicky ipc call bar togglePower
 //   bind=SUPER+SHIFT,s,spawn,quicky screenshot
+//   bind=SUPER,Tab,spawn,quicky ipc call bar nextWorkspace
+//   bind=SUPER+SHIFT,Tab,spawn,quicky ipc call bar prevWorkspace
 // Menu names: start settings launcher spotify clipboard layout volume brightness network bluetooth
-// battery monitor (or cpu/ram/gpu) calendar power powerOverlay.
+// battery monitor (or cpu/ram/gpu) calendar notifications powerOverlay.
 // NOTE: menus are overlay layer surfaces that request exclusive keyboard focus; a compositor
 // may refuse focus that wasn't triggered by a click, so a menu opened from a keybind could
 // close immediately on some setups.
@@ -31,6 +33,16 @@ IpcHandler {
 
     function togglePower(): void {
         PopupService.toggle(PopupService.makeId("powerOverlay", focusedScreen()));
+    }
+
+    function nextWorkspace(): void {
+        if (ConfigService.options.superTabWorkspaceScroll)
+            MangoService.cycleTag(focusedScreen(), 1);
+    }
+
+    function prevWorkspace(): void {
+        if (ConfigService.options.superTabWorkspaceScroll)
+            MangoService.cycleTag(focusedScreen(), -1);
     }
 
     // mode: region | copy | full | all | window | edit

@@ -100,7 +100,7 @@ fi
 rule="$(hr_line 70)"
 echo
 printf '%s%s%s%s%s\n' "$C_CYAN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_CYAN" "$C_BOLD" "Quicky Shell  -  Command Reference" 70
+box_line "$C_CYAN" "$C_BOLD" "#quicky  -  Command Reference" 70
 box_line "$C_CYAN" "$C_DIM"  "Quickshell bar, Start Menu, Desktop Widgets & Greeter for MangoWM" 70
 printf '%s%s%s%s%s\n' "$C_CYAN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
@@ -113,23 +113,24 @@ printf '  %s%-14s%s %s\n'  "$C_DIM" "Config file:"  "$C_RESET" "$cfg_file"
 
 # ── Section 1: CLI Commands ─────────────────────────────────────
 section "1" "CLI Commands"
-cmd_row "quicky"                 "Start the shell in foreground (Ctrl+C stops it)"
+cmd_row "quicky"                 "Start #quicky in foreground (Ctrl+C stops it)"
 cmd_row "quicky -d"              "Start in background daemon mode"
-cmd_row "quicky kill"            "Stop the running Quicky instance"
+cmd_row "quicky kill"            "Stop the running #quicky instance"
 cmd_row "quicky log -f"          "Stream live Quickshell logs"
 cmd_row "quicky update"          "Pull latest updates from GitHub, install & restart"
 cmd_row "quicky screenshot"      "Screenshot tool (region | copy | full | all | window | edit)"
-cmd_row "quicky greeter"         "Set up Quicky Login Manager with greetd (--disable to turn off)"
+cmd_row "quicky greeter"         "Set up #quicky Login Manager with greetd (--disable to turn off)"
 cmd_row "quicky greeter-preview" "Preview the login screen safely (Esc to close)"
-cmd_row "quicky uninstall"       "Completely remove Quicky Shell (--keep-config, --keep-packages, -y)"
+cmd_row "quicky uninstall"       "Completely remove #quicky (--keep-config, --keep-packages, -y)"
 cmd_row "quicky help"            "Display this command & shortcut reference"
 
 # ── Section 2: IPC Actions ──────────────────────────────────────
 section "2" "IPC Actions  (quicky ipc call bar <action>)"
 cmd_row "toggleMenu <name>"      "Toggle menu: start, settings, launcher, clipboard, spotify,"
 cmd_row ""                       "             monitor, calendar, volume, network, bluetooth,"
-cmd_row ""                       "             battery, brightness, layout, power"
+cmd_row ""                       "             battery, brightness, layout, notifications"
 cmd_row "togglePower"            "Toggle centered floating power overlay"
+cmd_row "nextWorkspace / prevWorkspace" "Cycle active MangoWM workspace forward / backward"
 cmd_row "toggleWidgets"          "Show or hide desktop background widgets"
 cmd_row "toggleWidgetsLock"      "Lock / unlock dragging desktop widgets"
 cmd_row "resetWidgets"           "Reset desktop widget positions & sizes to defaults"
@@ -137,19 +138,22 @@ cmd_row "volumeUp / volumeDown"  "Adjust volume by ±5% with on-screen OSD"
 cmd_row "toggleMute"             "Mute / unmute audio output with OSD"
 cmd_row "brightnessUp / Down"    "Adjust laptop backlight by ±5% with OSD"
 cmd_row "applyPreset <name>"     "Switch active color theme preset immediately"
-cmd_row "clearNotifications"     "Clear notification history (also: toggleDnd, clearClipboard)"
+cmd_row "clearNotifications"     "Clear notification history (also: clearClipboard)"
 
 # ── Section 3: Default MangoWM Keybinds ─────────────────────────
 section "3" "Default MangoWM Keybinds  (${mango_quicky})"
 printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
   "$C_BOLD" "Super (tap)"   "$C_RESET" "Start Menu" \
-  "$C_BOLD" "Super + V"     "$C_RESET" "Clipboard History"
+  "$C_BOLD" "Super + Tab"   "$C_RESET" "Next Workspace"
 printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
   "$C_BOLD" "Super + D"     "$C_RESET" "App Launcher" \
-  "$C_BOLD" "Super + P"     "$C_RESET" "Power Overlay"
+  "$C_BOLD" "Super + V"     "$C_RESET" "Clipboard History"
 printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
   "$C_BOLD" "Super + Esc"   "$C_RESET" "Bar Settings" \
-  "$C_BOLD" "Super+Shift+S" "$C_RESET" "Region Screenshot"
+  "$C_BOLD" "Super + P"     "$C_RESET" "Power Overlay"
+printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
+  "$C_BOLD" "Super+Shift+S" "$C_RESET" "Region Screenshot" \
+  "$C_BOLD" "Super+Shift+Tab" "$C_RESET" "Previous Workspace"
 
 # ── Footer Tips ─────────────────────────────────────────────────
 echo

@@ -28,7 +28,7 @@ IslandContainer {
 
         implicitWidth: Math.round(Theme.badgeHeight * 0.8)
         implicitHeight: Theme.badgeHeight
-        radius: Theme.badgeRadius
+        radius: Theme.barItemRadius
         color: btnArea.pressed ? Qt.alpha(Theme.text, 0.18)
              : btnArea.containsMouse ? Qt.alpha(Theme.text, 0.1)
              : Qt.alpha(Theme.text, 0)

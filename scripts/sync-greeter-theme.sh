@@ -1,52 +1,62 @@
 #!/usr/bin/env bash
-# Syncs Quicky's active visual theme, wallpaper, and login monitor into /var/lib/quicky-greeter/.
+# Syncs #quicky's active visual theme, wallpaper, login monitor, default user,
+# date language, and greetd auto-login ([initial_session]) into /var/lib/quicky-greeter/ and /etc/greetd/config.toml.
 set -euo pipefail
 
 strict=0
-if [[ "${1:-}" == "--strict" ]]; then
-  strict=1
-  shift
-fi
+apply_autologin=0
+while [[ "${1:-}" == --* ]]; do
+  case "$1" in
+    --strict) strict=1; shift ;;
+    --apply-autologin) apply_autologin=1; shift ;;
+    *) break ;;
+  esac
+done
 
 state_dir="${QUICKY_GREETER_STATE:-/var/lib/quicky-greeter}"
+greetd_toml="${QUICKY_GREETD_TOML:-/etc/greetd/config.toml}"
 payload="${1:-}"
 wall_src="${2:-}"
 
-if [[ ! -d "$state_dir" || ! -w "$state_dir" ]]; then
-  (( strict )) && exit 2
-  exit 0
-fi
 [[ -n "$payload" ]] || exit 0
 
 tmp_w=""
 tmp_j=""
+tmp_g=""
 cleanup() {
   [[ -n "$tmp_w" ]] && rm -f -- "$tmp_w" 2>/dev/null || true
   [[ -n "$tmp_j" ]] && rm -f -- "$tmp_j" 2>/dev/null || true
+  [[ -n "$tmp_g" ]] && rm -f -- "$tmp_g" 2>/dev/null || true
 }
 trap cleanup EXIT
 
-wall_dst=""
-if [[ -n "$wall_src" && -f "$wall_src" && -r "$wall_src" ]]; then
-  wall_dst="$state_dir/wallpaper.img"
-  same=0
-  if [[ -f "$wall_dst" ]] && command -v cmp >/dev/null 2>&1 && cmp -s -- "$wall_src" "$wall_dst"; then
-    same=1
-  fi
-  if (( ! same )); then
-    tmp_w="$(mktemp "$state_dir/.wall.XXXXXX")"
-    cp -- "$wall_src" "$tmp_w"
-    chmod 644 -- "$tmp_w"
-    mv -f -- "$tmp_w" "$wall_dst"
-    tmp_w=""
-  fi
-else
-  rm -f -- "$state_dir/wallpaper.img" 2>/dev/null || true
+state_ok=0
+if [[ -d "$state_dir" && -w "$state_dir" ]]; then
+  state_ok=1
 fi
 
-tmp_j="$(mktemp "$state_dir/.theme.XXXXXX")"
-if command -v python3 >/dev/null 2>&1; then
-  python3 - "$payload" "$wall_dst" >"$tmp_j" <<'PY'
+if (( state_ok )); then
+  wall_dst=""
+  if [[ -n "$wall_src" && -f "$wall_src" && -r "$wall_src" ]]; then
+    wall_dst="$state_dir/wallpaper.img"
+    same=0
+    if [[ -f "$wall_dst" ]] && command -v cmp >/dev/null 2>&1 && cmp -s -- "$wall_src" "$wall_dst"; then
+      same=1
+    fi
+    if (( ! same )); then
+      tmp_w="$(mktemp "$state_dir/.wall.XXXXXX")"
+      cp -- "$wall_src" "$tmp_w"
+      chmod 644 -- "$tmp_w"
+      mv -f -- "$tmp_w" "$wall_dst"
+      tmp_w=""
+    fi
+  else
+    rm -f -- "$state_dir/wallpaper.img" 2>/dev/null || true
+  fi
+
+  tmp_j="$(mktemp "$state_dir/.theme.XXXXXX")"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "$payload" "$wall_dst" >"$tmp_j" <<'PY'
 import json, sys
 raw, wall = sys.argv[1], sys.argv[2]
 try:
@@ -63,24 +73,87 @@ else:
 json.dump(obj, sys.stdout, indent=2)
 sys.stdout.write("\n")
 PY
-elif [[ -n "$wall_dst" ]]; then
-  esc_w="${wall_dst//\\/\\\\}"
-  esc_w="${esc_w//\"/\\\"}"
-  trimmed="${payload%"${payload##*[![:space:]]}"}"
-  if [[ "$trimmed" =~ ^\{[[:space:]]*\}$ ]]; then
-    printf '{\n  "wallpaperPath": "%s"\n}\n' "$esc_w" >"$tmp_j"
-  elif [[ "$trimmed" == *"}" ]]; then
-    body="${trimmed%\}}"
-    printf '%s,\n  "wallpaperPath": "%s"\n}\n' "$body" "$esc_w" >"$tmp_j"
   else
     printf '%s\n' "$payload" >"$tmp_j"
   fi
-else
-  printf '%s\n' "$payload" >"$tmp_j"
+
+  chmod 644 -- "$tmp_j"
+  mv -f -- "$tmp_j" "$state_dir/theme.json"
+  tmp_j=""
+  rm -f -- "$state_dir/monitors.conf" 2>/dev/null || true
 fi
 
-chmod 644 -- "$tmp_j"
-mv -f -- "$tmp_j" "$state_dir/theme.json"
-tmp_j=""
+# Sync greetd [initial_session] auto-login when /etc/greetd/config.toml is managed by quicky-shell.
+if [[ -f "$greetd_toml" ]] && grep -q "Managed by quicky-shell" "$greetd_toml" 2>/dev/null; then
+  auto_on="0"
+  def_user=""
+  if command -v python3 >/dev/null 2>&1; then
+    read -r auto_on def_user < <(python3 - "$payload" <<'PY'
+import json, sys
+try:
+    d = json.loads(sys.argv[1])
+except Exception:
+    d = {}
+print("1" if d.get("autoLogin") else "0", str(d.get("defaultUser") or "").strip())
+PY
+    ) || true
+  fi
 
-rm -f -- "$state_dir/monitors.conf" 2>/dev/null || true
+  valid_user=0
+  if [[ -n "$def_user" && "$def_user" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]; then
+    if [[ -n "${QUICKY_GREETD_TOML:-}" ]] || id -u "$def_user" >/dev/null 2>&1; then
+      valid_user=1
+    fi
+  fi
+
+  tmp_g="$(mktemp)"
+  {
+    printf '# Managed by quicky-shell (Quicky Login Manager)\n'
+    printf '[terminal]\nvt = 1\n\n'
+    if [[ "$auto_on" == "1" ]] && (( valid_user )); then
+      printf '[initial_session]\n'
+      printf 'command = "/usr/share/quicky-greeter/launch-session.sh mango"\n'
+      printf 'user = "%s"\n\n' "$def_user"
+    fi
+    printf '[default_session]\n'
+    printf 'command = "/usr/share/quicky-greeter/launch.sh"\n'
+    printf 'user = "greeter"\n'
+  } >"$tmp_g"
+  chmod 644 "$tmp_g"
+
+  if ! (command -v cmp >/dev/null 2>&1 && cmp -s "$tmp_g" "$greetd_toml"); then
+    if [[ -w "$greetd_toml" ]]; then
+      cat "$tmp_g" >"$greetd_toml"
+      if [[ "$auto_on" == "1" ]] && (( valid_user )); then
+        printf 'Auto-login enabled for %s on next boot.\n' "$def_user"
+      else
+        printf 'Login screen enabled on next boot.\n'
+      fi
+    elif (( apply_autologin )) && command -v pkexec >/dev/null 2>&1; then
+      if pkexec install -m 644 "$tmp_g" "$greetd_toml"; then
+        if [[ "$auto_on" == "1" ]] && (( valid_user )); then
+          printf 'Auto-login enabled for %s on next boot.\n' "$def_user"
+        else
+          printf 'Login screen enabled on next boot.\n'
+        fi
+      fi
+    elif (( apply_autologin )); then
+      printf "Run 'quicky greeter' once to grant auto-login write access to /etc/greetd/config.toml.\n"
+    fi
+  elif (( apply_autologin )); then
+    if [[ "$auto_on" == "1" && ! "$valid_user" == "1" ]]; then
+      printf 'Enter a valid system username for Default user to enable auto-login.\n'
+    elif [[ "$auto_on" == "1" ]]; then
+      printf 'Auto-login active for %s.\n' "$def_user"
+    else
+      printf 'Synced to login screen.\n'
+    fi
+  fi
+  rm -f "$tmp_g"
+  tmp_g=""
+fi
+
+if (( ! state_ok )); then
+  (( strict )) && exit 2
+  exit 0
+fi

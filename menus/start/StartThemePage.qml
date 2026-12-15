@@ -137,6 +137,13 @@ ColumnLayout {
             }
 
             SectionBar {
+                title: "Cursor"
+                badge: CursorService.activeLabel
+            }
+
+            StartCursorSection {}
+
+            SectionBar {
                 title: "Widgets"
                 badge: !WidgetService.enabled ? "Off" : WidgetService.locked ? "Locked" : "Unlocked"
             }

@@ -27,6 +27,7 @@ PanelWindow {
     property int panelBorderWidth: Theme.thinBorderWidth
     property bool showFooter: false
     property bool handlesTab: false
+    property bool dropFromTop: false
     default property alias content: column.data
     property alias footer: footerCol.data
 
@@ -105,10 +106,13 @@ PanelWindow {
     Component.onDestruction: PopupService.closeIf(popup.menuId)
     onIsOpenChanged: popup._syncOpen()
 
-    NumberAnimation { id: openAnim; target: panel; property: "openProgress"; to: 1; duration: Theme.durNormal; easing.type: Theme.easing }
+    NumberAnimation {
+        id: openAnim; target: panel; property: "openProgress"; to: 1
+        duration: popup.dropFromTop ? Theme.durSlow : Theme.durNormal; easing.type: Theme.easing
+    }
     NumberAnimation {
         id: closeAnim; target: panel; property: "openProgress"; to: 0
-        duration: Theme.durFast; easing.type: Easing.InCubic
+        duration: popup.dropFromTop ? Theme.durNormal : Theme.durFast; easing.type: Easing.InCubic
         onFinished: { if (!popup.isOpen) { popup.visible = false; popup.closed(); } }
     }
 
@@ -145,15 +149,18 @@ PanelWindow {
                           : popup.barBottom + popup.topOffset
         width: popup._clampedWidth
         height: mainHeight + (footerHeight > 0 ? Theme.menuSpacing + footerHeight : 0)
-        opacity: openProgress
-        scale: 0.96 + 0.04 * openProgress
+        opacity: popup.dropFromTop ? Math.min(1, openProgress * 2.2) : openProgress
+        scale: popup.dropFromTop ? 1.0 : (0.96 + 0.04 * openProgress)
         transformOrigin: popup.centered ? Item.Center : Item.Top
         layer.enabled: openProgress > 0 && openProgress < 1
         focus: true
         Keys.onEscapePressed: popup.close()
         Keys.onTabPressed: event => { if (popup.handlesTab) { event.accepted = true; popup.tabRequested(false); } }
         Keys.onBacktabPressed: event => { if (popup.handlesTab) { event.accepted = true; popup.tabRequested(true); } }
-        transform: Translate { y: (1 - panel.openProgress) * -10 }
+        transform: Translate {
+            y: popup.dropFromTop ? -(panel.y + Math.max(180, panel.height)) * (1 - panel.openProgress)
+                                 : (1 - panel.openProgress) * -10
+        }
 
         Rectangle {
             id: bg

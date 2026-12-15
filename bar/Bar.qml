@@ -120,4 +120,14 @@ PanelWindow {
             }
         }
     }
+
+    LazyLoader {
+        active: PopupService.hasOpen && PopupService.activeScreen !== "" && PopupService.activeScreen !== bar.screenName
+        onActiveChanged: if (!active) PopupService.scheduleGc()
+
+        ScreenClickCatcher {
+            targetScreen: bar.modelData
+            screenName: bar.screenName
+        }
+    }
 }

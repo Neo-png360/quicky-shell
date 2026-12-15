@@ -18,7 +18,7 @@ Singleton {
         "spotify": "SpotifyWidget.qml",
         "monitor": "MonitorGroup.qml",
         "status": "SystemStatusGroup.qml",
-        "power": "PowerButton.qml"
+        "notifications": "NotificationButton.qml"
     })
 
     // Badges inside the Monitoring island (MonitorGroup), relative to modules/.

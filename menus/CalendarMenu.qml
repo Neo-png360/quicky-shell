@@ -22,7 +22,7 @@ DropdownPopup {
         && shownYear === TimeService.now.getFullYear()
         && shownMonth === TimeService.now.getMonth()
     readonly property string shownTitle: root.visible
-        ? Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy").toUpperCase()
+        ? TimeService.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy").toUpperCase()
         : ""
 
     function resetMonth() {
@@ -91,7 +91,7 @@ DropdownPopup {
             spacing: Theme.menuSpacing
 
             StyledText {
-                text: root.visible ? Qt.formatDateTime(TimeService.now, "d") : ""
+                text: root.visible ? TimeService.format("d") : ""
                 color: Theme.badgeFg
                 font.pixelSize: Math.round(Theme.menuFontSizeHuge * 1.25)
                 font.weight: Font.Bold
@@ -106,13 +106,13 @@ DropdownPopup {
                     spacing: Math.round(6 * Theme.fontScale)
 
                     StyledText {
-                        text: root.visible ? Qt.formatDateTime(TimeService.now, "MMMM").toUpperCase() : ""
+                        text: root.visible ? TimeService.format("MMMM").toUpperCase() : ""
                         color: Theme.badgeFg
                         font.pixelSize: Theme.menuFontSizeLarge
                         font.weight: Font.Bold
                     }
                     StyledText {
-                        text: root.visible ? Qt.formatDateTime(TimeService.now, "yyyy") : ""
+                        text: root.visible ? TimeService.format("yyyy") : ""
                         color: Qt.alpha(Theme.badgeFg, 0.72)
                         font.pixelSize: Theme.menuFontSize
                         font.weight: Font.Bold
@@ -120,7 +120,7 @@ DropdownPopup {
                 }
 
                 StyledText {
-                    text: root.visible ? Qt.formatDateTime(TimeService.now, "dddd") : ""
+                    text: root.visible ? TimeService.format("dddd") : ""
                     color: Qt.alpha(Theme.badgeFg, 0.72)
                     font.pixelSize: Theme.menuFontSizeSmall
                 }

@@ -9,6 +9,8 @@ ColumnLayout {
     id: root
 
     property string expandedPicker: ""
+    property bool outStreamsOpen: false
+    property bool inStreamsOpen: false
     readonly property var backendIds: ["auto", "pipewire", "pulseaudio"]
     readonly property string speakerIcon: AudioService.muted ? "speaker-mute"
         : AudioService.volume < 0.34 ? "speaker-low" : "speaker"
@@ -31,15 +33,18 @@ ColumnLayout {
             onDevicePicked: id => { AudioService.setDefaultOutput(id); root.expandedPicker = ""; }
         }
 
-        SliderRow {
-            Layout.fillWidth: true
+        AudioStreamSection {
             enabled: !AudioService.live || AudioService.backend !== "none"
             label: "Volume"
-            from: 0; to: 100; stepSize: 1
-            wheelEnabled: true
+            fallbackIcon: "speaker"
+            fallbackMuteIcon: "speaker-mute"
             value: AudioService.volume * 100
-            formatter: v => Math.round(v) + "%"
+            streams: AudioService.outputStreams
+            expanded: root.outStreamsOpen
+            onToggleExpanded: root.outStreamsOpen = !root.outStreamsOpen
             onMoved: v => AudioService.setVolume(v / 100)
+            onStreamVolumeMoved: (id, v01) => AudioService.setOutputStreamVolume(id, v01)
+            onStreamMuteToggled: id => AudioService.toggleOutputStreamMute(id)
         }
 
         MenuButton {
@@ -64,15 +69,18 @@ ColumnLayout {
             onDevicePicked: id => { AudioService.setDefaultInput(id); root.expandedPicker = ""; }
         }
 
-        SliderRow {
-            Layout.fillWidth: true
+        AudioStreamSection {
             enabled: !AudioService.live || (AudioService.backend !== "none" && AudioService.inputAvailable)
             label: "Microphone"
-            from: 0; to: 100; stepSize: 1
-            wheelEnabled: true
+            fallbackIcon: "mic"
+            fallbackMuteIcon: "mic-mute"
             value: AudioService.inputVolume * 100
-            formatter: v => Math.round(v) + "%"
+            streams: AudioService.inputStreams
+            expanded: root.inStreamsOpen
+            onToggleExpanded: root.inStreamsOpen = !root.inStreamsOpen
             onMoved: v => AudioService.setInputVolume(v / 100)
+            onStreamVolumeMoved: (id, v01) => AudioService.setInputStreamVolume(id, v01)
+            onStreamMuteToggled: id => AudioService.toggleInputStreamMute(id)
         }
 
         MenuButton {

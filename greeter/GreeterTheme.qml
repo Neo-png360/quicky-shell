@@ -29,8 +29,9 @@ Singleton {
     property int badgeRadius: 12
     property int borderWidth: 2
     property real borderOpacity: 0.18
-    property real windowOpacity: 0.78
+    property real windowOpacity: 0.75
     property string iconPack: "minimal"
+    property string dateLanguage: "en"
     property string defaultUser: ""
     property string defaultSession: ""
     property string loginMonitor: ""
@@ -52,8 +53,8 @@ Singleton {
     readonly property color urgent: colorUrgent
     readonly property color urgentFg: contrastOn(colorUrgent)
 
-    readonly property int cardRadius: Math.max(10, islandRadius + 3)
-    readonly property int fieldRadius: Math.max(8, badgeRadius)
+    readonly property int cardRadius: Math.max(0, islandRadius)
+    readonly property int fieldRadius: Math.max(0, badgeRadius)
     readonly property int thinBorder: Math.max(1, Math.min(2, borderWidth))
     readonly property int fontSize: Math.round(14 * fontScale)
     readonly property int fontSizeSmall: Math.round(12 * fontScale)
@@ -64,6 +65,18 @@ Singleton {
 
     function _fileUrl(path) {
         return "file://" + encodeURI(String(path)).replace(/#/g, "%23").replace(/\?/g, "%3F");
+    }
+
+    function formatLongDate(dt) {
+        if (!(dt instanceof Date) || isNaN(dt.getTime())) return "";
+        const ro = root.dateLanguage === "ro";
+        const days = ro
+            ? ["Duminică", "Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă"]
+            : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const months = ro
+            ? ["Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie", "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie"]
+            : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        return days[dt.getDay()] + ", " + dt.getDate() + " " + months[dt.getMonth()] + " " + dt.getFullYear();
     }
 
     readonly property string wallpaperUrl: {
@@ -77,7 +90,9 @@ Singleton {
             "Mockup Green": "green.png",
             "Nord Frost": "blue.png",
             "Stardust": "sdc.png",
-            "Cupcake": "cupcake.png"
+            "Cupcake": "cupcake.png",
+            "Black": "black.png",
+            "White": "white.png"
         };
         const file = byPreset[themePreset] || "green.png";
         return root._fileUrl(wallsBase + "/" + file);
@@ -113,10 +128,10 @@ Singleton {
             root.themePreset = obj.themePreset;
         if (typeof obj.fontFamily === "string" && obj.fontFamily.trim() !== "")
             root.fontFamily = obj.fontFamily.trim();
-        if (typeof obj.fontScale === "number" && obj.fontScale >= 0.75 && obj.fontScale <= 1.5)
+        if (typeof obj.fontScale === "number" && obj.fontScale >= 0.7 && obj.fontScale <= 1.5)
             root.fontScale = obj.fontScale;
         if (typeof obj.islandRadius === "number")
-            root.islandRadius = Math.max(0, Math.min(24, Math.round(obj.islandRadius)));
+            root.islandRadius = Math.max(0, Math.min(40, Math.round(obj.islandRadius)));
         if (typeof obj.badgeRadius === "number")
             root.badgeRadius = Math.max(0, Math.min(24, Math.round(obj.badgeRadius)));
         if (typeof obj.borderWidth === "number")
@@ -124,11 +139,14 @@ Singleton {
         if (typeof obj.borderOpacity === "number")
             root.borderOpacity = Math.max(0, Math.min(1, obj.borderOpacity));
         if (typeof obj.windowOpacity === "number")
-            root.windowOpacity = Math.max(0.25, Math.min(1, obj.windowOpacity));
+            root.windowOpacity = 0.6 + 0.4 * Math.max(0, Math.min(1, obj.windowOpacity));
         if (typeof obj.iconPack === "string" && obj.iconPack !== "")
             root.iconPack = obj.iconPack;
-        if (typeof obj.defaultUser === "string" && obj.defaultUser.trim() !== "")
-            root.defaultUser = obj.defaultUser.trim();
+        if (typeof obj.dateLanguage === "string")
+            root.dateLanguage = obj.dateLanguage.toLowerCase() === "ro" ? "ro" : "en";
+        const du = String(obj.defaultUser ?? obj.greeterDefaultUser ?? "").trim();
+        if (du !== "")
+            root.defaultUser = du;
         if (typeof obj.defaultSession === "string" && obj.defaultSession.trim() !== "")
             root.defaultSession = obj.defaultSession.trim();
         const lm = String(obj.loginMonitor ?? obj.greeterMonitor ?? "").trim();

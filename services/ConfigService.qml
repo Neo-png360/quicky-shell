@@ -67,9 +67,7 @@ Singleton {
     FileView {
         id: file
         path: Quickshell.shellPath("config.json")
-        watchChanges: true
-        blockLoading: true
-        printErrors: false
+        watchChanges: true; blockLoading: true; printErrors: false
         onLoaded: {
             root._lastSaved = root.snapshot();
             Defaults.migrate(adapter);
@@ -77,12 +75,10 @@ Singleton {
             root.configLoaded();
         }
         onFileChanged: {
-            if (!saveTimer.running && Date.now() - root._lastWriteAt > 600)
-                reload();
+            if (!saveTimer.running && Date.now() - root._lastWriteAt > 600) reload();
         }
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
-                console.info("[ConfigService] creating", path);
                 adapter.schemaVersion = Defaults.values.schemaVersion;
                 root._lastSaved = root.snapshot();
                 root._lastWriteAt = Date.now();
@@ -96,15 +92,16 @@ Singleton {
 
         JsonAdapter {
             id: adapter
-
             property int schemaVersion: 0
 
             property int barHeight: Defaults.values.barHeight
             property int barMargin: Defaults.values.barMargin
             property int islandSpacing: Defaults.values.islandSpacing
             property int sliderThickness: Defaults.values.sliderThickness
+            property int barItemRadius: Defaults.values.barItemRadius
             property int islandRadius: Defaults.values.islandRadius
             property int badgeRadius: Defaults.values.badgeRadius
+            property int windowPadding: Defaults.values.windowPadding
             property int tagRoundness: Defaults.values.tagRoundness
             property real fontScale: Defaults.values.fontScale
             property string fontFamily: Defaults.values.fontFamily
@@ -122,6 +119,11 @@ Singleton {
             property bool syncMangoBorders: Defaults.values.syncMangoBorders
             property string themeWallpaper: Defaults.values.themeWallpaper
             property string greeterMonitor: Defaults.values.greeterMonitor
+            property bool greeterAutoLogin: Defaults.values.greeterAutoLogin
+            property string greeterDefaultUser: Defaults.values.greeterDefaultUser
+            property string cursorTheme: Defaults.values.cursorTheme
+            property int cursorSize: Defaults.values.cursorSize
+            property bool middleClickScroll: Defaults.values.middleClickScroll
 
             property real islandOpacity: Defaults.values.islandOpacity
             property real windowOpacity: Defaults.values.windowOpacity
@@ -138,6 +140,8 @@ Singleton {
             property var layoutRight: Defaults.clone(Defaults.values.layoutRight)
             property var monitorItems: Defaults.clone(Defaults.values.monitorItems)
             property var statusItems: Defaults.clone(Defaults.values.statusItems)
+            property bool connectIslandItems: Defaults.values.connectIslandItems
+            property bool superTabWorkspaceScroll: Defaults.values.superTabWorkspaceScroll
             property int statsInterval: Defaults.values.statsInterval
             property string terminal: Defaults.values.terminal
             property bool notificationsEnabled: Defaults.values.notificationsEnabled
@@ -149,6 +153,7 @@ Singleton {
             property bool notifShowIcons: Defaults.values.notifShowIcons
             property int tagCount: Defaults.values.tagCount
             property string clockFormat: Defaults.values.clockFormat
+            property string dateLanguage: Defaults.values.dateLanguage
             property int windowTitleMaxWidth: Defaults.values.windowTitleMaxWidth
             property bool spotifyHideWhenClosed: Defaults.values.spotifyHideWhenClosed
             property bool weatherAutoLocation: Defaults.values.weatherAutoLocation

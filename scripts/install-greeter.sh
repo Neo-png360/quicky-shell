@@ -157,7 +157,8 @@ defaults = {
     "colorAccent": "#3DFF9A", "colorBorder": "#2A2F2C",
     "colorText": "#E6ECE8", "colorUrgent": "#FF4D4D",
     "fontFamily": "Noto Sans", "fontScale": 1.0, "islandRadius": 11, "badgeRadius": 12,
-    "borderWidth": 2, "borderOpacity": 0.12, "windowOpacity": 0.75, "iconPack": "minimal",
+    "borderWidth": 2, "borderOpacity": 0.12, "windowOpacity": 0.38, "iconPack": "minimal",
+    "dateLanguage": "en",
     "themeWallpaper": "assets/wallpapers/green.png"
 }
 loaded = {}
@@ -171,7 +172,9 @@ if os.path.isfile(cfg_path):
         pass
 out = {k: loaded.get(k, v) for k, v in defaults.items() if k != "themeWallpaper"}
 out["loginMonitor"] = str(loaded.get("greeterMonitor") or "").strip()
-out["defaultUser"] = user
+cfg_user = str(loaded.get("greeterDefaultUser") or "").strip()
+out["defaultUser"] = cfg_user if cfg_user else user
+out["autoLogin"] = bool(loaded.get("greeterAutoLogin"))
 raw_w = str(loaded.get("themeWallpaper") or "").strip()
 if raw_w == "assets/wallpapers/pink.png":
     raw_w = "assets/wallpapers/cupcake.png"
@@ -181,6 +184,8 @@ if not raw_w:
         "Nord Frost": "assets/wallpapers/blue.png",
         "Stardust": "assets/wallpapers/sdc.png",
         "Cupcake": "assets/wallpapers/cupcake.png",
+        "Black": "assets/wallpapers/black.png",
+        "White": "assets/wallpapers/white.png",
     }
     raw_w = by_preset.get(out["themePreset"], "assets/wallpapers/green.png")
 if raw_w.startswith("~/"):
@@ -206,7 +211,8 @@ PY
     payload="$(printf '{\n  "themePreset": "Mockup Green",\n  "defaultUser": "%s"\n}' "$target_user")"
   fi
 
-  QUICKY_GREETER_STATE="$STATE_DIR" bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src"
+  QUICKY_GREETER_STATE="$STATE_DIR" QUICKY_GREETD_TOML="$ETC_GREETD/config.toml" \
+    bash "$shell_dir/scripts/sync-greeter-theme.sh" "$payload" "$wall_src"
 }
 
 GREETD_WAS_INSTALLED=0
@@ -251,6 +257,7 @@ ensure_greeter_user() {
 }
 
 write_greetd_config() {
+  local target_user="${1:-}"
   run_root install -d -m 755 "$ETC_GREETD" "$DROPIN_DIR"
   if [[ -f "$ETC_GREETD/config.toml" ]] && ! grep -q "Managed by quicky-shell" "$ETC_GREETD/config.toml" 2>/dev/null; then
     local bak="$ETC_GREETD/config.toml.bak-$(date +%Y%m%d-%H%M%S)"
@@ -270,6 +277,9 @@ command = "/usr/share/quicky-greeter/launch.sh"
 user = "greeter"
 GREETD_TOML
   run_root install -m 644 "$tmp_cfg" "$ETC_GREETD/config.toml"
+  if [[ -z "$ROOT" && -n "$target_user" ]] && id -u "$target_user" >/dev/null 2>&1; then
+    run_root chown "$target_user:root" "$ETC_GREETD/config.toml" 2>/dev/null || true
+  fi
 
   # Prevent Plymouth/wlroots DRM race on boot (especially dual-GPU Arch/CachyOS systems).
   tmp_dropin="$(make_tmp)"
@@ -372,7 +382,7 @@ case "$mode" in
     write_greetd_config
     switch_display_manager
     record_greeter_manifest "$shell_dir"
-    echo "  Quicky Login Manager installed. Recovery tip: press Ctrl+Alt+F2 for a TTY if needed."
+    echo "  #quicky Login Manager installed. Recovery tip: press Ctrl+Alt+F2 for a TTY if needed."
     ;;
   --update-files)
     shell_dir="${2:-}"
@@ -381,7 +391,7 @@ case "$mode" in
     [[ -d "$SHARE_DIR" ]] || exit 0
     install_greeter_files "$shell_dir"
     seed_initial_theme "$shell_dir" "$target_user"
-    echo "  Updated Quicky Login Manager files and synced theme."
+    echo "  Updated #quicky Login Manager files and synced theme."
     ;;
   --disable)
     if [[ -z "$ROOT" && -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then

@@ -96,7 +96,7 @@ DropdownPopup {
             wrapMode: Text.WordWrap
             font.pixelSize: Theme.menuFontSizeSmall
             text: !NetworkService.live ? "Wi-Fi is off by default — toggle above or enable in Settings → System"
-                : NetworkService.backend === "none" ? "No active Wi-Fi daemon detected (NetworkManager or iwd)"
+                : NetworkService.backend === "none" ? "No active Wi-Fi daemon detected (NetworkManager, iwd, or wpa_supplicant)"
                 : "Backend: " + NetworkService.backendLabel
         }
 

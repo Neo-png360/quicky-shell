@@ -10,6 +10,11 @@ Singleton {
 
     property string activeId: ""
     property int settingsTab: 0           // remembered across lazy SettingsMenu unload/reload
+    readonly property bool hasOpen: activeId !== ""
+    readonly property string activeScreen: {
+        const at = activeId.indexOf("@");
+        return at >= 0 ? activeId.slice(at + 1) : "";
+    }
 
     function makeId(menuName, screenName) {
         return menuName + "@" + screenName;

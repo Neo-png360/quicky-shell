@@ -71,6 +71,16 @@ Singleton {
             : "viewcrossmon," + n + ",^" + root._escapeRegex(screenName) + "$");
     }
 
+    function cycleTag(screenName, delta) {
+        const target = screenName || root.focusedMonitor;
+        const mon = root.available ? root._monitorRaw(target) : null;
+        const maxTags = mon ? Math.min(root._tagCount(), Math.max(1, mon.tagNum)) : root._tagCount();
+        if (maxTags <= 1) return;
+        const cur = Math.max(1, Math.min(maxTags, Number(mon ? (mon.activeTags[0] ?? 1) : root._fallbackActive) || 1));
+        const step = (Number(delta) || 1) >= 0 ? 1 : -1;
+        root.switchTag(target, ((cur - 1 + step + maxTags) % maxTags) + 1);
+    }
+
     function dispatch(command) {
         const cmd = String(command ?? "").trim();
         if (cmd === "") return;

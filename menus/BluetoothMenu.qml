@@ -79,24 +79,37 @@ DropdownPopup {
             text: "Devices"
             trailing: CircleIconButton {
                 icon: "refresh"
-                enabled: !BluetoothService.discovering
+                enabled: BluetoothService.enabled && BluetoothService.busyAddress === ""
                 spinning: root.visible && BluetoothService.discovering
-                onClicked: BluetoothService.scan()
+                onClicked: BluetoothService.toggleScan()
             }
         }
 
         Repeater {
             model: BluetoothService.enabled ? root.shownDevices : []
 
-            delegate: MenuButton {
+            delegate: RowLayout {
                 required property var modelData
 
                 Layout.fillWidth: true
-                icon: "bluetooth"
-                text: modelData.name
-                trailingText: BluetoothService.stateText(modelData)
-                highlighted: modelData.connected
-                onClicked: BluetoothService.toggleDevice(modelData)
+                spacing: Math.round(Theme.menuSpacing * 0.4)
+
+                MenuButton {
+                    Layout.fillWidth: true
+                    icon: "bluetooth"
+                    text: modelData.name
+                    trailingText: BluetoothService.stateText(modelData)
+                    highlighted: modelData.connected
+                    enabled: BluetoothService.busyAddress === ""
+                    onClicked: BluetoothService.toggleDevice(modelData)
+                }
+
+                CircleIconButton {
+                    visible: !!modelData.paired
+                    icon: "close"
+                    enabled: BluetoothService.busyAddress === ""
+                    onClicked: BluetoothService.forgetDevice(modelData)
+                }
             }
         }
 

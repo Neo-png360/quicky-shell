@@ -20,10 +20,9 @@ Singleton {
     readonly property int islandPadding: Math.max(3, Math.round(barHeight * 0.11))
     readonly property int badgeHeight: barHeight - 2 * islandPadding
     readonly property int badgeRadiusMax: 15
+    readonly property int barItemRadius: Math.max(0, Math.min(o.barItemRadius, badgeRadiusMax, Math.floor(badgeHeight / 2)))
     readonly property int badgeRadius: Math.max(0, Math.min(o.badgeRadius, badgeRadiusMax, Math.floor(badgeHeight / 2)))
-    readonly property int islandRadius: Math.min(
-        Math.max(o.islandRadius, badgeRadius > 0 ? badgeRadius + islandPadding : 0),
-        Math.floor(barHeight / 2))
+    readonly property int islandRadius: Math.max(0, Math.min(o.islandRadius, Math.floor(barHeight / 2)))
     readonly property real tagRoundness: Math.max(0, Math.min(100, o.tagRoundness)) / 100
     readonly property int badgeSpacing: Math.max(3, Math.round(barHeight * 0.08))
     readonly property int badgePadding: Math.max(4, Math.round(badgeHeight * 0.28))
@@ -68,9 +67,10 @@ Singleton {
     readonly property int menuFontSizeHuge: Math.round(28 * fontScale)
 
     // ── Menu geometry ───────────────────────────────────────────
-    readonly property int menuPadding: Math.round(14 * fontScale)
-    readonly property int menuSpacing: Math.round(10 * fontScale)
-    readonly property int menuRadius: Math.max(8, o.islandRadius)
+    readonly property int windowPadding: Math.max(4, Math.min(28, o.windowPadding))
+    readonly property int menuPadding: Math.round(windowPadding * fontScale)
+    readonly property int menuSpacing: Math.round(Math.max(2, windowPadding * (10 / 14)) * fontScale)
+    readonly property int menuRadius: Math.max(0, Math.min(40, o.islandRadius))
     readonly property int menuRowHeight: Math.round(34 * fontScale)
     readonly property int menuIconSize: Math.round(18 * fontScale)
     readonly property int menuWidth: Math.round(300 * fontScale)
@@ -84,7 +84,8 @@ Singleton {
     // ── Colors ──────────────────────────────────────────────────
     readonly property bool frosted: o.compositorBlur
     readonly property real _rawIslandOp: Math.max(0.2, Math.min(1, Number(o.islandOpacity) || 0.4))
-    readonly property real _rawWindowOp: Math.max(0.2, Math.min(1, Number(o.windowOpacity) || 0.75))
+    readonly property real _winSlider: Math.max(0, Math.min(1, isNaN(Number(o.windowOpacity)) ? 0.38 : Number(o.windowOpacity)))
+    readonly property real _rawWindowOp: 0.6 + 0.4 * _winSlider
     readonly property real _rawBorderOp: Math.max(0, Math.min(1, Number(o.borderOpacity) || 0))
     readonly property real islandOpacity: frosted ? frostedAlpha(_rawIslandOp) : _rawIslandOp
     readonly property real menuOpacity: frosted ? frostedAlpha(_rawWindowOp) : _rawWindowOp
@@ -109,6 +110,7 @@ Singleton {
     readonly property color menuBg: Qt.alpha(o.colorIslandBg, menuOpacity)
     readonly property color cardBg: menuFrosted ? Qt.alpha(o.colorCardBg, Math.min(0.92, Math.max(0.28, menuOpacity * 1.15)))
                                                 : o.colorCardBg
+    readonly property color sliderKnob: contrastOn(o.colorCardBg) === "#000000" ? "#F7F9FC" : o.colorText
     readonly property color islandBorder: compositeOver(islandBg, border)
     readonly property color menuBorder: compositeOver(menuBg, border)
     readonly property color surface: compositeOver(cardBg, Qt.alpha(o.colorText, 0.06))
@@ -165,7 +167,7 @@ Singleton {
         "wifi", "wifi-low", "wifi-off", "ethernet", "bluetooth", "bluetooth-off",
         "battery-full", "battery-half", "battery-low", "battery-charging",
         "cpu", "ram", "gpu", "clipboard", "keyboard", "calendar", "power", "lock", "reboot", "logout", "suspend",
-        "chevron-left", "chevron-right", "check", "refresh", "close", "bell", "dashboard", "dock", "monitor", "paintbrush",
+        "chevron-left", "chevron-right", "check", "refresh", "close", "bell", "dashboard", "dock", "monitor", "paintbrush", "cursor",
         "weather-sun", "weather-moon", "weather-partly", "weather-cloud",
         "weather-fog", "weather-rain", "weather-snow", "weather-storm"
     ]

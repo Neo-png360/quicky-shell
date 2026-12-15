@@ -11,6 +11,7 @@ IslandContainer {
 
     readonly property var items: ConfigService.options.monitorItems ?? []
     property string _clickedKind: ""
+    connectedPill: ConfigService.options.connectIslandItems
     shown: {
         let any = false;
         for (let i = 0; i < badgeRepeater.count; i++) {
@@ -47,6 +48,8 @@ IslandContainer {
                     return;
                 it.screenName = Qt.binding(() => root.screenName);
                 it.barWindow = Qt.binding(() => root.barWindow);
+                if ("connected" in it)
+                    it.connected = Qt.binding(() => root.connectedPill);
                 it.menuOpen = Qt.binding(() => statsMenu.isOpen
                     && (root._clickedKind === "" || root._clickedKind === (loader.item ? loader.item.kind : "")));
                 it.toggleMenu.connect(() => {

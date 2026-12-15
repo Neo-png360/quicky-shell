@@ -14,7 +14,7 @@ GridLayout {
     property bool active: true
 
     readonly property real cellSize: Math.round(Theme.menuRowHeight * 0.88)
-    readonly property var dayHeaders: ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+    readonly property var dayHeaders: TimeService.dayHeaders
 
     // Recomputed only when year/month change (todayKey is compared per cell).
     readonly property var cells: {

@@ -25,7 +25,7 @@ Rectangle {
 
     implicitWidth: Theme.badgeHeight
     implicitHeight: Theme.badgeHeight
-    radius: Theme.badgeRadius
+    radius: Theme.barItemRadius
     color: tile.pressed ? Qt.alpha(Theme.badgeFill, 0.34)
          : tile.menuOpen ? Qt.alpha(Theme.badgeFill, 0.24)
          : tile.hovered ? Theme.surfaceHover

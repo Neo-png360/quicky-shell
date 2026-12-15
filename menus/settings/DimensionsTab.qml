@@ -56,6 +56,16 @@ ColumnLayout {
             value: tab.o.sliderThickness
             onMoved: v => ConfigService.set("sliderThickness", Math.round(v))
         }
+
+        SliderRow {
+            label: "Bar items radius"
+            from: 0
+            to: Theme.badgeRadiusMax
+            stepSize: 1
+            formatter: v => Math.round(v) === 0 ? "square" : Math.round(v) + " px"
+            value: tab.o.barItemRadius
+            onMoved: v => ConfigService.set("barItemRadius", Math.round(v))
+        }
     }
 
     MenuCard {
@@ -68,9 +78,14 @@ ColumnLayout {
             from: 0
             to: 40
             stepSize: 1
-            suffix: " px"
+            formatter: v => Math.round(v) === 0 ? "square" : Math.round(v) + " px"
             value: tab.o.islandRadius
-            onMoved: v => ConfigService.set("islandRadius", Math.round(v))
+            onMoved: v => {
+                const r = Math.round(v);
+                ConfigService.set("islandRadius", r);
+                ConfigService.set("badgeRadius", r <= 0 ? 0
+                    : Math.max(0, Math.min(Theme.badgeRadiusMax, Math.round(r * Theme.badgeRadiusMax / 20))));
+            }
         }
 
         SliderRow {
@@ -78,13 +93,19 @@ ColumnLayout {
             from: 0
             to: Theme.badgeRadiusMax
             stepSize: 1
-            suffix: " px"
+            formatter: v => Math.round(v) === 0 ? "square" : Math.round(v) + " px"
             value: tab.o.badgeRadius
-            onMoved: v => {
-                const r = Math.round(v);
-                ConfigService.set("badgeRadius", r);
-                ConfigService.set("islandRadius", r > 0 ? r + Theme.islandPadding : 0);
-            }
+            onMoved: v => ConfigService.set("badgeRadius", Math.round(v))
+        }
+
+        SliderRow {
+            label: "Window item padding"
+            from: 4
+            to: 28
+            stepSize: 1
+            suffix: " px"
+            value: tab.o.windowPadding
+            onMoved: v => ConfigService.set("windowPadding", Math.round(v))
         }
 
         SliderRow {

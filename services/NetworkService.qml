@@ -6,7 +6,7 @@ import Quickshell.Io
 import "network"
 import "network/NetworkCommands.js" as NetCmd
 
-// Multi-backend Wi-Fi + wired state (NetworkManager nmcli or iwd iwctl).
+// Multi-backend Wi-Fi + wired state (NetworkManager nmcli, iwd iwctl, or standalone wpa_supplicant).
 Singleton {
     id: root
 
@@ -28,6 +28,8 @@ Singleton {
     property var _networks: []
     property bool _wifiEnabled: false
     property bool _scanning: false
+    property int _scanPollsLeft: 0
+    property bool _wantOpenScan: false
     property bool _busy: false
     property string _actionText: ""
     property string _backend: "none"
@@ -39,72 +41,66 @@ Singleton {
     property bool _warned: false
     property int _menuOpenCount: 0
     property string _lastListText: ""
-    readonly property bool _polling: live && !_broken && (_backend === "nm" || (_backend === "iwd" && _wifiDevice !== ""))
+    readonly property bool _polling: live && !_broken && (_backend === "nm" || ((_backend === "iwd" || _backend === "wpa") && _wifiDevice !== ""))
     readonly property bool _detailActive: _menuOpenCount > 0
     readonly property bool _needed: _detailActive || ConfigService.statusBadgeShown("network")
 
     Component.onCompleted: if (root.live || root._needed) root.redetect()
     on_NeededChanged: if (root._needed && !root._probed) root.redetect()
     onLiveChanged: {
-        root._broken = root._warned = false;
-        root._lastListText = "";
-        if (!root.live) { root._networks = []; root._wifiEnabled = false; }
-        else root.redetect();
+        root._broken = root._warned = false; root._lastListText = "";
+        if (!root.live) { root._networks = []; root._wifiEnabled = false; root._stopScanState(); } else root.redetect();
     }
     onWiredConnectedChanged: if (!root.wiredConnected && root._polling && root._needed) root.refresh()
 
-    function redetect() {
-        if (detectProc.running) return;
-        detectProc.began = false;
-        detectProc.running = true;
-    }
+    function _stopScanState() { scanPollTimer.stop(); root._scanPollsLeft = 0; root._scanning = false; root._wantOpenScan = false; }
+    function redetect() { if (!detectProc.running) { detectProc.began = false; detectProc.running = true; } }
 
     function setMenuOpen(open) {
         const prev = root._menuOpenCount;
         root._menuOpenCount = Math.max(0, prev + (open ? 1 : -1));
         if (prev === 0 && root._menuOpenCount > 0) {
-            if (!root._probed || root._backend === "none"
-                    || (root._backend === "iwd" && root._wifiDevice === "")
-                    || root._conflictWarning !== "")
+            root._wantOpenScan = true;
+            if (!root._probed || root._backend === "none" || ((root._backend === "iwd" || root._backend === "wpa") && root._wifiDevice === "") || root._conflictWarning !== "")
                 root.redetect();
-            else root.refresh();
-        }
+            else { root.refresh(); if (root._wifiEnabled) { root._wantOpenScan = false; root.scan(); } }
+        } else if (prev > 0 && root._menuOpenCount === 0) root._wantOpenScan = false;
     }
 
     function setWifiEnabled(b) {
         if (b && !root.live) ConfigService.set("liveNetwork", true);
-        const cmd = NetCmd.setWifiCmd(root._backend, root._wifiDevice, !!b);
+        const on = !!b;
+        if (!on) root._stopScanState();
+        const cmd = NetCmd.setWifiCmd(root._backend, root._wifiDevice, on);
         if (root._polling && cmd.length > 0 && !root._run(cmd)) return;
-        root._wifiEnabled = !!b;
-        if (b && !root._polling) root.redetect();
+        root._wifiEnabled = on;
+        if (on) { root._wantOpenScan = true; if (!root._polling) root.redetect(); }
     }
     function toggleWifi() { root.setWifiEnabled(!root._wifiEnabled); }
 
     function scan() {
-        if (root._scanning || !root._wifiEnabled) return;
+        if (root._scanning || !root._wifiEnabled || !root._polling) return;
         const cmd = NetCmd.scanCmd(root._backend, root._wifiDevice);
-        if (root._polling && cmd.length > 0 && !root._run(cmd)) return;
-        root._scanning = true;
-        scanTimer.restart();
+        if (cmd.length === 0) return;
+        root._scanning = true; root._scanPollsLeft = 3; root._lastListText = "";
+        if (!scanProc.running) { scanProc.command = cmd; scanProc.running = true; }
+        scanPollTimer.restart();
     }
 
     function connect(ssid) {
         const name = String(ssid ?? "");
-        if (name === "" || !root._wifiEnabled) return;
-        const cmd = NetCmd.connectCmd(root._backend, root._wifiDevice, name);
+        const cmd = (name !== "" && root._wifiEnabled) ? NetCmd.connectCmd(root._backend, root._wifiDevice, name) : [];
         if (root._polling && cmd.length > 0) root._run(cmd);
     }
 
     function disconnect() {
-        const name = root.ssid;
-        if (name === "") return;
-        const cmd = NetCmd.disconnectCmd(root._backend, root._wifiDevice, name);
+        const cmd = root.ssid !== "" ? NetCmd.disconnectCmd(root._backend, root._wifiDevice, root.ssid) : [];
         if (root._polling && cmd.length > 0) root._run(cmd);
     }
 
-    function _startList() {
+    function _startList(autoRescan) {
         if (!root._wifiEnabled || listProc.running) return;
-        const cmd = NetCmd.listCmd(root._backend, root._wifiDevice);
+        const cmd = NetCmd.listCmd(root._backend, root._wifiDevice, !!autoRescan);
         if (cmd.length === 0) return;
         listProc.outText = null; listProc.code = -1;
         listProc.command = cmd; listProc.running = true;
@@ -114,7 +110,7 @@ Singleton {
         if (!root._polling || (!root._detailActive && root.wiredConnected)) return;
         const rcmd = NetCmd.radioCmd(root._backend, root._wifiDevice);
         if (rcmd.length > 0 && !radioProc.running) { radioProc.command = rcmd; radioProc.running = true; }
-        root._startList();
+        root._startList(root._detailActive && !root._scanning);
     }
 
     function _run(cmd) {
@@ -145,7 +141,10 @@ Singleton {
         if (root._busy || state === null) return;
         const was = root._wifiEnabled;
         root._wifiEnabled = state;
-        if (!was && root._wifiEnabled) root._startList();
+        if (root._wifiEnabled && (!was || root._wantOpenScan)) {
+            root._startList(false);
+            if (root._detailActive || root._wantOpenScan) { root._wantOpenScan = false; root.scan(); }
+        }
     }
 
     function _applyList() {
@@ -159,8 +158,7 @@ Singleton {
     }
 
     Process {
-        id: detectProc; property bool began: false
-        command: NetCmd.detectCmd; environment: ({ LC_ALL: "C.UTF-8" })
+        id: detectProc; property bool began: false; command: NetCmd.detectCmd; environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector { onStreamFinished: root._applyDetect(this.text) }
         onStarted: detectProc.began = true
         onRunningChanged: if (!running && !began) { root._probed = true; root._backend = "none"; root._backendLabel = "Unavailable"; }
@@ -177,19 +175,21 @@ Singleton {
         onExited: exitCode => { listProc.code = exitCode; root._applyList(); }
         onRunningChanged: root._checkStart(listProc)
     }
+    Process { id: scanProc; environment: ({ LC_ALL: "C.UTF-8" }); onExited: { root._lastListText = ""; root._startList(false); } }
     Process {
         id: actionProc; property bool began: false; environment: ({ LC_ALL: "C.UTF-8" })
         onStarted: actionProc.began = true
         onExited: exitCode => { if (exitCode !== 0) console.warn("[NetworkService]", root._actionText, "exited", exitCode); }
-        onRunningChanged: {
-            root._checkStart(actionProc);
-            if (actionProc.running) return;
-            root._busy = false; root._lastListText = "";
-            if (!root._scanning) root.refresh();
-        }
+        onRunningChanged: { root._checkStart(actionProc); if (!actionProc.running) { root._busy = false; root._lastListText = ""; root.refresh(); } }
     }
 
-    Timer { id: scanTimer; interval: 2500; onTriggered: { root._scanning = false; root._lastListText = ""; if (!root._busy) root.refresh(); } }
+    Timer {
+        id: scanPollTimer; interval: 1400; repeat: true
+        onTriggered: {
+            root._lastListText = ""; root._startList(false); root._scanPollsLeft -= 1;
+            if (root._scanPollsLeft <= 0) { stop(); root._scanning = false; }
+        }
+    }
     Timer { interval: root._detailActive ? 10000 : 20000; repeat: true; triggeredOnStart: true; running: root._polling && root._needed; onTriggered: root.refresh() }
     WiredStatus { id: wired; active: root._needed; useNm: root.live && root.backend === "nm"; detailActive: root._detailActive }
 }

@@ -12,6 +12,7 @@ Rectangle {
     property color fill: Theme.badgeFill
     property color fg: Theme.badgeFg
     property bool square: false              // icon-only square tile
+    property bool connected: false           // hosted inside a connectedPill IslandContainer
     property bool interactive: true
     property real minWidth: 0
     property real maxTextWidth: 0            // > 0 elides long text
@@ -26,13 +27,15 @@ Rectangle {
     signal scrolled(var wheel)
 
     implicitHeight: Theme.badgeHeight
-    implicitWidth: square ? implicitHeight : Math.max(minWidth, row.implicitWidth + hPadding * 2)
-    radius: Theme.badgeRadius
-    color: !enabled ? Qt.alpha(fill, 0.28)
+    implicitWidth: square
+        ? (connected ? implicitHeight + Math.round(Theme.badgeSpacing * 0.8) : implicitHeight)
+        : Math.max(minWidth, row.implicitWidth + hPadding * 2)
+    radius: Theme.barItemRadius
+    color: !enabled ? (connected ? "transparent" : Qt.alpha(fill, 0.28))
          : pressed ? Qt.darker(fill, 1.15)
          : hovered ? Qt.lighter(fill, 1.12)
-         : fill
-    scale: !interactive ? 1.0 : pressed ? 0.93 : hovered ? 1.04 : 1.0
+         : (connected && fill === Theme.badgeFill ? "transparent" : fill)
+    scale: !interactive || connected ? 1.0 : pressed ? 0.93 : hovered ? 1.04 : 1.0
 
     Behavior on color {
         ColorAnimation { duration: Theme.durFast }

@@ -60,30 +60,71 @@ MenuCard {
         Layout.fillWidth: true
         spacing: Theme.menuSpacing
 
-        ClippingRectangle {
+        Item {
             Layout.preferredWidth: root.artSize
             Layout.preferredHeight: root.artSize
-            radius: Math.max(8, Theme.badgeRadius)
-            color: Theme.surface
 
-            ThemedIcon {
-                anchors.centerIn: parent
-                visible: art.status !== Image.Ready
-                name: "spotify"
-                size: Math.round(root.artSize * 0.45)
-                color: Theme.textFaint
-            }
-            Image {
-                id: art
+            ClippingRectangle {
+                id: vinyl
                 anchors.fill: parent
-                visible: status === Image.Ready
-                source: root.active ? root.artSource : ""
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                cache: false
-                smooth: true
-                sourceSize.width: root.artSize * 2
-                sourceSize.height: root.artSize * 2
+                radius: width / 2
+                color: Theme.surface
+
+                ThemedIcon {
+                    anchors.centerIn: parent
+                    visible: art.status !== Image.Ready
+                    name: "spotify"
+                    size: Math.round(root.artSize * 0.42)
+                    color: Theme.textFaint
+                }
+
+                Image {
+                    id: art
+                    anchors.fill: parent
+                    visible: status === Image.Ready
+                    source: root.active ? root.artSource : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: false
+                    smooth: true
+                    mipmap: true
+                    sourceSize.width: root.artSize * 2
+                    sourceSize.height: root.artSize * 2
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: Theme.thinBorderWidth
+                    border.color: Theme.border
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.max(16, Math.round(root.artSize * 0.24))
+                    height: width
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Theme.border
+                    opacity: 0.5
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.max(8, Math.round(root.artSize * 0.12))
+                    height: width
+                    radius: width / 2
+                    color: Theme.cardBg
+                    border.width: 1
+                    border.color: Theme.border
+                }
+            }
+
+            FrameAnimation {
+                running: root.active && SpotifyService.isPlaying && Theme.animEnabled
+                onTriggered: vinyl.rotation = (vinyl.rotation + frameTime * 36.0) % 360.0
             }
         }
 

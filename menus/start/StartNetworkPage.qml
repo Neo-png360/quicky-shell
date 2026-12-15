@@ -127,7 +127,7 @@ ColumnLayout {
             visible: !NetworkService.wifiEnabled && NetworkService.conflictWarning === ""
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
             text: !NetworkService.live ? "Click Wi-Fi above to turn it on"
-                : NetworkService.backend === "none" ? "No active Wi-Fi daemon (NetworkManager or iwd)"
+                : NetworkService.backend === "none" ? "No active Wi-Fi daemon (NetworkManager, iwd, or wpa_supplicant)"
                 : "Backend: " + NetworkService.backendLabel
             dim: true; font.pixelSize: Theme.menuFontSizeSmall
         }

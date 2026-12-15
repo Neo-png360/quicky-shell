@@ -70,7 +70,7 @@ Item {
         radius: width / 2
         anchors.verticalCenter: parent.verticalCenter
         x: (root.width - root.handleSize) * root.ratio
-        color: Theme.text
+        color: Theme.sliderKnob
         border.width: 2
         border.color: root.fillColor
         scale: mouse.pressed ? 1.12 : mouse.containsMouse ? 1.05 : 1.0

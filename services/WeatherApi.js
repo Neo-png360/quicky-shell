@@ -10,7 +10,10 @@ var _countryAliases = {
     ca: "canada", au: "australia", jp: "japan", br: "brazil", ua: "ukraine"
 };
 
-var _dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+var _dayNames = {
+    en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    ro: ["Dum", "Lun", "Mar", "Mie", "Joi", "Vin", "Sâm"]
+};
 
 // Accepts: "/Europe/Moldova/Chisinau", "Europe/Chisinau", "Bucharest, Romania", or "London".
 function parseLocation(raw) {
@@ -90,27 +93,29 @@ function iconForWmo(code, isDay) {
     return "weather-cloud";
 }
 
-function labelForWmo(code) {
+function labelForWmo(code, lang) {
+    var ro = String(lang ?? "").toLowerCase() === "ro";
     var c = Number(code) || 0;
-    if (c === 0) return "Clear";
-    if (c === 1 || c === 2) return "Partly cloudy";
-    if (c === 3) return "Cloudy";
-    if (c === 45 || c === 48) return "Fog";
-    if (c >= 51 && c <= 57) return "Drizzle";
-    if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return "Rain";
-    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "Snow";
-    if (c >= 95) return "Thunderstorm";
-    return "Cloudy";
+    if (c === 0) return ro ? "Senin" : "Clear";
+    if (c === 1 || c === 2) return ro ? "Parțial noros" : "Partly cloudy";
+    if (c === 3) return ro ? "Înnorat" : "Cloudy";
+    if (c === 45 || c === 48) return ro ? "Ceață" : "Fog";
+    if (c >= 51 && c <= 57) return ro ? "Burniță" : "Drizzle";
+    if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return ro ? "Ploaie" : "Rain";
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ro ? "Ninsoare" : "Snow";
+    if (c >= 95) return ro ? "Furtună" : "Thunderstorm";
+    return ro ? "Înnorat" : "Cloudy";
 }
 
-function _weekdayFromIso(isoDate) {
+function weekdayFromIso(isoDate, lang) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate ?? ""));
     if (!m) return "";
     var d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
-    return _dayNames[d.getDay()] || "";
+    var tbl = String(lang ?? "").toLowerCase() === "ro" ? _dayNames.ro : _dayNames.en;
+    return tbl[d.getDay()] || "";
 }
 
-function parseForecast(data, placeName) {
+function parseForecast(data, placeName, lang) {
     if (!data || !data.current || !data.daily)
         return null;
     var cur = data.current;
@@ -130,7 +135,8 @@ function parseForecast(data, placeName) {
         if (!isFinite(hi) || !isFinite(lo))
             continue;
         days.push({
-            label: _weekdayFromIso(times[i]),
+            iso: String(times[i] ?? ""),
+            label: weekdayFromIso(times[i], lang),
             icon: iconForWmo(codes[i], true),
             high: Math.round(hi),
             low: Math.round(lo)
@@ -139,8 +145,9 @@ function parseForecast(data, placeName) {
     var isDay = cur.is_day === undefined ? true : Number(cur.is_day) !== 0;
     return {
         temp: Math.round(curTemp),
+        wmoCode: Number(cur.weather_code) || 0,
         icon: iconForWmo(cur.weather_code, isDay),
-        label: labelForWmo(cur.weather_code),
+        label: labelForWmo(cur.weather_code, lang),
         location: String(placeName ?? ""),
         days: days
     };

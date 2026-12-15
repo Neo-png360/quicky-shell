@@ -75,6 +75,13 @@ ColumnLayout {
             onToggled: c => ConfigService.set("spotifyHideWhenClosed", c)
         }
 
+        SwitchRow {
+            label: "Super+Tab scrolls workspaces"
+            description: "Cycle through active monitor workspaces with Super+Tab (Shift reverses)."
+            checked: tab.o.superTabWorkspaceScroll
+            onToggled: c => ConfigService.set("superTabWorkspaceScroll", c)
+        }
+
         SettingsTextField {
             id: clockField
             label: "Clock format"
@@ -88,8 +95,8 @@ ColumnLayout {
 
         StyledText {
             dim: true
-            // Live preview of the text being typed; ticks with the shared clock.
-            text: "Preview: " + Qt.formatDateTime(TimeService.now, clockField.editText)
+            // Live preview of the text being typed; ticks with the shared clock & language.
+            text: "Preview: " + TimeService.format(clockField.editText)
                   + (clockField.editText !== tab.o.clockFormat ? "  ·  Enter to apply" : "")
             font.pixelSize: Theme.menuFontSizeSmall
             Layout.fillWidth: true
@@ -108,7 +115,17 @@ ColumnLayout {
 
     MenuCard {
         SectionHeader {
-            text: "Weather"
+            text: "Weather and Calendar"
+        }
+
+        StyledText {
+            text: "Calendar & date language"
+        }
+
+        TabStrip {
+            model: ["English", "Romanian"]
+            currentIndex: tab.o.dateLanguage === "ro" ? 1 : 0
+            onSelected: idx => ConfigService.set("dateLanguage", idx === 1 ? "ro" : "en")
         }
 
         SwitchRow {

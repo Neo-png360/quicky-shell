@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Quicky Shell (Quickshell bar for MangoWM) — interactive installer for Arch-based systems.
+# #quicky (Quickshell bar for MangoWM) — interactive installer for Arch-based systems.
 #
 # What it does:
 #   1. Scans system hardware and checks required/optional dependencies (already-installed
@@ -217,9 +217,10 @@ ensure_trailing_newline() {
 
 # ── Dependencies list ───────────────────────────────────────────
 # kind | command to look for | package | what it is used for
-# kind: req = required, opt = optional, lap = laptop-only (skipped on desktops),
-#       nv  = NVIDIA GPU only (skipped without an NVIDIA PCI device),
-#       alt = optional fallback (skipped when PipeWire's wpctl is present/selected)
+# kind: req = required, pw = required when using PipeWire, opt = optional,
+#       lap = laptop-only (skipped on desktops), nv = NVIDIA GPU only,
+#       net_nm / net_iwd = auto-selected Wi-Fi daemon when none is active,
+#       alt = optional fallback when native PulseAudio (without PipeWire) is used
 # command "-" = check the package itself instead of a command
 DEPS=(
   "req|qs|quickshell|the shell runtime (>= 0.3.0)"
@@ -229,9 +230,15 @@ DEPS=(
   "req|mmsg|-|MangoWM IPC: tags, window title, layouts, logout (comes with mango itself)"
   "req|loginctl|systemd|lock session"
   "req|systemctl|systemd|suspend / reboot / shutdown"
+  "req|-|xdg-desktop-portal|XDG desktop portal service (screensharing for Discord & browsers; kept on uninstall)"
+  "req|-|xdg-desktop-portal-wlr|wlroots screen capture portal for MangoWM (Discord / OBS screensharing; kept on uninstall)"
   "req|wpctl|wireplumber|volume + mic control on PipeWire"
-  "alt|pactl|libpulse|volume + mic control on PulseAudio (fallback for wpctl)"
-  "net|nmcli|networkmanager|Wi-Fi menu + ethernet name (skipped if iwd/another daemon is active)"
+  "pw|-|pipewire-audio|PipeWire BlueZ5 SPA audio plugin (required for Bluetooth audio outputs)"
+  "pw|pactl|pipewire-pulse|PipeWire PulseAudio layer + per-application audio controls"
+  "alt|pactl|libpulse|volume + mic control on native PulseAudio (fallback for wpctl)"
+  "alt|-|pulseaudio-bluetooth|Bluetooth audio module on native PulseAudio"
+  "net_nm|nmcli|networkmanager|Wi-Fi + Ethernet daemon (auto-selected when no Wi-Fi daemon is active)"
+  "net_iwd|iwctl|iwd|Wi-Fi daemon alongside systemd-networkd / dhcpcd"
   "lap|tlp|tlp|laptop power management (better battery saving & AC performance)"
   "lap|tlpctl|tlp-pd|TLP power profiles daemon (Power Saver / Balanced / Performance)"
   "lap|brightnessctl|brightnessctl|screen brightness badge/menu (laptops)"
@@ -242,7 +249,8 @@ DEPS=(
   "opt|grim|grim|screenshots (quicky screenshot)"
   "opt|slurp|slurp|region selection for screenshots (quicky screenshot)"
   "opt|hyprpicker|hyprpicker|freeze screen during region screenshot (official Arch extra alternative to wayfreeze)"
-  "opt|-|bluez|Bluetooth badge/menu (BlueZ daemon over DBus; needs bluetooth.service)"
+  "opt|-|bluez|Bluetooth daemon over DBus (needs bluetooth.service)"
+  "opt|bluetoothctl|bluez-utils|Bluetooth pairing & A2DP audio profile agent (bluetoothctl)"
   "opt|-|noto-fonts|default font (Noto Sans)"
   "opt|fc-list|fontconfig|font list in Settings -> Size (hides bitmap and non-Latin fonts)"
   "opt|cava|cava|audio visualizer in the Spotify popup & widget"
@@ -322,7 +330,7 @@ rebuild_quickshell() {
 }
 
 if [[ "$MODE" == "rebuild" ]]; then
-  print_banner "Quicky Shell  -  Quickshell Rebuild" "Rebuilding quickshell against your current Qt libraries"
+  print_banner "#quicky  -  Quickshell Rebuild" "Rebuilding quickshell against your current Qt libraries"
   rebuild_quickshell
   ok_msg "Quickshell rebuild finished."
   exit 0
@@ -387,16 +395,32 @@ fi
 if detect_nvidia; then HAS_NVIDIA=1; else HAS_NVIDIA=0; fi
 if command -v wpctl >/dev/null 2>&1; then HAS_WPCTL=1; else HAS_WPCTL=0; fi
 if command -v pactl >/dev/null 2>&1; then HAS_PACTL=1; else HAS_PACTL=0; fi
+NATIVE_PA_ONLY=0
+if (( HAS_PACTL && ! HAS_WPCTL )) && ! have_pkg pipewire; then
+  NATIVE_PA_ONLY=1
+fi
 
-# Detect active/enabled network daemons so we never install or suggest a conflicting Wi-Fi stack.
+# Detect active/enabled Wi-Fi & network daemons so #quicky works alongside the existing stack.
 svc_on() {
   [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1 || return 1
   systemctl is-active --quiet "$1" 2>/dev/null || systemctl is-enabled --quiet "$1" 2>/dev/null
 }
 NET_NM=0; NET_IWD=0; NET_WPA=0; NET_NETD=0; NET_DHCP=0; NET_CONNMAN=0; NET_NM_IWD=0
 svc_on NetworkManager && NET_NM=1
+if (( ! NET_NM )) && command -v nmcli >/dev/null 2>&1 \
+   && [[ "$(nmcli -t -f RUNNING general 2>/dev/null || true)" == "running" ]]; then
+  NET_NM=1
+fi
 svc_on iwd && NET_IWD=1
 svc_on wpa_supplicant && NET_WPA=1
+if (( ! NET_WPA )) && [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
+  if systemctl list-units --type=service --state=active,activating --no-legend 'wpa_supplicant@*' 2>/dev/null | grep -q 'wpa_supplicant@'; then
+    NET_WPA=1
+  fi
+fi
+if (( ! NET_WPA )) && compgen -G '/etc/systemd/system/multi-user.target.wants/wpa_supplicant@*.service' >/dev/null 2>&1; then
+  NET_WPA=1
+fi
 svc_on systemd-networkd && NET_NETD=1
 svc_on dhcpcd && NET_DHCP=1
 svc_on connman && NET_CONNMAN=1
@@ -404,14 +428,32 @@ if (( NET_NM )) && grep -Eiq '^[[:space:]]*wifi\.backend[[:space:]]*=[[:space:]]
      /etc/NetworkManager/NetworkManager.conf /etc/NetworkManager/conf.d/*.conf 2>/dev/null; then
   NET_NM_IWD=1
 fi
-NET_ALT_NAME=""
-if (( ! NET_NM )); then
-  if (( NET_IWD )); then NET_ALT_NAME="iwd"
-  elif (( NET_CONNMAN )); then NET_ALT_NAME="connman"
-  elif (( NET_NETD )); then NET_ALT_NAME="systemd-networkd"
-  elif (( NET_DHCP )); then NET_ALT_NAME="dhcpcd"
-  elif (( NET_WPA )); then NET_ALT_NAME="wpa_supplicant"
+
+# WIFI_DAEMON_NAME is non-empty ONLY when an actual 802.11 Wi-Fi daemon is active/enabled.
+# systemd-networkd and dhcpcd handle IP/DHCP only; if one of them is active without a Wi-Fi daemon,
+# select `iwd` so Wi-Fi scanning works natively alongside systemd-networkd / dhcpcd without conflicts.
+WIFI_DAEMON_NAME=""
+if (( NET_NM && NET_NM_IWD )); then WIFI_DAEMON_NAME="NetworkManager (iwd backend)"
+elif (( NET_NM )); then WIFI_DAEMON_NAME="NetworkManager"
+elif (( NET_IWD )); then WIFI_DAEMON_NAME="iwd"
+elif (( NET_WPA )); then WIFI_DAEMON_NAME="wpa_supplicant"
+elif (( NET_CONNMAN )); then WIFI_DAEMON_NAME="connman"
+fi
+
+WIFI_TARGET="keep"
+if [[ -z "$WIFI_DAEMON_NAME" ]]; then
+  if (( NET_NETD || NET_DHCP )); then
+    WIFI_TARGET="iwd"
+  elif have_pkg iwd && ! have_pkg networkmanager; then
+    WIFI_TARGET="iwd"
+  else
+    WIFI_TARGET="networkmanager"
   fi
+fi
+
+IP_STACK_NOTE=""
+if (( NET_NETD )); then IP_STACK_NOTE="systemd-networkd"
+elif (( NET_DHCP )); then IP_STACK_NOTE="dhcpcd"
 fi
 
 old_root="$CFG_HOME/quickshell"
@@ -449,22 +491,28 @@ fi
 
 # ── Banner & system overview ────────────────────────────────────
 if [[ "$MODE" == "check" ]]; then
-  print_banner "Quicky Shell  -  System & Dependency Check" "Dry-run mode: inspecting system without making changes"
+  print_banner "#quicky  -  System & Dependency Check" "Dry-run mode: inspecting system without making changes"
 elif (( UPDATE_MODE )); then
-  print_banner "Quicky Shell  -  Updater" "Updating your Quickshell bar for MangoWM"
+  print_banner "#quicky  -  Updater" "Updating your #quicky Quickshell bar for MangoWM"
 else
-  print_banner "Quicky Shell  -  Quickshell Bar for MangoWM" "Interactive installer for Arch-based Linux"
+  print_banner "#quicky  -  Quickshell Bar for MangoWM" "Interactive installer for Arch-based Linux"
 fi
 
-audio_label="none detected (will install wireplumber)"
+audio_label="none detected (will install PipeWire + WirePlumber)"
 if (( HAS_WPCTL )); then audio_label="PipeWire (wpctl)"
 elif (( HAS_PACTL )); then audio_label="PulseAudio (pactl)"
 fi
 
-net_label="none detected"
-if (( NET_NM && NET_NM_IWD )); then net_label="NetworkManager (iwd backend)"
-elif (( NET_NM )); then net_label="NetworkManager"
-elif [[ -n "$NET_ALT_NAME" ]]; then net_label="$NET_ALT_NAME (kept, no conflict)"
+if [[ -n "$WIFI_DAEMON_NAME" ]]; then
+  if [[ -n "$IP_STACK_NOTE" && "$WIFI_DAEMON_NAME" != NetworkManager* ]]; then
+    net_label="$WIFI_DAEMON_NAME + $IP_STACK_NOTE (detected, working alongside)"
+  else
+    net_label="$WIFI_DAEMON_NAME (detected, working alongside)"
+  fi
+elif [[ -n "$IP_STACK_NOTE" ]]; then
+  net_label="$IP_STACK_NOTE active (no Wi-Fi daemon — will pair with iwd)"
+else
+  net_label="no Wi-Fi daemon active (will set up $WIFI_TARGET)"
 fi
 
 printf '  %s%-14s%s %s %s(%s; override with --laptop / --desktop)%s\n' \
@@ -472,7 +520,7 @@ printf '  %s%-14s%s %s %s(%s; override with --laptop / --desktop)%s\n' \
 printf '  %s%-14s%s %s\n' \
   "$C_DIM" "GPU / Audio:" "$C_RESET" "$( (( HAS_NVIDIA )) && echo 'NVIDIA GPU' || echo 'No NVIDIA GPU' )  |  $audio_label"
 printf '  %s%-14s%s %s\n' \
-  "$C_DIM" "Network:" "$C_RESET" "$net_label"
+  "$C_DIM" "Wi-Fi / Net:" "$C_RESET" "$net_label"
 printf '  %s%-14s%s %s\n' \
   "$C_DIM" "Package mgr:" "$C_RESET" "${PM[*]}"
 if (( COPY_FILES )); then
@@ -515,15 +563,25 @@ for entry in "${DEPS[@]}"; do
     case "$kind" in
       lap) (( ! IS_LAPTOP )) && skip_reason="skipped: desktop" ;;
       nv)  (( ! HAS_NVIDIA )) && skip_reason="skipped: no NVIDIA GPU" ;;
-      net) [[ -n "$NET_ALT_NAME" ]] && skip_reason="skipped: $NET_ALT_NAME active" ;;
-      alt)
-        if (( HAS_WPCTL )); then
-          skip_reason="skipped: wpctl present"
-        elif [[ -n "${seen_req[wireplumber]+x}" ]]; then
-          skip_reason="skipped: wireplumber selected"
+      pw)  (( NATIVE_PA_ONLY )) && skip_reason="skipped: native PulseAudio active" ;;
+      net_nm)
+        if [[ "$WIFI_TARGET" != "networkmanager" ]]; then
+          skip_reason="skipped: ${WIFI_DAEMON_NAME:-iwd + ${IP_STACK_NOTE:-networkd}}"
         fi
         ;;
-      req) [[ "$cmd" == "wpctl" ]] && (( HAS_PACTL )) && skip_reason="skipped: pactl present" ;;
+      net_iwd)
+        if [[ "$WIFI_TARGET" != "iwd" ]]; then
+          skip_reason="skipped: ${WIFI_DAEMON_NAME:-NetworkManager}"
+        fi
+        ;;
+      alt)
+        if (( ! NATIVE_PA_ONLY )); then
+          if (( HAS_WPCTL )) || [[ -n "${seen_req[wireplumber]+x}" ]] || have_pkg pipewire; then
+            skip_reason="skipped: PipeWire active"
+          fi
+        fi
+        ;;
+      req) [[ "$cmd" == "wpctl" ]] && (( NATIVE_PA_ONLY )) && skip_reason="skipped: native PulseAudio active" ;;
     esac
   fi
 
@@ -539,7 +597,7 @@ for entry in "${DEPS[@]}"; do
     st_color="$C_RED$C_BOLD"
     st_sym="$SYM_WARN"
     manual+=("$cmd ($desc)")
-  elif [[ "$kind" == "req" ]]; then
+  elif [[ "$kind" == "req" || "$kind" == "pw" ]]; then
     st_color="$C_RED$C_BOLD"
     st_sym="$SYM_ERR"
     if [[ -z "${seen_req[$pkg]+x}" ]]; then
@@ -569,10 +627,10 @@ for entry in "${DEPS[@]}"; do
     note=" ${C_DIM}[$skip_reason]${C_RESET}"
   else
     case "$kind" in
-      opt|alt|net) note=" ${C_DIM}[optional]${C_RESET}" ;;
-      lap)         note=" ${C_DIM}[optional, laptop]${C_RESET}" ;;
-      nv)          note=" ${C_DIM}[optional, NVIDIA]${C_RESET}" ;;
-      *)           note="" ;;
+      opt|alt|net_nm|net_iwd) note=" ${C_DIM}[optional]${C_RESET}" ;;
+      lap)                    note=" ${C_DIM}[optional, laptop]${C_RESET}" ;;
+      nv)                     note=" ${C_DIM}[optional, NVIDIA]${C_RESET}" ;;
+      *)                      note="" ;;
     esac
   fi
   printf '  %s%s%s%s%-17s %-23s %s%s\n' "$st_color" "$st_sym" "$C_RESET" "$SYM_GAP" "$cmd" "$pkg" "$desc" "$note"
@@ -670,7 +728,7 @@ if [[ "$MODE" == "check" ]]; then
       info "Run 'bash install.sh --rebuild' to rebuild quickshell against your current Qt."
     elif [[ "$qs_ver_out" =~ quickshell[[:space:]]+([0-9]+)\.([0-9]+) ]] && (( 10#${BASH_REMATCH[1]} == 0 && 10#${BASH_REMATCH[2]} < 3 )); then
       echo
-      warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; Quicky Shell requires >= 0.3.0."
+      warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; #quicky requires >= 0.3.0."
     fi
   fi
   echo
@@ -739,7 +797,7 @@ fi
 # ── Consent 2: Proceed with file & MangoWM installation ─────────
 if (( COPY_FILES && ! UPDATE_MODE && ! YES )); then
   echo
-  if ! ask_yn "Proceed with installing Quicky Shell according to the plan above?" "n"; then
+  if ! ask_yn "Proceed with installing #quicky according to the plan above?" "n"; then
     info "Installation cancelled. No changes were made."
     exit 0
   fi
@@ -800,7 +858,7 @@ if (( ${#chosen_pkgs[@]} > 0 )); then
       fi
     fi
     if (( COPY_FILES )); then
-      if (( ! YES )) && ! ask_yn "Continue installing Quicky Shell files anyway?" "n"; then
+      if (( ! YES )) && ! ask_yn "Continue installing #quicky files anyway?" "n"; then
         info "Stopped before modifying files. Fix the package issue and re-run install.sh."
         exit 1
       fi
@@ -821,7 +879,7 @@ if [[ -d /run/systemd/system ]]; then
       need_tlp_svcs+=("tlp-pd.service")
     fi
     if (( ${#need_tlp_svcs[@]} > 0 )); then
-      if (( ! YES )) && [[ -t 0 ]] && ask_yn "Enable and start TLP power management (${need_tlp_svcs[*]}) now?" "y"; then
+      if (( YES )) || { [[ -t 0 ]] && ask_yn "Enable and start TLP power management (${need_tlp_svcs[*]}) now?" "y"; }; then
         for svc in "${need_tlp_svcs[@]}"; do
           if sudo systemctl enable --now "$svc"; then
             newly_enabled_svcs+=("$svc")
@@ -832,25 +890,52 @@ if [[ -d /run/systemd/system ]]; then
       fi
     fi
   fi
-  if have_pkg bluez && ! systemctl is-enabled --quiet bluetooth 2>/dev/null; then
-    if (( ! YES )) && [[ -t 0 ]] && ask_yn "Enable and start bluetooth.service now?" "n"; then
+  if have_pkg bluez && ! systemctl is-active --quiet bluetooth 2>/dev/null; then
+    if (( YES )) || { [[ -t 0 ]] && ask_yn "Enable and start bluetooth.service now?" "y"; }; then
+      was_bt_enabled=0
+      systemctl is-enabled --quiet bluetooth 2>/dev/null && was_bt_enabled=1
       if sudo systemctl enable --now bluetooth; then
-        newly_enabled_svcs+=("bluetooth.service")
+        (( ! was_bt_enabled )) && newly_enabled_svcs+=("bluetooth.service")
+        ok_msg "Enabled and started bluetooth.service"
       else
         warn "Could not enable bluetooth.service."
       fi
     fi
   fi
+
+  # Ensure an active Wi-Fi daemon is running alongside any existing network stack.
+  if [[ -z "$WIFI_DAEMON_NAME" ]]; then
+    if [[ "$WIFI_TARGET" == "iwd" ]] && have_pkg iwd && ! systemctl is-active --quiet iwd 2>/dev/null; then
+      if (( YES )) || { [[ -t 0 ]] && ask_yn "Enable and start iwd.service now for Wi-Fi scanning${IP_STACK_NOTE:+ (alongside $IP_STACK_NOTE)}?" "y"; }; then
+        if sudo systemctl enable --now iwd.service; then
+          newly_enabled_svcs+=("iwd.service")
+          WIFI_DAEMON_NAME="iwd"
+          ok_msg "Enabled and started iwd.service"
+        else
+          warn "Could not enable iwd.service."
+        fi
+      fi
+    elif [[ "$WIFI_TARGET" == "networkmanager" ]] && have_pkg networkmanager && ! systemctl is-active --quiet NetworkManager 2>/dev/null; then
+      if (( YES )) || { [[ -t 0 ]] && ask_yn "Enable and start NetworkManager.service now for Wi-Fi & Ethernet?" "y"; }; then
+        if sudo systemctl enable --now NetworkManager.service; then
+          newly_enabled_svcs+=("NetworkManager.service")
+          WIFI_DAEMON_NAME="NetworkManager"
+          ok_msg "Enabled and started NetworkManager.service"
+        else
+          warn "Could not enable NetworkManager.service."
+        fi
+      fi
+    fi
+  fi
+
   # Warn clearly if conflicting network / Wi-Fi daemons are active simultaneously.
   if (( NET_NM && NET_IWD && ! NET_NM_IWD )); then
     warn "Conflicting Wi-Fi daemons active: NetworkManager AND iwd (without wifi.backend=iwd)."
     info "Disable one to prevent drops: 'sudo systemctl disable --now iwd' OR 'sudo systemctl disable --now NetworkManager'."
-  elif (( NET_IWD && NET_WPA )); then
+  elif (( ! NET_NM && NET_IWD && NET_WPA )); then
     warn "Conflicting Wi-Fi daemons active: iwd AND wpa_supplicant — disable one to prevent Wi-Fi drops."
   elif (( NET_NM && NET_DHCP )); then
     warn "Conflicting network daemons active: NetworkManager AND dhcpcd — disable one to prevent DHCP fights."
-  elif command -v nmcli >/dev/null 2>&1 && (( ! NET_NM )) && [[ -z "$NET_ALT_NAME" ]]; then
-    warn "NetworkManager is installed and no network daemon is active (enable with: sudo systemctl enable --now NetworkManager)."
   fi
 fi
 
@@ -867,7 +952,7 @@ if command -v qs >/dev/null 2>&1; then
       info "Run 'bash install.sh --rebuild' later to rebuild quickshell."
     fi
   elif [[ "$qs_ver_out" =~ quickshell[[:space:]]+([0-9]+)\.([0-9]+) ]] && (( 10#${BASH_REMATCH[1]} == 0 && 10#${BASH_REMATCH[2]} < 3 )); then
-    warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; Quicky Shell requires Quickshell >= 0.3.0."
+    warn "Detected Quickshell ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}; #quicky requires Quickshell >= 0.3.0."
   fi
 else
   warn "'qs' (quickshell) is not installed yet — 'quicky' will need quickshell before it can launch."
@@ -972,10 +1057,15 @@ else
   fi
 fi
 
-# Persist exact packages & systemd services installed/enabled by Quicky for clean uninstall.
+# Persist exact packages & systemd services installed/enabled by #quicky for clean uninstall.
+# Screen-sharing portals (xdg-desktop-portal / xdg-desktop-portal-wlr) are intentionally excluded
+# so they remain on the system even if #quicky is uninstalled.
 manifest_file="$INSTALL_DIR/.quicky-manifest"
 touch "$manifest_file"
 for p in "${newly_installed_pkgs[@]+"${newly_installed_pkgs[@]}"}"; do
+  case "$p" in
+    xdg-desktop-portal|xdg-desktop-portal-wlr) continue ;;
+  esac
   grep -qx "PKG=$p" "$manifest_file" 2>/dev/null || printf 'PKG=%s\n' "$p" >>"$manifest_file"
 done
 for s in "${newly_enabled_svcs[@]+"${newly_enabled_svcs[@]}"}"; do
@@ -1050,7 +1140,7 @@ WRAPPER_HEAD
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/quicky-update.XXXXXX")"
   trap 'rm -rf "$tmp"' EXIT INT TERM
   mkdir -p "$tmp/src"
-  echo "Updating quicky-shell ($BRANCH)..."
+  echo "Updating #quicky ($BRANCH)..."
   downloaded=0
   if command -v curl >/dev/null 2>&1 \
      && curl -fsSL "$ARCHIVE" -o "$tmp/src.tar.gz" 2>/dev/null \
@@ -1072,7 +1162,7 @@ WRAPPER_HEAD
     fi
   fi
   if (( ! downloaded )) || [[ ! -f "$tmp/src/install.sh" ]]; then
-    echo "Error: failed to download quicky-shell ($BRANCH) without login." >&2
+    echo "Error: failed to download #quicky ($BRANCH) without login." >&2
     echo "Check your internet connection, or make sure $REPO is public on GitHub." >&2
     exit 1
   fi
@@ -1117,8 +1207,22 @@ if [[ "$real_dst" != "$real_old" && -e "$old_root/shell.qml" ]]; then
   warn "$old_root/shell.qml exists; Quickshell ignores 'qs -c quicky' while a root shell.qml is present. Use 'quicky' (or move/remove $old_root/shell.qml)."
 fi
 
-# ── Step 4: MangoWM config, Weather & Finish ────────────────────
+# ── Step 4: MangoWM config, Portals, Weather & Finish ───────────
 section "4/4" "MangoWM Config & Finish"
+
+# Ensure xdg-desktop-portal routes ScreenCast & Screenshot to xdg-desktop-portal-wlr on MangoWM
+# (for Discord / browser / OBS screensharing). Left on the system on uninstall.
+portal_user_conf="$CFG_HOME/xdg-desktop-portal/mango-portals.conf"
+if [[ ! -f "/usr/share/xdg-desktop-portal/mango-portals.conf" && ! -f "$portal_user_conf" ]]; then
+  mkdir -p "$CFG_HOME/xdg-desktop-portal"
+  cat >"$portal_user_conf" <<'PORTAL_CONF'
+[preferred]
+default=gtk;wlr
+org.freedesktop.impl.portal.ScreenCast=wlr
+org.freedesktop.impl.portal.Screenshot=wlr
+PORTAL_CONF
+  ok_msg "Configured wlroots screensharing portal: $portal_user_conf"
+fi
 
 source_line="source = ./cfg/quicky-quickshell.conf"
 if [[ "$mango_dir" == "$HOME/.config/mango" ]]; then
@@ -1129,12 +1233,18 @@ fi
 
 mkdir -p "$mango_cfg_dir"
 if [[ ! -f "$mango_theme" ]]; then
-  printf '# Auto-generated by quicky-shell (Settings -> Theme -> Sync window borders).\n' >"$mango_theme"
+  cat >"$mango_theme" <<'THEME_SEED'
+# Auto-generated by #quicky (Settings -> Theme / System).
+bind=SUPER,Tab,spawn,quicky ipc call bar nextWorkspace
+bind=SUPER+SHIFT,Tab,spawn,quicky ipc call bar prevWorkspace
+THEME_SEED
 fi
+portal_env_line="exec_once = dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
 start_bind_line="bindr=SUPER,Super_L,spawn,quicky ipc call bar toggleMenu start"
 mango_changed=0
 write_default_mango_quicky() {
   cat >"$mango_quicky" <<MANGO_CONF
+$portal_env_line
 exec_once = quicky
 $start_bind_line
 bind=SUPER+SHIFT,s,spawn,quicky screenshot
@@ -1151,12 +1261,16 @@ if [[ ! -f "$mango_quicky" ]]; then
   ok_msg "Created MangoWM config: $mango_quicky"
 elif ! grep -Eq '^[[:space:]]*exec_once[[:space:]]*=.*quicky' "$mango_quicky" \
      && ! grep -Eq '^[[:space:]]*bind' "$mango_quicky"; then
-  # Stub file created earlier by sync-mango-theme.sh before install.sh ran: populate full defaults.
   write_default_mango_quicky
   mango_changed=1
   ok_msg "Populated MangoWM config: $mango_quicky"
 else
   quicky_updated=0
+  if ! grep -Eq 'dbus-update-activation-environment' "$mango_quicky"; then
+    ensure_trailing_newline "$mango_quicky"
+    printf '%s\n' "$portal_env_line" >>"$mango_quicky"
+    mango_changed=1; quicky_updated=1
+  fi
   if ! grep -Eq 'toggleMenu[[:space:]]+start([[:space:]]|$)' "$mango_quicky"; then
     ensure_trailing_newline "$mango_quicky"
     printf '%s\n' "$start_bind_line" >>"$mango_quicky"
@@ -1186,8 +1300,7 @@ if (( mango_changed )) && command -v mmsg >/dev/null 2>&1 && [[ -n "${MANGO_INST
   mmsg dispatch reload_config >/dev/null 2>&1 || true
 fi
 
-# Hardware-aware laptop feature defaults (v4): on desktop PCs, turn off battery/brightness in
-# statusItems once (schemaVersion < 4); on fresh laptop installs, enable them automatically.
+# Hardware-aware laptop feature defaults + liveNetwork enabled by default for Wi-Fi scanning.
 cfg_file="$INSTALL_DIR/config.json"
 if command -v python3 >/dev/null 2>&1; then
   python3 - "$cfg_file" "$IS_LAPTOP" <<'PY'
@@ -1211,14 +1324,18 @@ if existed and ver < 4:
         if filtered != data["statusItems"]:
             data["statusItems"] = filtered
             changed = True
-    # Only advance schemaVersion to 4 if v2/v3 layout migrations aren't still pending.
     has_layouts = any(isinstance(data.get(k), list) for k in ("layoutLeft", "layoutCenter", "layoutRight"))
     if ver >= 3 or not has_layouts:
         data["schemaVersion"] = 4
         changed = True
-elif (not existed) and is_laptop:
-    data["schemaVersion"] = 5
-    data["statusItems"] = ["clipboard", "layout", "volume", "brightness", "network", "battery", "clock"]
+elif not existed:
+    data["schemaVersion"] = 6
+    data["liveNetwork"] = True
+    if is_laptop:
+        data["statusItems"] = ["clipboard", "layout", "volume", "brightness", "network", "battery", "clock"]
+    changed = True
+if existed and data.get("liveNetwork") is not True and ver < 6:
+    data["liveNetwork"] = True
     changed = True
 if changed:
     tmp = path + ".tmp"
@@ -1385,7 +1502,7 @@ fi
 rule="$(hr_line 64)"
 echo
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  Quicky Shell installed successfully!" 64
+box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  #quicky installed successfully!" 64
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
 printf '  %sCommands:%s\n' "$C_BOLD" "$C_RESET"
@@ -1394,14 +1511,14 @@ printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky -d"              "$C_RESET" "start
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky update"          "$C_RESET" "pull updates, install, and restart"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky log -f"          "$C_RESET" "follow live logs"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky screenshot"      "$C_RESET" "frozen region screenshot (region|copy|full|all|window|edit)"
-printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter"         "$C_RESET" "set up Quicky Login Manager with greetd (--disable to turn off)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter"         "$C_RESET" "set up #quicky Login Manager with greetd (--disable to turn off)"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky greeter-preview" "$C_RESET" "preview the login screen safely (Esc to close)"
-printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky uninstall"       "$C_RESET" "completely remove quicky-shell, hooks & greeter (--keep-config)"
+printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky uninstall"       "$C_RESET" "completely remove #quicky, hooks & greeter (--keep-config)"
 printf '    %s%-22s%s %s\n' "$C_CYAN" "quicky help"            "$C_RESET" "show TUI command, IPC & keybind reference"
 echo
 printf '  %sMangoWM keybinds%s %s(%s)%s:\n' "$C_BOLD" "$C_RESET" "$C_DIM" "$mango_quicky" "$C_RESET"
-printf '    Super (start menu) | Super+D (launcher) | Super+Escape (settings)\n'
-printf '    Super+V (clipboard) | Super+P (power) | Super+Shift+S (screenshot)\n'
+printf '    Super (start menu) | Super+Tab (workspaces) | Super+D (launcher)\n'
+printf '    Super+Escape (settings) | Super+V (clipboard) | Super+P (power) | Super+Shift+S (screenshot)\n'
 echo
 printf '  %sNotes:%s\n' "$C_BOLD" "$C_RESET"
 printf '    %s Stop other bars or notification daemons (mako, dunst, waybar) first.\n' "$SYM_BULLET"

@@ -9,6 +9,7 @@ IslandContainer {
     id: root
 
     readonly property var items: ConfigService.options.statusItems ?? []
+    connectedPill: ConfigService.options.connectIslandItems
     shown: {
         let any = false;
         for (let i = 0; i < badgeRepeater.count; i++) {
@@ -37,6 +38,8 @@ IslandContainer {
             onLoaded: {
                 loader.item.screenName = Qt.binding(() => root.screenName);
                 loader.item.barWindow = Qt.binding(() => root.barWindow);
+                if ("connected" in loader.item)
+                    loader.item.connected = Qt.binding(() => root.connectedPill);
             }
             onStatusChanged: {
                 if (loader.status === Loader.Error)

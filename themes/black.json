@@ -1,0 +1,13 @@
+{
+  "name": "Black",
+  "colorIslandBg": "#08080A",
+  "colorCardBg": "#121316",
+  "colorBadgeFill": "#EAECEF",
+  "colorForeground": "#0A0B0D",
+  "colorAccent": "#FFFFFF",
+  "colorBorder": "#2C2F36",
+  "colorText": "#F2F4F7",
+  "colorUrgent": "#FF4D4D",
+  "colorCapsule": "#F2F4F7",
+  "wallpaper": "assets/wallpapers/black.png"
+}

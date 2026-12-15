@@ -122,7 +122,7 @@ PanelWindow {
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: Qt.formatDateTime(win.now, "dddd, d MMMM yyyy")
+                text: GreeterTheme.formatLongDate(win.now)
                 color: GreeterTheme.textDim
                 font.family: GreeterTheme.fontFamily
                 font.pixelSize: GreeterTheme.fontSizeLarge

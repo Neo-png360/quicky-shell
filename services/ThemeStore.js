@@ -2,7 +2,7 @@
 
 // Pure parsing, validation, sorting, and serialization helpers for themes/*.json.
 
-var builtinOrder = ["Mockup Green", "Nord Frost", "Stardust", "Cupcake"];
+var builtinOrder = ["Mockup Green", "Nord Frost", "Stardust", "Cupcake", "Black", "White"];
 
 // Fallback copies so frame 0 always has presets even before themes/*.json finishes loading.
 var builtins = {
@@ -25,6 +25,16 @@ var builtins = {
         colorIslandBg: "#221A1D", colorCardBg: "#302429", colorBadgeFill: "#C97E8D", colorForeground: "#1E1518",
         colorAccent: "#D9AD98", colorBorder: "#523E46", colorText: "#EAE0DC",
         colorUrgent: "#D44D50", colorCapsule: "#DEC5B9"
+    },
+    "Black": {
+        colorIslandBg: "#08080A", colorCardBg: "#121316", colorBadgeFill: "#EAECEF", colorForeground: "#0A0B0D",
+        colorAccent: "#FFFFFF", colorBorder: "#2C2F36", colorText: "#F2F4F7",
+        colorUrgent: "#FF4D4D", colorCapsule: "#F2F4F7"
+    },
+    "White": {
+        colorIslandBg: "#D6DAE0", colorCardBg: "#E5E8ED", colorBadgeFill: "#272B33", colorForeground: "#F3F5F8",
+        colorAccent: "#181B20", colorBorder: "#98A0AB", colorText: "#1B1E24",
+        colorUrgent: "#D63B3B", colorCapsule: "#272B33"
     }
 };
 
@@ -32,7 +42,9 @@ var builtinWallpapers = {
     "Mockup Green": "assets/wallpapers/green.png",
     "Nord Frost": "assets/wallpapers/blue.png",
     "Stardust": "assets/wallpapers/sdc.png",
-    "Cupcake": "assets/wallpapers/cupcake.png"
+    "Cupcake": "assets/wallpapers/cupcake.png",
+    "Black": "assets/wallpapers/black.png",
+    "White": "assets/wallpapers/white.png"
 };
 
 var _hexRe = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;

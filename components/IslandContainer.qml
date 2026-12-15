@@ -14,8 +14,9 @@ Item {
 
     // ── Appearance ──────────────────────────────────────────────
     property real padding: Theme.islandPadding
-    property real spacing: Theme.badgeSpacing
+    property real spacing: connectedPill ? 0 : Theme.badgeSpacing
     property bool square: false        // width == height (single-button islands)
+    property bool connectedPill: false // merges child badges into one continuous pill
     default property alias content: row.data
 
     implicitHeight: Theme.barHeight
@@ -39,6 +40,19 @@ Item {
         }
 
         FrostSheen { strength: Theme.islandFrostStrength }
+    }
+
+    Rectangle {
+        visible: root.connectedPill && row.implicitWidth > 0
+        anchors.centerIn: parent
+        width: row.width
+        height: Theme.badgeHeight
+        radius: Theme.barItemRadius
+        color: Theme.badgeFill
+
+        Behavior on color {
+            ColorAnimation { duration: Theme.durFast }
+        }
     }
 
     RowLayout {

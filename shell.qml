@@ -23,6 +23,7 @@ import "menus/volume"
 import "menus/tray"
 import "menus/spotify"
 import "menus/start"
+import "menus/notifications"
 import "osd"
 import "notifications"
 import "widgets"
@@ -35,6 +36,7 @@ ShellRoot {
     Component.onCompleted: {
         void ClipboardService.available;
         void MangoThemeService.enabled;
+        void CursorService.syncKey;
         void WallpaperService.currentWallpaper;
         void WeatherService.configured;
         void GreeterSyncService.syncKey;

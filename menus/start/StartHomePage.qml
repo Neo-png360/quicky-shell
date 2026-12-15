@@ -4,12 +4,13 @@ import Quickshell
 import "../../services"
 import "../../components"
 
-// Start Menu home page: Cupcake mascot + fastfetch stats, compact Wi-Fi/Bluetooth toggles,
-// comfortable Sound slider, taller Notification Center jump card, and CPU/RAM/GPU row.
+// Start Menu home page: Cupcake mascot + fastfetch stats, live Time display card right below,
+// compact Wi-Fi/Bluetooth toggles, comfortable Sound slider, and CPU/RAM/GPU row.
 ColumnLayout {
     id: root
 
     property bool active: true
+    property string screenName: ""
     signal openTab(string tabId)
 
     readonly property string soundIcon: AudioService.muted ? "speaker-mute"
@@ -99,7 +100,7 @@ ColumnLayout {
 
             StyledText {
                 Layout.fillWidth: true
-                text: SystemInfoService.userHost || "Quicky Shell"
+                text: SystemInfoService.userHost || "#quicky"
                 color: Theme.badgeFill
                 font.pixelSize: Theme.menuFontSizeLarge
                 font.weight: Font.Bold
@@ -113,12 +114,17 @@ ColumnLayout {
         }
     }
 
-    // ── Row 2: Compact Wi-Fi/Ethernet + Bluetooth toggles ───────
+    // ── Row 2: Live Time & Date card (right under Cupcake & Fastfetch)
+    StartTimeCard {
+        screenName: root.screenName
+    }
+
+    // ── Row 3: Compact Wi-Fi/Ethernet + Bluetooth toggles ───────
     StartQuickToggles {
         onOpenNetwork: root.openTab("wifi")
     }
 
-    // ── Row 3: Comfortable Sound slider card ────────────────────
+    // ── Row 4: Comfortable Sound slider card ────────────────────
     MenuCard {
         pad: Math.round(Theme.menuPadding * 1.1)
         spacing: Math.round(Theme.menuSpacing * 0.8)
@@ -180,11 +186,6 @@ ColumnLayout {
             value: AudioService.volume * 100
             onMoved: v => AudioService.setVolume(v / 100)
         }
-    }
-
-    // ── Row 4: Taller Notification Center card -> jumps to Bell ─
-    StartNotifPreview {
-        onClicked: root.openTab("notifications")
     }
 
     // ── Row 5: Bottom CPU / RAM / GPU stat cards ────────────────

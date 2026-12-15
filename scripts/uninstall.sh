@@ -150,10 +150,11 @@ is_safe_shell_dir() {
   return 1
 }
 
-# Packages that must NEVER be auto-uninstalled even if somehow listed in a manifest.
+# Packages that must NEVER be auto-uninstalled even if somehow listed in a manifest
+# (including xdg-desktop-portal & xdg-desktop-portal-wlr for Discord/Wayland screensharing).
 is_protected_pkg() {
   case "$1" in
-    systemd|bash|glibc|coreutils|pacman|sudo|linux|linux-*|filesystem|base|mango|mangowm|wayland|wlroots*) return 0 ;;
+    systemd|bash|glibc|coreutils|pacman|sudo|linux|linux-*|filesystem|base|mango|mangowm|wayland|wlroots*|xdg-desktop-portal|xdg-desktop-portal-*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -250,16 +251,16 @@ done
 rule="$(hr_line 64)"
 echo
 printf '%s%s%s%s%s\n' "$C_RED" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_RED" "$C_BOLD" "Quicky Shell — Full Uninstall" 64
+box_line "$C_RED" "$C_BOLD" "#quicky — Full Uninstall" 64
 printf '%s%s%s%s%s\n' "$C_RED" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
 
 if (( ! has_shell && ${#bin_targets[@]} == 0 && ! has_mango && ! has_greeter && ! has_user_state && ${#manifest_pkgs[@]} == 0 && ${#manifest_svcs[@]} == 0 )); then
-  info "Nothing to remove — quicky-shell does not appear to be installed."
+  info "Nothing to remove — #quicky does not appear to be installed."
   exit 0
 fi
 
-printf '  %sThe following Quicky items will be removed:%s\n' "$C_BOLD" "$C_RESET"
+printf '  %sThe following #quicky items will be removed:%s\n' "$C_BOLD" "$C_RESET"
 (( has_shell )) && printf '    %s Shell directory:       %s (+ empty parent & Quickshell caches)\n' "$SYM_BULLET" "$INSTALL_DIR"
 (( KEEP_CONFIG && has_shell )) && [[ -f "$INSTALL_DIR/config.json" ]] && \
   printf '    %s Config backup:         %s/quicky-config.backup.json\n' "$SYM_BULLET" "$cfg_root"
@@ -271,16 +272,16 @@ done
 (( has_greeter )) && printf '    %s Login manager (greetd): %s, %s, %s, drop-in & greetd.service disabled\n' \
   "$SYM_BULLET" "$greeter_share" "$greeter_etc" "$greeter_var"
 if (( ${#manifest_svcs[@]} > 0 )); then
-  printf '    %s Services enabled by Quicky: %s\n' "$SYM_BULLET" "${manifest_svcs[*]}"
+  printf '    %s Services enabled by #quicky: %s\n' "$SYM_BULLET" "${manifest_svcs[*]}"
 fi
 if (( ! KEEP_PACKAGES && ${#manifest_pkgs[@]} > 0 )); then
-  printf '    %s Packages installed by Quicky (optional): %s\n' "$SYM_BULLET" "${manifest_pkgs[*]}"
+  printf '    %s Packages installed by #quicky (optional): %s\n' "$SYM_BULLET" "${manifest_pkgs[*]}"
 fi
 echo
-printf '  %sPreinstalled programs and your personal MangoWM settings are NEVER touched.%s\n\n' "$C_DIM" "$C_RESET"
+printf '  %sPreinstalled programs, xdg-desktop-portal(-wlr), and your MangoWM settings are NEVER removed.%s\n\n' "$C_DIM" "$C_RESET"
 
 if (( ! YES )); then
-  if ! ask_yn "Proceed with removing Quicky Shell?" "n"; then
+  if ! ask_yn "Proceed with removing #quicky?" "n"; then
     info "Uninstall cancelled — nothing was changed."
     exit 0
   fi
@@ -514,6 +515,6 @@ fi
 
 echo
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_TL" "$rule" "$BOX_TR" "$C_RESET"
-box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  Quicky Shell completely uninstalled." 64
+box_line "$C_GREEN" "$C_GREEN$C_BOLD" "$SYM_OK  #quicky completely uninstalled." 64
 printf '%s%s%s%s%s\n' "$C_GREEN" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo

@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../AudioCommands.js" as Cmd
+import "AudioCommands.js" as Cmd
 
 // One audio endpoint (default output sink or default input source) driven by a CLI backend.
 // Non-visual helper owned by AudioService (two instances: output + input).

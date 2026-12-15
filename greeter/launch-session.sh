@@ -39,6 +39,9 @@ record_error() {
 # Never inherit a stale display socket (would trick Wayland compositors into nested mode).
 unset WAYLAND_DISPLAY DISPLAY
 export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-mango:wlroots}"
+export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-mango}"
+export DESKTOP_SESSION="${DESKTOP_SESSION:-mango}"
 
 if [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
   uid="$(id -u)"
