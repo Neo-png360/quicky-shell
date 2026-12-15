@@ -28,6 +28,17 @@ Singleton {
     readonly property var connectedDevices: devices.filter(d => d.connected)
     readonly property bool connected: connectedDevices.length > 0
     readonly property string connectedName: connected ? connectedDevices[0].name : ""
+    readonly property int connectedBattery: {
+        for (let i = 0; i < connectedDevices.length; i++) {
+            const d = connectedDevices[i];
+            if (d && d.batteryAvailable && isFinite(Number(d.battery))) {
+                const raw = Number(d.battery);
+                return Math.max(0, Math.min(100, Math.round(raw <= 1 ? raw * 100 : raw)));
+            }
+        }
+        return -1;
+    }
+    readonly property string connectedBatteryText: connectedBattery >= 0 ? (connectedBattery + "%") : ""
 
     property string _busyAddr: ""
     property string _busyMode: ""

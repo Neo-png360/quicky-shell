@@ -89,6 +89,7 @@ To run straight from a git checkout while developing: `qs -p /path/to/quicky-she
   bind=SUPER,d,spawn,quicky ipc call bar toggleMenu launcher
   bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
+  bind=SUPER,h,spawn,quicky ipc call bar toggleMenu notifications
   bind=SUPER,p,spawn,quicky ipc call bar togglePower
   bind=SUPER+SHIFT,s,spawn,quicky screenshot
   ```

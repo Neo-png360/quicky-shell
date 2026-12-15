@@ -94,6 +94,7 @@ Item {
         preventStealing: true
 
         onPressed: event => {
+            event.accepted = true;
             root.dragValue = root.valueAt(event.x);
             root.moved(root.dragValue);
         }
@@ -106,6 +107,7 @@ Item {
             }
         }
         onReleased: root.released(root.dragValue)
+        onCanceled: root.released(root.dragValue)
         onWheel: event => {
             if (!root.wheelEnabled || event.angleDelta.y === 0) {
                 event.accepted = false;

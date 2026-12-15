@@ -24,171 +24,148 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 5
 
+    ListModel { id: streamModel }
+
+    // Diff streams by id in-place so Repeater delegates (and active slider drags) are never destroyed on volume updates.
+    function _syncStreams() {
+        const list = root.expanded ? (root.streams ?? []) : [];
+        const keep = Object.create(null);
+        for (let i = 0; i < list.length; i++) keep[String(list[i]?.id ?? "")] = true;
+        for (let i = streamModel.count - 1; i >= 0; i--)
+            if (!keep[streamModel.get(i).sid]) streamModel.remove(i);
+        for (let i = 0; i < list.length; i++) {
+            const s = list[i], sid = String(s?.id ?? "");
+            if (sid === "") continue;
+            const nm = String(s?.name ?? ""), ic = String(s?.icon ?? "");
+            const vol = Number(s?.volume ?? 1), mut = !!s?.muted;
+            let found = -1;
+            for (let j = i; j < streamModel.count; j++)
+                if (streamModel.get(j).sid === sid) { found = j; break; }
+            if (found < 0) {
+                streamModel.insert(i, { sid: sid, name: nm, icon: ic, volume: vol, muted: mut });
+            } else {
+                if (found !== i) streamModel.move(found, i, 1);
+                const cur = streamModel.get(i);
+                if (cur.name !== nm) streamModel.setProperty(i, "name", nm);
+                if (cur.icon !== ic) streamModel.setProperty(i, "icon", ic);
+                if (Math.abs(cur.volume - vol) > 0.0005) streamModel.setProperty(i, "volume", vol);
+                if (cur.muted !== mut) streamModel.setProperty(i, "muted", mut);
+            }
+        }
+    }
+
+    Component.onCompleted: _syncStreams()
+    onStreamsChanged: _syncStreams()
+    onExpandedChanged: _syncStreams()
+
     // ── Header: clickable "Volume >" / "Microphone >" + master % ─────────
     RowLayout {
-        Layout.fillWidth: true
-        spacing: 6
+        Layout.fillWidth: true; spacing: 6
 
         Item {
             implicitWidth: titleRow.implicitWidth
             implicitHeight: Math.max(titleRow.implicitHeight, Math.round(22 * Theme.fontScale))
 
             RowLayout {
-                id: titleRow
-                anchors.verticalCenter: parent.verticalCenter
+                id: titleRow; anchors.verticalCenter: parent.verticalCenter
                 spacing: Math.round(5 * Theme.fontScale)
-
-                StyledText {
-                    text: root.label
-                    color: hdrMouse.containsMouse ? Theme.accent : Theme.text
-                }
-
+                StyledText { text: root.label; color: hdrMouse.containsMouse ? Theme.accent : Theme.text }
                 ThemedIcon {
-                    name: "chevron-right"
-                    size: Math.round(Theme.menuIconSize * 0.72)
+                    name: "chevron-right"; size: Math.round(Theme.menuIconSize * 0.72)
                     color: root.expanded || hdrMouse.containsMouse ? Theme.accent : Theme.textDim
                     rotation: root.expanded ? 90 : 0
-
-                    Behavior on rotation {
-                        NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing }
-                    }
+                    Behavior on rotation { NumberAnimation { duration: Theme.durFast; easing.type: Theme.easing } }
                 }
             }
-
             MouseArea {
-                id: hdrMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+                id: hdrMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: root.toggleExpanded()
             }
         }
 
         Item { Layout.fillWidth: true }
-
-        StyledText {
-            dim: true
-            font.pixelSize: Theme.menuFontSizeSmall
-            text: Math.round(masterSlider.shownValue) + "%"
-        }
+        StyledText { dim: true; font.pixelSize: Theme.menuFontSizeSmall; text: Math.round(masterSlider.shownValue) + "%" }
     }
 
     // ── Master ("General Audio") Slider ──────────────────────────────────
     ThemedSlider {
-        id: masterSlider
-        from: 0
-        to: 100
-        stepSize: 1
-        value: root.value
-        wheelEnabled: true
-        onMoved: v => root.moved(v)
+        id: masterSlider; from: 0; to: 100; stepSize: 1; wheelEnabled: true
+        value: root.value; onMoved: v => root.moved(v)
     }
 
     // ── Expandable Per-Instance Sliders ──────────────────────────────────
     ColumnLayout {
-        visible: root.expanded
-        Layout.fillWidth: true
+        visible: root.expanded; Layout.fillWidth: true
         Layout.topMargin: Math.round(4 * Theme.fontScale)
         spacing: Math.round(8 * Theme.fontScale)
 
         StyledText {
-            visible: (root.streams ?? []).length === 0
-            Layout.fillWidth: true
-            dim: true
-            font.pixelSize: Theme.menuFontSizeSmall
-            text: "No active apps"
+            visible: streamModel.count === 0; Layout.fillWidth: true; dim: true
+            font.pixelSize: Theme.menuFontSizeSmall; text: "No active apps"
         }
 
         Repeater {
-            model: root.expanded ? (root.streams ?? []) : []
+            model: streamModel
 
             delegate: ColumnLayout {
                 id: row
+                required property string sid
+                required property string name
+                required property string icon
+                required property real volume
+                required property bool muted
+                readonly property string iconUrl: icon === "" ? ""
+                    : (Quickshell.iconPath(icon, true) || Quickshell.iconPath(icon.toLowerCase(), true) || "")
 
-                required property var modelData
-                readonly property string iconUrl: {
-                    const raw = String(modelData?.icon ?? "");
-                    if (raw === "")
-                        return "";
-                    return Quickshell.iconPath(raw, true) || Quickshell.iconPath(raw.toLowerCase(), true) || "";
-                }
-
-                Layout.fillWidth: true
-                spacing: 2
+                Layout.fillWidth: true; spacing: 2
 
                 RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Math.round(8 * Theme.fontScale)
-
+                    Layout.fillWidth: true; spacing: Math.round(8 * Theme.fontScale)
                     Item { Layout.preferredWidth: Math.round(28 * Theme.fontScale) }
-
                     StyledText {
-                        Layout.fillWidth: true
-                        text: row.modelData.name ?? ""
-                        dim: true
-                        font.pixelSize: Theme.menuFontSizeSmall
-                        elide: Text.ElideRight
+                        Layout.fillWidth: true; dim: true; elide: Text.ElideRight
+                        text: row.name; font.pixelSize: Theme.menuFontSizeSmall
                     }
-
                     StyledText {
-                        dim: true
-                        font.pixelSize: Theme.menuFontSizeSmall
-                        text: row.modelData.muted ? "MUTE" : Math.round(instSlider.shownValue) + "%"
+                        dim: true; font.pixelSize: Theme.menuFontSizeSmall
+                        text: row.muted ? "MUTE" : Math.round(instSlider.shownValue) + "%"
                     }
                 }
 
                 RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Math.round(8 * Theme.fontScale)
+                    Layout.fillWidth: true; spacing: Math.round(8 * Theme.fontScale)
 
                     Rectangle {
                         Layout.preferredWidth: Math.round(28 * Theme.fontScale)
-                        Layout.preferredHeight: Math.round(28 * Theme.fontScale)
-                        radius: width / 2
-                        color: row.modelData.muted ? Theme.badgeFill
+                        Layout.preferredHeight: Layout.preferredWidth; radius: width / 2
+                        color: row.muted ? Theme.badgeFill
                              : (muteMouse.containsMouse ? Theme.surfaceHover : Theme.surface)
-                        border.width: Theme.thinBorderWidth
-                        border.color: Theme.border
+                        border.width: Theme.thinBorderWidth; border.color: Theme.border
 
                         Image {
-                            id: appImg
-                            anchors.centerIn: parent
-                            width: Math.round(17 * Theme.fontScale)
-                            height: width
-                            visible: !row.modelData.muted && status === Image.Ready
-                            source: row.iconUrl
-                            sourceSize: Qt.size(36, 36)
-                            asynchronous: true
-                            smooth: true
+                            id: appImg; anchors.centerIn: parent
+                            width: Math.round(17 * Theme.fontScale); height: width
+                            visible: !row.muted && status === Image.Ready
+                            source: row.iconUrl; sourceSize: Qt.size(36, 36); asynchronous: true; smooth: true
                         }
-
                         ThemedIcon {
-                            anchors.centerIn: parent
-                            visible: row.modelData.muted || appImg.status !== Image.Ready
-                            name: row.modelData.muted ? root.fallbackMuteIcon : root.fallbackIcon
+                            anchors.centerIn: parent; visible: row.muted || appImg.status !== Image.Ready
+                            name: row.muted ? root.fallbackMuteIcon : root.fallbackIcon
                             size: Math.round(15 * Theme.fontScale)
-                            color: row.modelData.muted ? Theme.textOnBadge : Theme.text
+                            color: row.muted ? Theme.textOnBadge : Theme.text
                         }
-
                         MouseArea {
-                            id: muteMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.streamMuteToggled(row.modelData.id)
+                            id: muteMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: root.streamMuteToggled(row.sid)
                         }
                     }
 
                     ThemedSlider {
-                        id: instSlider
-                        Layout.fillWidth: true
-                        from: 0
-                        to: 100
-                        stepSize: 1
-                        wheelEnabled: true
-                        opacity: row.modelData.muted ? 0.55 : 1.0
-                        value: (row.modelData.volume ?? 1) * 100
-                        onMoved: v => root.streamVolumeMoved(row.modelData.id, v / 100)
+                        id: instSlider; Layout.fillWidth: true
+                        from: 0; to: 100; stepSize: 1; wheelEnabled: true
+                        opacity: row.muted ? 0.55 : 1.0
+                        value: row.volume * 100
+                        onMoved: v => root.streamVolumeMoved(row.sid, v / 100)
                     }
                 }
             }

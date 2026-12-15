@@ -33,6 +33,7 @@ DropdownPopup {
         icon: BluetoothService.enabled ? "bluetooth" : "bluetooth-off"
         title: "Bluetooth"
         subtitle: root.statusText
+        valueText: BluetoothService.enabled ? BluetoothService.connectedBatteryText : ""
     }
 
     // ── 2. Power & Devices Card ─────────────────────────────────

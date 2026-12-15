@@ -96,7 +96,10 @@ RowLayout {
         detail: !BluetoothService.available ? "Unavailable"
               : BluetoothService.blocked ? "Blocked"
               : !BluetoothService.enabled ? "Off"
-              : BluetoothService.connected ? (BluetoothService.connectedName || "Connected") : "On"
+              : BluetoothService.connected
+                ? ((BluetoothService.connectedName || "Connected")
+                   + (BluetoothService.connectedBatteryText !== "" ? " · " + BluetoothService.connectedBatteryText : ""))
+                : "On"
         on: BluetoothService.available && !BluetoothService.blocked && BluetoothService.enabled
         onClicked: BluetoothService.toggle()
     }

@@ -14,6 +14,15 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-15 — Antigravity: Smooth per-app audio slider dragging, Bluetooth battery %, square-seam notification cards & `Super+H` keybind
+- **Summary:**
+  - **Audio slider dragging fix:** Replaced the direct JS-array `Repeater` model in `menus/volume/AudioStreamSection.qml` with an ID-diffed `ListModel` updated in-place so dragging per-app audio sliders no longer destroys/recreates the active slider delegate mid-drag; hardened `ThemedSlider` press/cancel handling.
+  - **Bluetooth device battery %:** Exposed `BluetoothService.connectedBattery` / `connectedBatteryText` from BlueZ `batteryAvailable`/`battery` and displayed it next to the Bluetooth icon in `modules/status/BluetoothBadge.qml` (auto-collapsing back to a square icon when unavailable), in `menus/BluetoothMenu.qml`'s banner, and in Start Menu's Bluetooth tile/page.
+  - **Notification card layout:** Updated `notifications/NotificationCard.qml` and `menus/notifications/NotificationHistoryList.qml` to use square (`0px`) meeting corners where the title header meets the message content card while keeping rounded outer corners and a tight hairline seam.
+  - **`Super+H` keybind:** Added `bind=SUPER,h,spawn,quicky ipc call bar toggleMenu notifications` to `install.sh` (fresh installs and updates), `scripts/help.sh`, `bar/BarIpc.qml`, and `README.md`, plus added a `fallbackNotifications` `LazyMenu` in `bar/Bar.qml` so `Super+H` works even if the Notification History bar island is hidden.
+- **Files:** `menus/volume/AudioStreamSection.qml`, `components/ThemedSlider.qml`, `services/BluetoothService.qml`, `modules/status/BluetoothBadge.qml`, `menus/BluetoothMenu.qml`, `menus/start/{StartQuickToggles,StartBluetoothPage}.qml`, `notifications/NotificationCard.qml`, `menus/notifications/NotificationHistoryList.qml`, `bar/{Bar,BarIpc}.qml`, `install.sh`, `scripts/help.sh`, `README.md`, `CHANGELOG.md`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via full static QML/bash audit and `scripts/help.sh` check.
+
 ### 2026-12-15 — Antigravity: Auto-login, crisp Spotify widget, empty-desktop App Dock, reliable cursor sync, full dependency uninstall & unified Cupcake/Fastfetch card
 - **Summary:**
   - **Auto-login fix:** Fixed `scripts/install-greeter.sh` calling `write_greetd_config` without `"$target_user"` and *after* `seed_initial_theme` (which wiped `[initial_session]` and left `/etc/greetd/config.toml` owned by `root:root`), added ownership repair on `--update-files`, fixed uppercase username validation (`^[A-Za-z_]`) and `pkexec` user ownership in `scripts/sync-greeter-theme.sh`, and surfaced clear permission/status notes in `menus/start/StartDisplayPage.qml`.

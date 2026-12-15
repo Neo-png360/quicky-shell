@@ -1278,6 +1278,7 @@ THEME_SEED
 fi
 portal_env_line="exec_once = dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
 start_bind_line="bindr=SUPER,Super_L,spawn,quicky ipc call bar toggleMenu start"
+notif_bind_line="bind=SUPER,h,spawn,quicky ipc call bar toggleMenu notifications"
 mango_changed=0
 write_default_mango_quicky() {
   cat >"$mango_quicky" <<MANGO_CONF
@@ -1287,6 +1288,7 @@ $start_bind_line
 bind=SUPER+SHIFT,s,spawn,quicky screenshot
 bind=SUPER,p,spawn,quicky ipc call bar togglePower
 bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
+$notif_bind_line
 bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
 bind=SUPER,d,spawn,quicky ipc call bar toggleMenu launcher
 $theme_source_line
@@ -1311,6 +1313,11 @@ else
   if ! grep -Eq 'toggleMenu[[:space:]]+start([[:space:]]|$)' "$mango_quicky"; then
     ensure_trailing_newline "$mango_quicky"
     printf '%s\n' "$start_bind_line" >>"$mango_quicky"
+    mango_changed=1; quicky_updated=1
+  fi
+  if ! grep -Eq 'toggleMenu[[:space:]]+notifications([[:space:]]|$)' "$mango_quicky"; then
+    ensure_trailing_newline "$mango_quicky"
+    printf '%s\n' "$notif_bind_line" >>"$mango_quicky"
     mango_changed=1; quicky_updated=1
   fi
   if ! grep -Eq '^[[:space:]]*source[[:space:]]*=.*quicky-theme\.conf([[:space:]]|$)' "$mango_quicky"; then

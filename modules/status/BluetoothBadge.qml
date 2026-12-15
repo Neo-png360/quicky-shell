@@ -12,8 +12,11 @@ PillBadge {
     property var barWindow: null
     property bool shown: true
 
-    square: true
+    readonly property string batteryText: BluetoothService.enabled ? BluetoothService.connectedBatteryText : ""
+
+    square: batteryText === ""
     icon: BluetoothService.enabled ? "bluetooth" : "bluetooth-off"
+    text: batteryText
     fill: menu.isOpen ? Theme.accent : Theme.badgeFill
 
     onClicked: event => {

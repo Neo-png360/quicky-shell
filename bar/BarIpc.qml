@@ -8,6 +8,7 @@ import "../services"
 //   bind=SUPER,Escape,spawn,quicky ipc call bar toggleMenu settings
 //   bind=SUPER,space,spawn,quicky ipc call bar toggleMenu launcher
 //   bind=SUPER,v,spawn,quicky ipc call bar toggleMenu clipboard
+//   bind=SUPER,h,spawn,quicky ipc call bar toggleMenu notifications
 //   bind=SUPER,p,spawn,quicky ipc call bar togglePower
 //   bind=SUPER+SHIFT,s,spawn,quicky screenshot
 //   bind=SUPER,Tab,spawn,quicky ipc call bar nextWorkspace

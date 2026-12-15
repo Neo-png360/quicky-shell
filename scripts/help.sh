@@ -158,6 +158,8 @@ printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
 printf '  %s%-18s%s %-24s  %s%-18s%s %s\n' \
   "$C_BOLD" "Super+Shift+S" "$C_RESET" "Region Screenshot" \
   "$C_BOLD" "Super+Shift+Tab" "$C_RESET" "Previous Workspace"
+printf '  %s%-18s%s %-24s\n' \
+  "$C_BOLD" "Super + H"     "$C_RESET" "Notification History"
 
 # ── Footer Tips ─────────────────────────────────────────────────
 echo

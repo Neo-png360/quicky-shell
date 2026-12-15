@@ -44,19 +44,15 @@ Rectangle {
 
     NumberAnimation {
         id: countdown
-        target: card; property: "remaining"
+        target: card; property: "remaining"; from: 1; to: 0
         running: card.timeout > 0
         paused: running && (cardHover.hovered || hover.containsMouse || closeMouse.containsMouse)
-        from: 1; to: 0
         duration: Math.max(1, card.timeout)
         onFinished: NotificationService.expire(card.notification)
     }
 
     MouseArea {
-        id: hover
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         onClicked: card.defaultAction()
     }
 
@@ -64,12 +60,13 @@ Rectangle {
         id: layout
         anchors.fill: parent
         anchors.margins: card.pad
-        spacing: Math.round(Theme.menuSpacing * 0.65)
+        spacing: Math.max(2, Theme.thinBorderWidth)
 
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: Math.round(Theme.menuRowHeight * 0.92)
-            radius: card.innerRadius
+            topLeftRadius: card.innerRadius; topRightRadius: card.innerRadius
+            bottomLeftRadius: 0; bottomRightRadius: 0
             color: card.headerFill
 
             RowLayout {
@@ -132,7 +129,8 @@ Rectangle {
             Layout.minimumHeight: Math.round(34 * Theme.fontScale)
             pad: Math.round(Theme.menuPadding * 0.75)
             spacing: 4
-            radius: card.innerRadius
+            topLeftRadius: 0; topRightRadius: 0
+            bottomLeftRadius: card.innerRadius; bottomRightRadius: card.innerRadius
 
             StyledText {
                 Layout.fillWidth: true

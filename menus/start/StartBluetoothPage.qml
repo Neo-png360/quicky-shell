@@ -16,7 +16,9 @@ ColumnLayout {
         ? "No adapter (start bluetooth.service)"
         : BluetoothService.blocked ? "Blocked by rfkill"
         : !BluetoothService.enabled ? "Bluetooth is off"
-        : BluetoothService.connected ? "Connected · " + (BluetoothService.connectedName || "Device")
+        : BluetoothService.connected
+          ? ("Connected · " + (BluetoothService.connectedName || "Device")
+             + (BluetoothService.connectedBatteryText !== "" ? " · " + BluetoothService.connectedBatteryText : ""))
         : "Not connected"
 
     spacing: Theme.menuSpacing

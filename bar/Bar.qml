@@ -14,6 +14,7 @@ PanelWindow {
     readonly property string screenName: modelData ? modelData.name : ""
     readonly property bool hasClipboardWidget: ConfigService.statusBadgeShown("clipboard")
     readonly property bool hasLauncherWidget: ConfigService.hasIsland("launcher")
+    readonly property bool hasNotificationsWidget: ConfigService.hasIsland("notifications")
     readonly property bool osdWanted: OsdService.active && OsdService.screenName === bar.screenName
     property bool _osdAlive: false
 
@@ -117,6 +118,19 @@ PanelWindow {
                 screenName: bar.screenName; barWindow: bar
                 panelWidth: Math.round(460 * Theme.fontScale)
                 centered: true; dim: true
+            }
+        }
+    }
+
+    LazyMenu {
+        id: fallbackNotifications
+        menuName: bar.hasNotificationsWidget ? "" : "notifications"
+        screenName: bar.screenName
+        popup: Component {
+            NotificationMenu {
+                menuName: fallbackNotifications.menuName
+                screenName: bar.screenName; barWindow: bar
+                centerX: true
             }
         }
     }

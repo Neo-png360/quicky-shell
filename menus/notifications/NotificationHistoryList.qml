@@ -47,12 +47,14 @@ MenuCard {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: item.pad
-                spacing: Math.round(Theme.menuSpacing * 0.45)
+                spacing: Math.max(2, Theme.thinBorderWidth)
 
                 Rectangle {
+                    readonly property real innerR: Math.max(0, Theme.badgeRadius - 3)
                     Layout.fillWidth: true
                     implicitHeight: Math.round(26 * Theme.fontScale)
-                    radius: Math.max(0, Theme.badgeRadius - 3)
+                    topLeftRadius: innerR; topRightRadius: innerR
+                    bottomLeftRadius: 0; bottomRightRadius: 0
                     color: item.hdrFill
 
                     RowLayout {
@@ -116,9 +118,11 @@ MenuCard {
                 }
 
                 MenuCard {
+                    readonly property real innerR: Math.max(0, Theme.badgeRadius - 3)
                     pad: Math.round(Theme.menuPadding * 0.55)
                     spacing: 2
-                    radius: Math.max(0, Theme.badgeRadius - 3)
+                    topLeftRadius: 0; topRightRadius: 0
+                    bottomLeftRadius: innerR; bottomRightRadius: innerR
 
                     StyledText {
                         Layout.fillWidth: true
