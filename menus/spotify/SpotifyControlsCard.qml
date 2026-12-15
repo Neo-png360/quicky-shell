@@ -3,14 +3,17 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Card 2 of SpotifyMenu: playtime scrubber, elapsed/total timestamps, and transport controls.
+// Card 2 of SpotifyMenu & SpotifyWidget: playtime scrubber, timestamps, and transport controls.
 MenuCard {
     id: root
 
+    property real uiScale: 1.0
+    readonly property real s: Theme.fontScale * root.uiScale
+
     function formatTime(seconds) {
         const total = Math.max(0, Math.floor(Number(seconds) || 0));
-        const s = total % 60;
-        return Math.floor(total / 60) + ":" + (s < 10 ? "0" : "") + s;
+        const sec = total % 60;
+        return Math.floor(total / 60) + ":" + (sec < 10 ? "0" : "") + sec;
     }
 
     component TransportButton: Rectangle {
@@ -18,7 +21,7 @@ MenuCard {
         property string icon: ""
         signal clicked()
 
-        implicitWidth: Math.round(36 * Theme.fontScale)
+        implicitWidth: Math.round(36 * root.s)
         implicitHeight: implicitWidth
         radius: implicitHeight / 2
         color: btnArea.pressed ? Qt.alpha(Theme.text, 0.16)
@@ -32,7 +35,7 @@ MenuCard {
         ThemedIcon {
             anchors.centerIn: parent
             name: btn.icon
-            size: Math.round(20 * Theme.fontScale)
+            size: Math.round(20 * root.s)
             color: Theme.text
         }
         MouseArea {
@@ -45,11 +48,12 @@ MenuCard {
         }
     }
 
-    spacing: Math.round(Theme.menuSpacing * 0.8)
+    pad: Math.round(Theme.menuPadding * root.uiScale)
+    spacing: Math.round(Theme.menuSpacing * 0.8 * root.uiScale)
 
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 2
+        spacing: Math.max(2, Math.round(2 * root.uiScale))
 
         ThemedSlider {
             id: scrubber
@@ -67,19 +71,19 @@ MenuCard {
                 Layout.fillWidth: true
                 text: root.formatTime(scrubber.shownValue)
                 dim: true
-                font.pixelSize: Theme.menuFontSizeSmall
+                font.pixelSize: Math.round(Theme.menuFontSizeSmall * root.uiScale)
             }
             StyledText {
                 text: root.formatTime(SpotifyService.length)
                 dim: true
-                font.pixelSize: Theme.menuFontSizeSmall
+                font.pixelSize: Math.round(Theme.menuFontSizeSmall * root.uiScale)
             }
         }
     }
 
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
-        spacing: Math.round(Theme.menuSpacing * 2)
+        spacing: Math.round(Theme.menuSpacing * 2 * root.uiScale)
 
         TransportButton {
             icon: "prev"
@@ -89,7 +93,7 @@ MenuCard {
 
         Rectangle {
             id: playBtn
-            implicitWidth: Math.round(46 * Theme.fontScale)
+            implicitWidth: Math.round(46 * root.s)
             implicitHeight: implicitWidth
             radius: implicitHeight / 2
             color: playArea.pressed ? Qt.darker(Theme.capsule, 1.15)
@@ -103,7 +107,7 @@ MenuCard {
             ThemedIcon {
                 anchors.centerIn: parent
                 name: SpotifyService.isPlaying ? "pause" : "play"
-                size: Math.round(20 * Theme.fontScale)
+                size: Math.round(20 * root.s)
                 color: Theme.capsuleFg
             }
             MouseArea {

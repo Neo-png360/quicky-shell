@@ -78,10 +78,8 @@ ColumnLayout {
                     spacing: Math.round(Theme.menuPadding * 1.1)
 
                     Rectangle {
-                        implicitWidth: Math.round(64 * Theme.fontScale)
-                        implicitHeight: implicitWidth
-                        radius: Theme.menuRadius
-                        color: Theme.surface
+                        implicitWidth: Math.round(64 * Theme.fontScale); implicitHeight: implicitWidth
+                        radius: Theme.menuRadius; color: Theme.surface
 
                         ThemedIcon {
                             anchors.centerIn: parent
@@ -96,19 +94,16 @@ ColumnLayout {
                         spacing: Math.round(Theme.menuSpacing * 0.6)
 
                         StyledText {
-                            Layout.fillWidth: true
+                            Layout.fillWidth: true; font.weight: Font.Bold; elide: Text.ElideRight
                             text: root.autoLogin
                                 ? "Auto-login · " + (root.effectiveUser || "user")
                                 : "Login monitor · " + (root.selectedMonitor || "Auto")
-                            font.weight: Font.Bold
-                            elide: Text.ElideRight
                         }
 
                         MenuButton {
                             Layout.fillWidth: true
                             enabled: !GreeterSyncService.syncing
-                            icon: "refresh"
-                            text: "Sync to login screen"
+                            icon: "refresh"; text: "Sync to login screen"
                             trailingText: GreeterSyncService.syncing ? "Syncing…"
                                         : GreeterSyncService.syncCount > 0 ? "Synced" : ""
                             onClicked: GreeterSyncService.applyAutoLogin()
@@ -139,19 +134,19 @@ ColumnLayout {
 
                 MenuButton {
                     visible: root.currentUser !== "" && root.defaultUser !== root.currentUser
-                    Layout.fillWidth: true
-                    icon: "check"
+                    Layout.fillWidth: true; icon: "check"
                     text: "Use current user (" + root.currentUser + ")"
                     onClicked: root.commitDefaultUser(root.currentUser)
                 }
 
                 StyledText {
                     visible: GreeterSyncService.lastNote !== ""
-                    Layout.fillWidth: true
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap
                     text: GreeterSyncService.lastNote
-                    dim: true
                     font.pixelSize: Theme.menuFontSizeSmall
-                    wrapMode: Text.WordWrap
+                    color: GreeterSyncService.lastNote.indexOf("Permission") >= 0
+                        || GreeterSyncService.lastNote.indexOf("requires") >= 0
+                        ? Theme.urgent : Theme.accent
                 }
             }
 
@@ -160,9 +155,7 @@ ColumnLayout {
                 SectionHeader { text: "Login Screen Display" }
 
                 MenuButton {
-                    Layout.fillWidth: true
-                    icon: "monitor"
-                    text: "Auto (first detected)"
+                    Layout.fillWidth: true; icon: "monitor"; text: "Auto (first detected)"
                     trailingText: root.selectedMonitor === "" ? "Active" : ""
                     highlighted: root.selectedMonitor === ""
                     onClicked: root.pickMonitor("")
@@ -175,10 +168,8 @@ ColumnLayout {
                         required property var modelData
                         readonly property bool isPicked: root.selectedMonitor === modelData.name
 
-                        Layout.fillWidth: true
-                        icon: "monitor"
-                        text: root.screenLabel(modelData)
-                        trailingText: root.screenMeta(modelData)
+                        Layout.fillWidth: true; icon: "monitor"
+                        text: root.screenLabel(modelData); trailingText: root.screenMeta(modelData)
                         highlighted: isPicked
                         onClicked: root.pickMonitor(modelData.name)
                     }
@@ -186,11 +177,8 @@ ColumnLayout {
 
                 MenuButton {
                     visible: root.selectedMonitor !== "" && !root.selectedConnected
-                    Layout.fillWidth: true
-                    icon: "monitor"
-                    text: root.selectedMonitor
-                    trailingText: "Disconnected"
-                    highlighted: true
+                    Layout.fillWidth: true; icon: "monitor"; text: root.selectedMonitor
+                    trailingText: "Disconnected"; highlighted: true
                     onClicked: root.pickMonitor("")
                 }
             }

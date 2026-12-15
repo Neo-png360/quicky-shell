@@ -10,10 +10,11 @@ Singleton {
 
     readonly property var o: ConfigService.options
     readonly property string currentTheme: String(o.cursorTheme ?? "").trim()
-    readonly property int currentSize: Math.max(16, Math.min(48, Math.round(Number(o.cursorSize) || 24)))
+    readonly property int currentSize: Math.max(16, Math.min(64, Math.round(Number(o.cursorSize) || 24)))
     readonly property bool middleClickScroll: !!o.middleClickScroll
     readonly property var themes: _themes
     readonly property bool loading: listProc.running
+    readonly property string lastNote: _lastNote
     readonly property string scriptPath: Quickshell.shellPath("scripts/sync-cursor.sh")
     readonly property string activeLabel: {
         if (currentTheme === "") return "Default · " + currentSize + "px";
@@ -28,6 +29,8 @@ Singleton {
     property string _lastApplied: ""
     property string _pendingKey: ""
     property bool _rerun: false
+    property bool _forceNext: false
+    property string _lastNote: ""
 
     Component.onCompleted: {
         root._ready = true;
@@ -35,7 +38,7 @@ Singleton {
             debounce.restart();
     }
 
-    onSyncKeyChanged: if (root._ready) debounce.restart()
+    onSyncKeyChanged: if (root._ready) { root._forceNext = true; debounce.restart(); }
 
     function ensureLoaded() {
         if (!root._loadedOnce && !listProc.running)
@@ -49,11 +52,14 @@ Singleton {
     }
 
     function setTheme(id) {
-        ConfigService.set("cursorTheme", String(id ?? "").trim());
+        const next = String(id ?? "").trim();
+        root._forceNext = true;
+        if (next === root.currentTheme) { root._lastApplied = ""; debounce.restart(); return; }
+        ConfigService.set("cursorTheme", next);
     }
 
     function setSize(px) {
-        ConfigService.set("cursorSize", Math.max(16, Math.min(48, Math.round(Number(px) || 24))));
+        ConfigService.set("cursorSize", Math.max(16, Math.min(64, Math.round(Number(px) || 24))));
     }
 
     function setMiddleClickScroll(on) {
@@ -77,12 +83,14 @@ Singleton {
     function _launchSync() {
         if (applyProc.running) { root._rerun = true; return; }
         const key = root.syncKey;
-        if (key === root._lastApplied) return;
+        const force = root._forceNext;
+        if (!force && key === root._lastApplied) return;
+        root._forceNext = false;
         root._pendingKey = key;
-        applyProc.command = [
-            "bash", root.scriptPath, "apply",
-            root.currentTheme, String(root.currentSize), root.middleClickScroll ? "1" : "0"
-        ];
+        const args = ["bash", root.scriptPath, "apply"];
+        if (force) args.push("--force");
+        args.push(root.currentTheme, String(root.currentSize), root.middleClickScroll ? "1" : "0");
+        applyProc.command = args;
         applyProc.running = true;
     }
 
@@ -93,6 +101,18 @@ Singleton {
 
     Process {
         id: applyProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const msg = String(this.text || "").trim();
+                if (msg !== "") root._lastNote = msg;
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const err = String(this.text || "").trim();
+                if (err !== "") root._lastNote = err;
+            }
+        }
         onExited: exitCode => {
             applyProc.command = [];
             if (exitCode === 0) root._lastApplied = root._pendingKey;
@@ -101,5 +121,5 @@ Singleton {
         }
     }
 
-    Timer { id: debounce; interval: 250; onTriggered: root._launchSync() }
+    Timer { id: debounce; interval: 220; onTriggered: root._launchSync() }
 }

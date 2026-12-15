@@ -61,7 +61,8 @@ update_gtk_ini() {
         in_s=0; print; next
       }
       in_s && /^[[:space:]]*gtk-cursor-theme-name[[:space:]]*=/ {
-        if (th != "") { print "gtk-cursor-theme-name=" th; d_th=1; next }
+        if (th != "") { print "gtk-cursor-theme-name=" th; d_th=1 }
+        next
       }
       in_s && /^[[:space:]]*gtk-cursor-theme-size[[:space:]]*=/ {
         print "gtk-cursor-theme-size=" sz; d_sz=1; next
@@ -110,25 +111,43 @@ append_line_once() {
   return 0
 }
 
+sync_default_index() {
+  local dir="$1" theme="$2"
+  local idx="$dir/index.theme"
+  if [[ -n "$theme" ]]; then
+    mkdir -p "$dir"
+    printf '# Managed by #quicky\n[Icon Theme]\nName=Default\nComment=Default Cursor Theme\nInherits=%s\n' "$theme" >"$idx"
+  elif [[ -f "$idx" ]] && grep -q '# Managed by #quicky' "$idx" 2>/dev/null; then
+    rm -f "$idx"
+  fi
+}
+
 case "$mode" in
   list)
     list_themes
     ;;
   apply)
-    theme="${2:-}"
-    size="${3:-24}"
-    mid="${4:-0}"
+    shift
+    force_reload=0
+    if [[ "${1:-}" == "--force" ]]; then
+      force_reload=1
+      shift
+    fi
+    theme="${1:-}"
+    size="${2:-24}"
+    mid="${3:-0}"
     [[ "$size" =~ ^[0-9]+$ ]] || size=24
     (( size < 12 )) && size=12
     (( size > 96 )) && size=96
     [[ "$mid" == "1" ]] || mid=0
-    # Reject unsafe characters in theme identifier.
-    if [[ -n "$theme" && ! "$theme" =~ ^[A-Za-z0-9._+-]+$ ]]; then
+    # Reject unsafe characters in theme identifier (allow spaces/parens used by icon packs).
+    if [[ -n "$theme" && ! "$theme" =~ ^[A-Za-z0-9._\ +\(\)-]+$ ]]; then
       echo "Invalid cursor theme name: $theme" >&2
       exit 2
     fi
 
     cfg_root="${XDG_CONFIG_HOME:-$HOME/.config}"
+    data_root="${XDG_DATA_HOME:-$HOME/.local/share}"
     mango_dir="$cfg_root/mango"
     cfg_dir="$mango_dir/cfg"
     cursor_file="$cfg_dir/quicky-cursor.conf"
@@ -166,7 +185,11 @@ case "$mode" in
       changed=1
     fi
     if [[ -f "$main_file" ]]; then
-      if append_line_once "$main_file" '^[[:space:]]*source[[:space:]]*=.*quicky-(quickshell|cursor)\.conf([[:space:]]|$)' 'source = ./cfg/quicky-quickshell.conf'; then
+      if append_line_once "$main_file" '^[[:space:]]*source[[:space:]]*=.*quicky-quickshell\.conf([[:space:]]|$)' 'source = ./cfg/quicky-quickshell.conf'; then
+        changed=1
+      fi
+      # Also source quicky-cursor.conf at the end of config.conf so it overrides any earlier cursor_theme/cursor_size lines.
+      if append_line_once "$main_file" '^[[:space:]]*source[[:space:]]*=.*quicky-cursor\.conf([[:space:]]|$)' "$cursor_source"; then
         changed=1
       fi
     fi
@@ -175,17 +198,53 @@ case "$mode" in
       changed=1
     fi
 
-    # Sync XCursor fallback (~/.icons/default/index.theme) when an explicit theme is selected.
+    # Sync both XCursor default fallback locations (used by Wayland, Qt, Electron, and XWayland apps).
+    sync_default_index "$HOME/.icons/default" "$theme"
+    sync_default_index "$data_root/icons/default" "$theme"
+
+    # Sync systemd user environment.d so future logins & D-Bus-activated apps inherit cursor settings.
+    envd_file="$cfg_root/environment.d/90-quicky-cursor.conf"
+    mkdir -p "$cfg_root/environment.d"
+    {
+      printf '# Managed by #quicky\n'
+      printf 'XCURSOR_SIZE=%d\n' "$size"
+      [[ -n "$theme" ]] && printf 'XCURSOR_THEME=%s\n' "$theme"
+    } >"$envd_file"
+
+    # Push live environment variables into the active D-Bus / systemd user session for newly launched apps.
+    export XCURSOR_SIZE="$size"
     if [[ -n "$theme" ]]; then
-      mkdir -p "$HOME/.icons/default"
-      printf '[Icon Theme]\nName=Default\nComment=Default Cursor Theme\nInherits=%s\n' "$theme" >"$HOME/.icons/default/index.theme"
+      export XCURSOR_THEME="$theme"
+      command -v dbus-update-activation-environment >/dev/null 2>&1 \
+        && dbus-update-activation-environment --systemd XCURSOR_THEME XCURSOR_SIZE >/dev/null 2>&1 || true
+      command -v systemctl >/dev/null 2>&1 \
+        && systemctl --user import-environment XCURSOR_THEME XCURSOR_SIZE >/dev/null 2>&1 || true
+    else
+      command -v dbus-update-activation-environment >/dev/null 2>&1 \
+        && dbus-update-activation-environment --systemd XCURSOR_SIZE >/dev/null 2>&1 || true
+      command -v systemctl >/dev/null 2>&1 \
+        && systemctl --user import-environment XCURSOR_SIZE >/dev/null 2>&1 || true
+      command -v systemctl >/dev/null 2>&1 \
+        && systemctl --user unset-environment XCURSOR_THEME >/dev/null 2>&1 || true
+    fi
+
+    # Sync XWayland cursor properties when xrdb is available.
+    if [[ -n "${DISPLAY:-}" ]] && command -v xrdb >/dev/null 2>&1; then
+      {
+        printf 'Xcursor.size: %d\n' "$size"
+        [[ -n "$theme" ]] && printf 'Xcursor.theme: %s\n' "$theme"
+      } | xrdb -merge >/dev/null 2>&1 || true
     fi
 
     # Sync GTK 3/4 and gsettings (if installed) so client-rendered cursors and GTK middle-click paste match.
     update_gtk_ini "$cfg_root/gtk-3.0/settings.ini" "$theme" "$size" "$mid"
     update_gtk_ini "$cfg_root/gtk-4.0/settings.ini" "$theme" "$size" "$mid"
     if command -v gsettings >/dev/null 2>&1; then
-      [[ -n "$theme" ]] && gsettings set org.gnome.desktop.interface cursor-theme "$theme" >/dev/null 2>&1 || true
+      if [[ -n "$theme" ]]; then
+        gsettings set org.gnome.desktop.interface cursor-theme "$theme" >/dev/null 2>&1 || true
+      else
+        gsettings reset org.gnome.desktop.interface cursor-theme >/dev/null 2>&1 || true
+      fi
       gsettings set org.gnome.desktop.interface cursor-size "$size" >/dev/null 2>&1 || true
       if (( mid == 1 )); then
         gsettings set org.gnome.desktop.interface gtk-enable-primary-paste false >/dev/null 2>&1 || true
@@ -194,12 +253,22 @@ case "$mode" in
       fi
     fi
 
-    if (( changed )) && command -v mmsg >/dev/null 2>&1 && [[ -n "${MANGO_INSTANCE_SIGNATURE:-}" ]]; then
-      mmsg dispatch reload_config >/dev/null 2>&1 || true
+    reloaded=0
+    if (( changed || force_reload )) && command -v mmsg >/dev/null 2>&1 && [[ -n "${MANGO_INSTANCE_SIGNATURE:-}" ]]; then
+      if mmsg dispatch reload_config >/dev/null 2>&1; then
+        reloaded=1
+      fi
+    fi
+
+    label="${theme:-System Default}"
+    if (( reloaded )); then
+      printf 'Applied %s (%dpx) — open apps update on restart.\n' "$label" "$size"
+    else
+      printf 'Saved %s (%dpx) — reload MangoWM or restart apps to apply.\n' "$label" "$size"
     fi
     ;;
   *)
-    echo "Usage: $0 list | apply <theme> <size> <middle_scroll_0_or_1>" >&2
+    echo "Usage: $0 list | apply [--force] <theme> <size> <middle_scroll_0_or_1>" >&2
     exit 2
     ;;
 esac

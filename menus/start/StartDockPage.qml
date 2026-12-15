@@ -13,9 +13,9 @@ Flickable {
     property int selected: 0
 
     readonly property var modeIds: ["off", "start", "always"]
-    readonly property var modeLabels: ["Off", "Start Menu", "Always"]
+    readonly property var modeLabels: ["Off", "Smart", "Always"]
     readonly property string modeBadge: DockService.mode === "off" ? "Off"
-                                      : DockService.mode === "always" ? "Always" : "With Start"
+                                      : DockService.mode === "always" ? "Always" : "Empty / Start"
     readonly property var searchResults: root.active ? AppService.search(root.query, 60) : []
     readonly property int rowH: Math.round(38 * Theme.fontScale)
 

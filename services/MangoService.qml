@@ -61,6 +61,16 @@ Singleton {
         return root._monitorRaw(screenName)?.title ?? "";
     }
 
+    function hasWindowsOnMonitor(screenName) {
+        void root._tagsRev;
+        const mon = root.available ? root._monitorRaw(screenName) : null;
+        if (!mon) return false;
+        const active = mon.activeTags ?? [];
+        for (let i = 0; i < active.length; i++)
+            if ((mon.tagsByIndex[active[i]]?.clients ?? 0) > 0) return true;
+        return false;
+    }
+
     function switchTag(screenName, tagIndex) {
         const n = Math.round(Number(tagIndex));
         const mon = root.available ? root._monitorRaw(screenName) : null;
@@ -98,21 +108,16 @@ Singleton {
         let data = null;
         try { data = JSON.parse(s); }
         catch (e) { root._warnParse("unparsable mmsg line: " + s.slice(0, 120)); return; }
-        if (data?.error !== undefined)
-            root._warnParse("mmsg error: " + data.error);
-        else if (Array.isArray(data?.monitors))
-            root._applySnapshot(data.monitors);
+        if (data?.error !== undefined) root._warnParse("mmsg error: " + data.error);
+        else if (Array.isArray(data?.monitors)) root._applySnapshot(data.monitors);
     }
 
     function _applySnapshot(list) {
         const map = {};
-        let focused = "";
-        let tagsSig = "";
-        let titlesSig = "";
+        let focused = "", tagsSig = "", titlesSig = "";
         for (const m of list) {
             if (typeof m?.name !== "string" || m.name === "") continue;
-            const rawTags = Array.isArray(m.tags) ? m.tags : [];
-            const tagsByIndex = {};
+            const rawTags = Array.isArray(m.tags) ? m.tags : [], tagsByIndex = {};
             const tagNum = Number(m.tag_num ?? rawTags.length) || rawTags.length;
             const activeTags = Array.isArray(m.active_tags) ? m.active_tags.map(Number) : [];
             tagsSig += m.name + ":" + tagNum + ":" + activeTags.join(",") + "|";
@@ -141,19 +146,15 @@ Singleton {
         if (titlesSig !== root._lastTitlesSig) { root._lastTitlesSig = titlesSig; root._titlesRev++; }
         root._focusedMonitor = focused;
         root._keyboardLayout = map[focused]?.keyboardLayout ?? "";
-        root._backoff = 3000;
-        root._warnedStop = false;
-        root._available = true;
+        root._backoff = 3000; root._warnedStop = false; root._available = true;
     }
 
     function _onWatcherStopped() {
         const last = Number(root._monitorRaw(root._focusedMonitor)?.activeTags?.[0] ?? 0);
         if (last >= 1) root._fallbackActive = last;
-        root._available = false;
-        root._raw.data = {};
+        root._available = false; root._raw.data = {};
         root._lastTagsSig = root._lastTitlesSig = "";
-        root._tagsRev++;
-        root._titlesRev++;
+        root._tagsRev++; root._titlesRev++;
         root._focusedMonitor = root._keyboardLayout = root._lastLine = "";
         if (!watcher.began) {
             if (!root._warnedStop) {
@@ -169,8 +170,7 @@ Singleton {
                          + "; using fallback tags, retrying with backoff");
             root._warnedStop = true;
         }
-        restartTimer.interval = root._backoff;
-        restartTimer.restart();
+        restartTimer.interval = root._backoff; restartTimer.restart();
         root._backoff = Math.min(30000, root._backoff * 2);
     }
 
@@ -184,8 +184,5 @@ Singleton {
         onRunningChanged: if (!watcher.running) root._onWatcherStopped()
     }
 
-    Timer {
-        id: restartTimer
-        onTriggered: if (!watcher.running) watcher.running = true
-    }
+    Timer { id: restartTimer; onTriggered: if (!watcher.running) watcher.running = true }
 }

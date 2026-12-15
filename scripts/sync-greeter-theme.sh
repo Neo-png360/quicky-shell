@@ -100,7 +100,7 @@ PY
   fi
 
   valid_user=0
-  if [[ -n "$def_user" && "$def_user" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]; then
+  if [[ -n "$def_user" && "$def_user" =~ ^[A-Za-z_][A-Za-z0-9_.-]*[$]?$ ]]; then
     if [[ -n "${QUICKY_GREETD_TOML:-}" ]] || id -u "$def_user" >/dev/null 2>&1; then
       valid_user=1
     fi
@@ -129,28 +129,28 @@ PY
       else
         printf 'Login screen enabled on next boot.\n'
       fi
-    elif (( apply_autologin )) && command -v pkexec >/dev/null 2>&1; then
-      if pkexec install -m 644 "$tmp_g" "$greetd_toml"; then
-        if [[ "$auto_on" == "1" ]] && (( valid_user )); then
-          printf 'Auto-login enabled for %s on next boot.\n' "$def_user"
-        else
-          printf 'Login screen enabled on next boot.\n'
-        fi
+    elif (( apply_autologin )) && command -v pkexec >/dev/null 2>&1 && pkexec install -m 644 -o "$(id -un)" -g root "$tmp_g" "$greetd_toml" >/dev/null 2>&1; then
+      if [[ "$auto_on" == "1" ]] && (( valid_user )); then
+        printf 'Auto-login enabled for %s on next boot.\n' "$def_user"
+      else
+        printf 'Login screen enabled on next boot.\n'
       fi
     elif (( apply_autologin )); then
-      printf "Run 'quicky greeter' once to grant auto-login write access to /etc/greetd/config.toml.\n"
+      printf "Permission denied on /etc/greetd/config.toml — run 'quicky greeter' once in terminal to enable auto-login.\n"
     fi
   elif (( apply_autologin )); then
-    if [[ "$auto_on" == "1" && ! "$valid_user" == "1" ]]; then
+    if [[ "$auto_on" == "1" && "$valid_user" != "1" ]]; then
       printf 'Enter a valid system username for Default user to enable auto-login.\n'
     elif [[ "$auto_on" == "1" ]]; then
-      printf 'Auto-login active for %s.\n' "$def_user"
+      printf 'Auto-login active for %s on next boot.\n' "$def_user"
     else
-      printf 'Synced to login screen.\n'
+      printf 'Login screen active (auto-login off).\n'
     fi
   fi
   rm -f "$tmp_g"
   tmp_g=""
+elif (( apply_autologin )); then
+  printf "Auto-login requires #quicky Login Manager (run 'quicky greeter' in terminal first).\n"
 fi
 
 if (( ! state_ok )); then

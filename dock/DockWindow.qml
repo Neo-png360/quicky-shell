@@ -18,7 +18,7 @@ PanelWindow {
     readonly property int slideOffset: Math.round(20 * Theme.fontScale)
     readonly property int maxPillWidth: targetScreen ? Math.max(80, targetScreen.width - Theme.edgeMargin * 2) : DockService.pillWidth
 
-    property real openProgress: 0
+    property real openProgress: win.shown ? 1 : 0
 
     screen: win.targetScreen
     anchors.bottom: true
@@ -30,7 +30,7 @@ PanelWindow {
     implicitHeight: Math.max(40, pill.implicitHeight + win.topClearance)
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    visible: false
+    visible: win.shown
 
     mask: Region { item: win.shown ? pill : null }
 
@@ -45,7 +45,7 @@ PanelWindow {
         if (win.shown) {
             closeAnim.stop();
             win.visible = true;
-            if (Theme.animEnabled) openAnim.restart();
+            if (Theme.animEnabled && win.openProgress < 1) openAnim.restart();
             else { openAnim.stop(); win.openProgress = 1; }
         } else {
             openAnim.stop();
@@ -54,7 +54,6 @@ PanelWindow {
         }
     }
 
-    Component.onCompleted: if (win.shown) win._syncShown()
     onShownChanged: win._syncShown()
 
     NumberAnimation {

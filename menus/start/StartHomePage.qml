@@ -39,19 +39,17 @@ ColumnLayout {
 
     spacing: Theme.menuSpacing
 
-    // ── Row 1: Cupcake mascot + Fastfetch system info ───────────
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.menuSpacing
+    // ── Row 1: Unified Cupcake mascot + Fastfetch system info card ─
+    MenuCard {
+        pad: Math.round(Theme.menuPadding * 0.85)
+        spacing: 0
 
-        MenuCard {
-            Layout.fillWidth: false
-            Layout.fillHeight: true
-            Layout.preferredWidth: Math.round(128 * Theme.fontScale)
-            pad: Math.round(Theme.menuPadding * 0.6)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Math.round(Theme.menuPadding * 1.0)
 
             Item {
-                Layout.alignment: Qt.AlignCenter
+                Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: Math.round(98 * Theme.fontScale)
                 Layout.preferredHeight: Math.round(98 * Theme.fontScale)
 
@@ -90,27 +88,28 @@ ColumnLayout {
                     onClicked: if (Theme.animEnabled) mascotWiggle.restart()
                 }
             }
-        }
 
-        MenuCard {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            pad: Math.round(Theme.menuPadding * 0.85)
-            spacing: Math.round(4 * Theme.fontScale)
-
-            StyledText {
-                Layout.fillWidth: true
-                text: SystemInfoService.userHost || "#quicky"
-                color: Theme.badgeFill
-                font.pixelSize: Theme.menuFontSizeLarge
-                font.weight: Font.Bold
-                elide: Text.ElideRight
+            Rectangle {
+                Layout.fillHeight: true; implicitWidth: 1
+                Layout.topMargin: Math.round(4 * Theme.fontScale); Layout.bottomMargin: Layout.topMargin
+                color: Theme.border; opacity: 0.65
             }
-            InfoRow { k: "OS"; v: SystemInfoService.os }
-            InfoRow { k: "Kernel"; v: SystemInfoService.kernel }
-            InfoRow { k: "WM"; v: SystemInfoService.wm }
-            InfoRow { k: "Packages"; v: SystemInfoService.packages }
-            InfoRow { k: "Uptime"; v: SystemInfoService.uptime }
+
+            ColumnLayout {
+                Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter
+                spacing: Math.round(4 * Theme.fontScale)
+
+                StyledText {
+                    Layout.fillWidth: true; elide: Text.ElideRight
+                    text: SystemInfoService.userHost || "#quicky"
+                    color: Theme.badgeFill; font.pixelSize: Theme.menuFontSizeLarge; font.weight: Font.Bold
+                }
+                InfoRow { k: "OS"; v: SystemInfoService.os }
+                InfoRow { k: "Kernel"; v: SystemInfoService.kernel }
+                InfoRow { k: "WM"; v: SystemInfoService.wm }
+                InfoRow { k: "Packages"; v: SystemInfoService.packages }
+                InfoRow { k: "Uptime"; v: SystemInfoService.uptime }
+            }
         }
     }
 

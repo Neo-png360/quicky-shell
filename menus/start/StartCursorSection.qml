@@ -26,7 +26,7 @@ ColumnLayout {
             Layout.fillWidth: true
             label: "Cursor size"
             from: 16
-            to: 48
+            to: 64
             stepSize: 2
             suffix: " px"
             value: CursorService.currentSize
@@ -62,10 +62,19 @@ ColumnLayout {
                 Layout.fillWidth: true
                 icon: "cursor"
                 text: modelData.name
-                trailingText: modelData.name !== modelData.id ? modelData.id : (picked ? "Active" : "")
+                trailingText: picked ? "Active" : (modelData.name !== modelData.id ? modelData.id : "")
                 highlighted: picked
                 onClicked: CursorService.setTheme(modelData.id)
             }
+        }
+
+        StyledText {
+            visible: CursorService.lastNote !== ""
+            Layout.fillWidth: true
+            text: CursorService.lastNote
+            color: CursorService.lastNote.indexOf("Invalid") >= 0 ? Theme.urgent : Theme.accent
+            font.pixelSize: Theme.menuFontSizeSmall
+            wrapMode: Text.WordWrap
         }
 
         StyledText {

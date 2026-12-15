@@ -5,7 +5,7 @@ import "../components"
 import "../menus/spotify"
 
 // Desktop Spotify widget matching the 3-card Spotify floating menu, with a taller Cava visualizer.
-// Interactive when locked (buttons/scrubber/volume stay clickable via LockedWidgetWindow).
+// Sizes natively with widgetScale (no GPU transform scale) so album art, icons, text & soundbars stay sharp.
 Item {
     id: root
 
@@ -16,7 +16,10 @@ Item {
     property bool editing: false
 
     property bool _holding: false
-    readonly property real baseWidth: Math.round(350 * Theme.fontScale)
+    readonly property real s: Math.max(0.5, root.widgetScale)
+    readonly property int scaledWidth: Math.round(350 * Theme.fontScale * root.s)
+    readonly property int scaledPad: Math.round(Theme.menuPadding * root.s)
+    readonly property int scaledSpacing: Math.round(Theme.menuSpacing * root.s)
 
     function _syncHold(on) {
         if (on === root._holding)
@@ -25,8 +28,8 @@ Item {
         SpotifyService.setMenuOpen(on);
     }
 
-    implicitWidth: Math.max(1, Math.round(panel.width * root.widgetScale))
-    implicitHeight: Math.max(1, Math.round(panel.implicitHeight * root.widgetScale))
+    implicitWidth: Math.max(1, panel.width)
+    implicitHeight: Math.max(1, panel.implicitHeight)
 
     Component.onCompleted: root._syncHold(true)
     Component.onDestruction: root._syncHold(false)
@@ -34,15 +37,14 @@ Item {
     Rectangle {
         id: panel
 
-        width: root.baseWidth
-        implicitHeight: col.implicitHeight + Theme.menuPadding * 2
+        width: root.scaledWidth
+        implicitHeight: col.implicitHeight + root.scaledPad * 2
         height: implicitHeight
-        radius: Theme.menuRadius
+        radius: Math.round(Theme.menuRadius * root.s)
         color: Theme.menuBg
         border.width: Theme.thinBorderWidth
         border.color: Theme.menuBorder
-        transformOrigin: Item.TopLeft
-        scale: root.widgetScale
+        antialiasing: true
 
         Behavior on color { ColorAnimation { duration: Theme.durNormal } }
 
@@ -53,21 +55,23 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: Theme.menuPadding
-            spacing: Theme.menuSpacing
+            anchors.margins: root.scaledPad
+            spacing: root.scaledSpacing
 
             MenuCard {
                 visible: !SpotifyService.available
+                pad: root.scaledPad
 
                 ThemedIcon {
                     Layout.alignment: Qt.AlignHCenter
                     name: "spotify"
-                    size: Theme.menuIconSize * 2
+                    size: Math.round(Theme.menuIconSize * 2 * root.s)
                     color: Theme.textFaint
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
                     text: "Spotify is not running"
+                    font.pixelSize: Math.round(Theme.menuFontSize * root.s)
                     dim: true
                 }
             }
@@ -75,16 +79,19 @@ Item {
             SpotifyTrackCard {
                 visible: SpotifyService.available
                 active: true
+                uiScale: root.s
             }
 
             SpotifyControlsCard {
                 visible: SpotifyService.available
+                uiScale: root.s
             }
 
             CavaVisualizer {
                 visible: SpotifyService.available
                 active: SpotifyService.available
-                barHeight: Math.round(76 * Theme.fontScale)
+                uiScale: root.s
+                barHeight: Math.round(76 * Theme.fontScale * root.s)
             }
         }
     }

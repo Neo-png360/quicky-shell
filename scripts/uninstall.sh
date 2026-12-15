@@ -213,8 +213,10 @@ fi
 has_user_state=0
 [[ -d "$user_greeter_state" ]] && has_user_state=1
 
-# Parse manifests written by install.sh & install-greeter.sh (exact packages/services Quicky added).
+# Parse manifests written by install.sh & install-greeter.sh (exact packages, deps & services Quicky added).
 declare -a manifest_pkgs=()
+declare -a manifest_deps=()
+declare -a all_remove_pkgs=()
 declare -a manifest_svcs=()
 declare -A seen_pkg=()
 declare -A seen_svc=()
@@ -226,13 +228,17 @@ for mf in "$INSTALL_DIR/.quicky-manifest" "$greeter_var/install-manifest"; do
   while IFS='=' read -r k v; do
     [[ -z "$k" || "$k" == \#* ]] && continue
     case "$k" in
-      PKG)
+      PKG|DEP)
         [[ -z "$v" ]] && continue
         is_protected_pkg "$v" && continue
         if [[ -z "${seen_pkg[$v]+x}" ]]; then
           if [[ -n "$ROOT" ]] || ! command -v pacman >/dev/null 2>&1 || pacman -Qq "$v" >/dev/null 2>&1; then
             seen_pkg["$v"]=1
-            manifest_pkgs+=("$v")
+            if [[ "$k" == "PKG" ]]; then
+              manifest_pkgs+=("$v")
+            else
+              manifest_deps+=("$v")
+            fi
           fi
         fi
         ;;
@@ -250,6 +256,8 @@ for mf in "$INSTALL_DIR/.quicky-manifest" "$greeter_var/install-manifest"; do
     esac
   done <"$mf"
 done
+# Explicit packages first, then transitive dependencies installed alongside them.
+all_remove_pkgs=("${manifest_pkgs[@]+"${manifest_pkgs[@]}"}" "${manifest_deps[@]+"${manifest_deps[@]}"}")
 
 # ── Banner & Plan ───────────────────────────────────────────────
 rule="$(hr_line 64)"
@@ -259,7 +267,7 @@ box_line "$C_RED" "$C_BOLD" "#quicky — Full Uninstall" 64
 printf '%s%s%s%s%s\n' "$C_RED" "$BOX_BL" "$rule" "$BOX_BR" "$C_RESET"
 echo
 
-if (( ! has_shell && ! has_user_cfg && ${#bin_targets[@]} == 0 && ! has_mango && ! has_greeter && ! has_user_state && ${#manifest_pkgs[@]} == 0 && ${#manifest_svcs[@]} == 0 )); then
+if (( ! has_shell && ! has_user_cfg && ${#bin_targets[@]} == 0 && ! has_mango && ! has_greeter && ! has_user_state && ${#all_remove_pkgs[@]} == 0 && ${#manifest_svcs[@]} == 0 )); then
   info "Nothing to remove — #quicky does not appear to be installed."
   exit 0
 fi
@@ -279,8 +287,13 @@ done
 if (( ${#manifest_svcs[@]} > 0 )); then
   printf '    %s Services enabled by #quicky: %s\n' "$SYM_BULLET" "${manifest_svcs[*]}"
 fi
-if (( ! KEEP_PACKAGES && ${#manifest_pkgs[@]} > 0 )); then
-  printf '    %s Packages installed by #quicky (optional): %s\n' "$SYM_BULLET" "${manifest_pkgs[*]}"
+if (( ! KEEP_PACKAGES && ${#all_remove_pkgs[@]} > 0 )); then
+  if (( ${#manifest_deps[@]} > 0 )); then
+    printf '    %s Packages installed by #quicky (%d + %d dependencies): %s\n' \
+      "$SYM_BULLET" "${#manifest_pkgs[@]}" "${#manifest_deps[@]}" "${all_remove_pkgs[*]}"
+  else
+    printf '    %s Packages & dependencies installed by #quicky: %s\n' "$SYM_BULLET" "${all_remove_pkgs[*]}"
+  fi
 fi
 echo
 printf '  %sPreinstalled programs, xdg-desktop-portal(-wlr), and your MangoWM settings are NEVER removed.%s\n\n' "$C_DIM" "$C_RESET"
@@ -349,6 +362,19 @@ if (( has_mango )); then
     mmsg dispatch reload_config >/dev/null 2>&1 || true
   fi
 fi
+
+# Clean up #quicky-managed cursor environment & fallback index files if present.
+cursor_envd="$cfg_root/environment.d/90-quicky-cursor.conf"
+if [[ -f "$cursor_envd" ]] && grep -q '# Managed by #quicky' "$cursor_envd" 2>/dev/null; then
+  rm -f "$cursor_envd"
+  rmdir "$cfg_root/environment.d" 2>/dev/null || true
+fi
+for cidx in "$HOME/.icons/default/index.theme" "$data_root/icons/default/index.theme"; do
+  if [[ -f "$cidx" ]] && grep -q '# Managed by #quicky' "$cidx" 2>/dev/null; then
+    rm -f "$cidx"
+    rmdir "$(dirname "$cidx")" 2>/dev/null || true
+  fi
+done
 
 # ── 3. Remove Quicky Login Manager (greetd) if installed ────────
 if (( has_greeter )); then
@@ -497,35 +523,64 @@ for b in "${bin_targets[@]+"${bin_targets[@]}"}"; do
   ok_msg "Removed launcher command: $b"
 done
 
-# ── 7. Optionally remove ONLY packages that Quicky itself installed ─
-if (( ! KEEP_PACKAGES && ${#manifest_pkgs[@]} > 0 )); then
+# ── 7. Remove all packages & dependencies that #quicky installed ─
+if (( ! KEEP_PACKAGES && ${#all_remove_pkgs[@]} > 0 )); then
   if [[ -n "$ROOT" ]]; then
     # Sandbox verification marker
-    printf '%s\n' "${manifest_pkgs[@]}" >"${ROOT}/removed-packages.log"
-    ok_msg "Removed Quicky-installed packages (sandbox): ${manifest_pkgs[*]}"
+    printf '%s\n' "${all_remove_pkgs[@]}" >"${ROOT}/removed-packages.log"
+    ok_msg "Removed #quicky packages & dependencies (sandbox): ${all_remove_pkgs[*]}"
   elif command -v pacman >/dev/null 2>&1; then
     echo
-    info "Packages installed by Quicky (preinstalled system programs are excluded):"
-    printf '    %s\n' "${manifest_pkgs[*]}"
-    if (( YES )) || { [[ -t 0 ]] && ask_yn "Remove these Quicky-installed packages via 'pacman -Rns'?" "y"; }; then
+    info "Packages & dependencies installed alongside #quicky (preinstalled programs & portals excluded):"
+    printf '    %s\n' "${all_remove_pkgs[*]}"
+    if (( YES )) || { [[ -t 0 ]] && ask_yn "Remove all #quicky packages & dependencies via 'pacman -Rns'?" "y"; }; then
+      live_pkgs=()
+      for pkg in "${all_remove_pkgs[@]}"; do
+        pacman -Qq "$pkg" >/dev/null 2>&1 && live_pkgs+=("$pkg")
+      done
       removed_pkgs=()
       kept_pkgs=()
-      for pkg in "${manifest_pkgs[@]}"; do
-        pacman -Qq "$pkg" >/dev/null 2>&1 || continue
-        if run_root pacman -Rns --noconfirm "$pkg" >/dev/null 2>&1; then
-          removed_pkgs+=("$pkg")
+      if (( ${#live_pkgs[@]} > 0 )); then
+        # Try removing the full set in one transaction first so mutual dependencies resolve cleanly.
+        if run_root pacman -Rns --noconfirm "${live_pkgs[@]}" >/dev/null 2>&1; then
+          removed_pkgs=("${live_pkgs[@]}")
         else
-          kept_pkgs+=("$pkg")
+          # Multi-pass fallback: remove every package not required by unrelated user software/portals.
+          remaining=("${live_pkgs[@]}")
+          while (( ${#remaining[@]} > 0 )); do
+            progress=0
+            next_rem=()
+            for pkg in "${remaining[@]}"; do
+              if ! pacman -Qq "$pkg" >/dev/null 2>&1; then
+                progress=1
+                continue
+              fi
+              if run_root pacman -Rns --noconfirm "$pkg" >/dev/null 2>&1; then
+                progress=1
+              else
+                next_rem+=("$pkg")
+              fi
+            done
+            remaining=("${next_rem[@]+"${next_rem[@]}"}")
+            (( ! progress )) && break
+          done
+          for pkg in "${live_pkgs[@]}"; do
+            if pacman -Qq "$pkg" >/dev/null 2>&1; then
+              kept_pkgs+=("$pkg")
+            else
+              removed_pkgs+=("$pkg")
+            fi
+          done
         fi
-      done
-      (( ${#removed_pkgs[@]} > 0 )) && ok_msg "Removed Quicky-installed packages: ${removed_pkgs[*]}"
+      fi
+      (( ${#removed_pkgs[@]} > 0 )) && ok_msg "Removed #quicky packages & dependencies: ${removed_pkgs[*]}"
       (( ${#kept_pkgs[@]} > 0 )) && warn "Kept packages still required by other software: ${kept_pkgs[*]}"
     else
       info "Kept packages (--keep-packages)."
     fi
   fi
-elif (( ! KEEP_PACKAGES && ${#manifest_pkgs[@]} == 0 )); then
-  info "No extra Quicky-installed packages recorded to remove (preinstalled programs untouched)."
+elif (( ! KEEP_PACKAGES && ${#all_remove_pkgs[@]} == 0 )); then
+  info "No extra #quicky-installed packages recorded to remove (preinstalled programs untouched)."
 fi
 
 echo

@@ -220,6 +220,7 @@ PY
 }
 
 GREETD_WAS_INSTALLED=0
+GREETD_NEW_DEPS=()
 PREV_DMS_LIST=""
 YES_MODE=0
 
@@ -229,6 +230,10 @@ ensure_greetd_installed() {
     return 0
   fi
   echo "  Installing greetd..."
+  local pre_pkgs="" post_pkgs="" dep=""
+  if command -v pacman >/dev/null 2>&1; then
+    pre_pkgs="$(pacman -Qq 2>/dev/null | sort || true)"
+  fi
   local extra=()
   (( YES_MODE )) && extra+=(--noconfirm)
   if command -v paru >/dev/null 2>&1; then
@@ -242,6 +247,12 @@ ensure_greetd_installed() {
     exit 1
   fi
   GREETD_WAS_INSTALLED=1
+  if [[ -n "$pre_pkgs" ]] && command -v pacman >/dev/null 2>&1; then
+    post_pkgs="$(pacman -Qq 2>/dev/null | sort || true)"
+    while IFS= read -r dep; do
+      [[ -n "$dep" && "$dep" != "greetd" ]] && GREETD_NEW_DEPS+=("$dep")
+    done < <(comm -13 <(printf '%s\n' "$pre_pkgs") <(printf '%s\n' "$post_pkgs") 2>/dev/null || true)
+  fi
 }
 
 ensure_greeter_user() {
@@ -298,7 +309,7 @@ PLYMOUTH_DROPIN
 record_greeter_manifest() {
   local shell_dir="$1"
   local state_manifest="$STATE_DIR/install-manifest"
-  local tmp_m
+  local tmp_m dep
   tmp_m="$(make_tmp)"
   # Preserve earlier facts if greeter is re-installed over itself.
   if [[ -f "$state_manifest" ]]; then
@@ -307,6 +318,11 @@ record_greeter_manifest() {
   if (( GREETD_WAS_INSTALLED )) && ! grep -qx 'PKG=greetd' "$tmp_m" 2>/dev/null; then
     printf 'PKG=greetd\n' >>"$tmp_m"
   fi
+  for dep in "${GREETD_NEW_DEPS[@]+"${GREETD_NEW_DEPS[@]}"}"; do
+    if ! grep -qx "DEP=$dep" "$tmp_m" 2>/dev/null && ! grep -qx "PKG=$dep" "$tmp_m" 2>/dev/null; then
+      printf 'DEP=%s\n' "$dep" >>"$tmp_m"
+    fi
+  done
   if ! grep -q '^PREV_DMS=' "$tmp_m" 2>/dev/null; then
     printf 'PREV_DMS=%s\n' "$PREV_DMS_LIST" >>"$tmp_m"
   fi
@@ -315,6 +331,11 @@ record_greeter_manifest() {
     if (( GREETD_WAS_INSTALLED )) && ! grep -qx 'PKG=greetd' "$shell_dir/.quicky-manifest" 2>/dev/null; then
       printf 'PKG=greetd\n' >>"$shell_dir/.quicky-manifest"
     fi
+    for dep in "${GREETD_NEW_DEPS[@]+"${GREETD_NEW_DEPS[@]}"}"; do
+      if ! grep -qx "DEP=$dep" "$shell_dir/.quicky-manifest" 2>/dev/null && ! grep -qx "PKG=$dep" "$shell_dir/.quicky-manifest" 2>/dev/null; then
+        printf 'DEP=%s\n' "$dep" >>"$shell_dir/.quicky-manifest"
+      fi
+    done
   fi
 }
 
@@ -382,8 +403,8 @@ case "$mode" in
     ensure_greetd_installed
     ensure_greeter_user
     install_greeter_files "$shell_dir"
+    write_greetd_config "$target_user"
     seed_initial_theme "$shell_dir" "$target_user"
-    write_greetd_config
     switch_display_manager
     record_greeter_manifest "$shell_dir"
     echo "  #quicky Login Manager installed. Recovery tip: press Ctrl+Alt+F2 for a TTY if needed."
@@ -394,6 +415,12 @@ case "$mode" in
     [[ -n "$shell_dir" ]] || { echo "Usage: $0 --update-files <shell_dir> [user]" >&2; exit 2; }
     [[ -d "$SHARE_DIR" ]] || exit 0
     install_greeter_files "$shell_dir"
+    if [[ -z "$ROOT" && -f "$ETC_GREETD/config.toml" && -n "$target_user" ]] \
+        && grep -q "Managed by quicky-shell" "$ETC_GREETD/config.toml" 2>/dev/null \
+        && id -u "$target_user" >/dev/null 2>&1; then
+      run_root chown "$target_user:root" "$ETC_GREETD/config.toml" 2>/dev/null || true
+      run_root chmod 644 "$ETC_GREETD/config.toml" 2>/dev/null || true
+    fi
     seed_initial_theme "$shell_dir" "$target_user"
     echo "  Updated #quicky Login Manager files and synced theme."
     ;;

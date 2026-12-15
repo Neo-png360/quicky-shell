@@ -806,10 +806,15 @@ fi
 
 # ── Execute dependency installation ─────────────────────────────
 newly_installed_pkgs=()
+newly_installed_deps=()
 newly_enabled_svcs=()
 if (( ${#chosen_pkgs[@]} > 0 )); then
   echo
   declare -A pre_install_have=()
+  declare -A pre_all_pkgs=()
+  for p in "${!INSTALLED_PKGS[@]}"; do
+    pre_all_pkgs["$p"]=1
+  done
   for p in "${chosen_pkgs[@]}"; do
     have_pkg "$p" && pre_install_have["$p"]=1
   done
@@ -839,11 +844,20 @@ if (( ${#chosen_pkgs[@]} > 0 )); then
   refresh_pkg_cache
 
   still_missing=()
+  declare -A newly_explicit_set=()
   for p in "${chosen_pkgs[@]}"; do
     if have_pkg "$p"; then
-      [[ -z "${pre_install_have[$p]+x}" ]] && newly_installed_pkgs+=("$p")
+      if [[ -z "${pre_install_have[$p]+x}" ]]; then
+        newly_installed_pkgs+=("$p")
+        newly_explicit_set["$p"]=1
+      fi
     else
       still_missing+=("$p")
+    fi
+  done
+  for p in "${!INSTALLED_PKGS[@]}"; do
+    if [[ -z "${pre_all_pkgs[$p]+x}" && -z "${newly_explicit_set[$p]+x}" ]]; then
+      newly_installed_deps+=("$p")
     fi
   done
 
@@ -1058,16 +1072,24 @@ else
   fi
 fi
 
-# Persist exact packages & systemd services installed/enabled by #quicky for clean uninstall.
-# Screen-sharing portals (xdg-desktop-portal / xdg-desktop-portal-wlr) are intentionally excluded
-# so they remain on the system even if #quicky is uninstalled.
+# Persist exact packages, transitive dependencies, & systemd services installed/enabled by #quicky
+# for clean uninstall. Screen-sharing portals (xdg-desktop-portal / xdg-desktop-portal-wlr) are
+# intentionally excluded so they remain on the system even if #quicky is uninstalled.
 manifest_file="$INSTALL_DIR/.quicky-manifest"
 touch "$manifest_file"
 for p in "${newly_installed_pkgs[@]+"${newly_installed_pkgs[@]}"}"; do
   case "$p" in
-    xdg-desktop-portal|xdg-desktop-portal-wlr) continue ;;
+    xdg-desktop-portal|xdg-desktop-portal-*) continue ;;
   esac
   grep -qx "PKG=$p" "$manifest_file" 2>/dev/null || printf 'PKG=%s\n' "$p" >>"$manifest_file"
+done
+for d in "${newly_installed_deps[@]+"${newly_installed_deps[@]}"}"; do
+  case "$d" in
+    xdg-desktop-portal|xdg-desktop-portal-*|systemd|bash|glibc|coreutils|pacman|sudo|linux|linux-*|filesystem|base|mango|mangowm|wayland|wlroots*) continue ;;
+  esac
+  if ! grep -qx "PKG=$d" "$manifest_file" 2>/dev/null && ! grep -qx "DEP=$d" "$manifest_file" 2>/dev/null; then
+    printf 'DEP=%s\n' "$d" >>"$manifest_file"
+  fi
 done
 for s in "${newly_enabled_svcs[@]+"${newly_enabled_svcs[@]}"}"; do
   grep -qx "SVC=$s" "$manifest_file" 2>/dev/null || printf 'SVC=%s\n' "$s" >>"$manifest_file"

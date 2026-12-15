@@ -70,7 +70,8 @@ Singleton {
     function shownOnScreen(screenName) {
         if (!root.active || !screenName) return false;
         if (root.mode === "always") return true;
-        return PopupService.isOpen(PopupService.makeId("start", screenName));
+        if (PopupService.isOpen(PopupService.makeId("start", screenName))) return true;
+        return !MangoService.hasWindowsOnMonitor(screenName);
     }
 
     function isPinned(entry) {
