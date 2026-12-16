@@ -271,6 +271,22 @@ ensure_greeter_user() {
   done
 }
 
+write_greetd_dropin() {
+  run_root install -d -m 755 "$DROPIN_DIR"
+  # Prevent Plymouth/wlroots DRM race on boot (especially dual-GPU & high-refresh DP Arch/CachyOS systems).
+  local tmp_dropin
+  tmp_dropin="$(make_tmp)"
+  cat >"$tmp_dropin" <<'PLYMOUTH_DROPIN'
+# Managed by quicky-shell: wait for Plymouth and DRM card nodes before starting MangoWM.
+[Unit]
+After=plymouth-quit-wait.service
+
+[Service]
+ExecStartPre=/usr/bin/sh -c 'command -v plymouth >/dev/null 2>&1 && plymouth quit >/dev/null 2>&1 || true; i=0; while [ -e /run/plymouth/pid ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done; i=0; while [ ! -e /dev/dri/card0 ] && [ ! -e /dev/dri/card1 ] && [ "$i" -lt 40 ]; do sleep 0.1; i=$((i+1)); done'
+PLYMOUTH_DROPIN
+  run_root install -m 644 "$tmp_dropin" "$DROPIN_DIR/10-quicky-plymouth.conf"
+}
+
 write_greetd_config() {
   local target_user="${1:-}"
   run_root install -d -m 755 "$ETC_GREETD" "$DROPIN_DIR"
@@ -280,7 +296,7 @@ write_greetd_config() {
     run_root cp "$ETC_GREETD/config.toml" "$bak"
   fi
 
-  local tmp_cfg tmp_dropin
+  local tmp_cfg
   tmp_cfg="$(make_tmp)"
   cat >"$tmp_cfg" <<'GREETD_TOML'
 # Managed by quicky-shell (Quicky Login Manager)
@@ -295,15 +311,7 @@ GREETD_TOML
   if [[ -z "$ROOT" && -n "$target_user" ]] && id -u "$target_user" >/dev/null 2>&1; then
     run_root chown "$target_user:root" "$ETC_GREETD/config.toml" 2>/dev/null || true
   fi
-
-  # Prevent Plymouth/wlroots DRM race on boot (especially dual-GPU Arch/CachyOS systems).
-  tmp_dropin="$(make_tmp)"
-  cat >"$tmp_dropin" <<'PLYMOUTH_DROPIN'
-# Managed by quicky-shell: wait for Plymouth to release DRM master before starting MangoWM.
-[Service]
-ExecStartPre=/usr/bin/sh -c 'command -v plymouth >/dev/null 2>&1 && plymouth quit >/dev/null 2>&1 || true; i=0; while [ -e /run/plymouth/pid ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done'
-PLYMOUTH_DROPIN
-  run_root install -m 644 "$tmp_dropin" "$DROPIN_DIR/10-quicky-plymouth.conf"
+  write_greetd_dropin
 }
 
 record_greeter_manifest() {
@@ -415,6 +423,10 @@ case "$mode" in
     [[ -n "$shell_dir" ]] || { echo "Usage: $0 --update-files <shell_dir> [user]" >&2; exit 2; }
     [[ -d "$SHARE_DIR" ]] || exit 0
     install_greeter_files "$shell_dir"
+    write_greetd_dropin
+    if [[ -z "$ROOT" && -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
+      run_root systemctl daemon-reload 2>/dev/null || true
+    fi
     if [[ -z "$ROOT" && -f "$ETC_GREETD/config.toml" && -n "$target_user" ]] \
         && grep -q "Managed by quicky-shell" "$ETC_GREETD/config.toml" 2>/dev/null \
         && id -u "$target_user" >/dev/null 2>&1; then

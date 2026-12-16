@@ -5,8 +5,12 @@
 
 set -u
 
-# Accept optional legacy leading "wayland" token cleanly.
-[[ "${1:-}" == "wayland" ]] && shift
+# Accept optional flags (`--autologin` from greetd [initial_session], legacy `wayland` token).
+autologin=0
+while [[ "${1:-}" == "--autologin" || "${1:-}" == "wayland" ]]; do
+  [[ "$1" == "--autologin" ]] && autologin=1
+  shift
+done
 
 state_dir="${QUICKY_GREETER_STATE:-/var/lib/quicky-greeter}"
 err_file="$state_dir/last-error"
@@ -98,7 +102,7 @@ done
 
 {
   printf '=== quicky-session %s ===\n' "$(date -Iseconds 2>/dev/null || date)"
-  printf 'user=%s type=wayland cmd=%s\n' "${USER:-$(id -un)}" "${argv[*]:-}"
+  printf 'user=%s type=wayland autologin=%d cmd=%s\n' "${USER:-$(id -un)}" "$autologin" "${argv[*]:-}"
   printf 'XDG_VTNR=%s XDG_SEAT=%s XDG_RUNTIME_DIR=%s XDG_SESSION_TYPE=%s XDG_CURRENT_DESKTOP=%s\n' \
     "${XDG_VTNR:-unset}" "${XDG_SEAT:-unset}" "${XDG_RUNTIME_DIR:-unset}" \
     "${XDG_SESSION_TYPE:-unset}" "${XDG_CURRENT_DESKTOP:-unset}"
@@ -114,6 +118,33 @@ resolved="$(command -v -- "$bin" 2>/dev/null || true)"
 if [[ -z "$resolved" ]]; then
   record_error "Session command not found: $bin"
   exit 127
+fi
+
+# Cold-boot auto-login skips the greeter, so high-refresh DisplayPort monitors can lock on
+# "Input Not Supported" if MangoWM jumps straight from boot fbcon/KD_TEXT to a custom high-refresh
+# monitor_rule on VT1. Run a brief safe-EDID MangoWM warmup (mirroring the greeter's DRM init)
+# before starting the full desktop session.
+warmup_sec="${QUICKY_AUTOLOGIN_WARMUP:-0.9}"
+if (( autologin )) && [[ "$warmup_sec" != "0" && "$(basename "$resolved")" == "mango" ]]; then
+  warmup_dir="$(mktemp -d /tmp/quicky-autologin-warmup.XXXXXX 2>/dev/null || true)"
+  if [[ -n "$warmup_dir" ]]; then
+    printf 'animations=0\nenable_hotarea=0\n' >"$warmup_dir/mango.conf"
+    WLR_SCENE_DISABLE_DIRECT_SCANOUT=1 "$resolved" -c "$warmup_dir/mango.conf" >/dev/null 2>&1 &
+    w_pid=$!
+    sleep "$warmup_sec" 2>/dev/null || sleep 1
+    if kill -0 "$w_pid" 2>/dev/null; then
+      kill -TERM "$w_pid" 2>/dev/null || true
+      i=0
+      while (( i < 20 )) && kill -0 "$w_pid" 2>/dev/null; do
+        sleep 0.05
+        i=$((i + 1))
+      done
+      kill -KILL "$w_pid" 2>/dev/null || true
+    fi
+    wait "$w_pid" 2>/dev/null || true
+    rm -rf "$warmup_dir" 2>/dev/null || true
+    sleep 0.15
+  fi
 fi
 
 declare -a run_cmd=("$resolved" "${argv[@]:1}")

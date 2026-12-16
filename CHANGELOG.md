@@ -14,6 +14,13 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-16 — Antigravity: Fix main screen "Input Not Supported" on greetd auto-login cold boot
+- **Summary:**
+  - When `[initial_session]` auto-login skips the greeter, jumping straight from kernel VT1 fbcon into desktop MangoWM's high-refresh DisplayPort `monitor_rule` triggered the monitor scaler's "Input Not Supported" lock (whereas booting through the greeter's safe-EDID MangoWM first worked cleanly).
+  - Updated `scripts/sync-greeter-theme.sh` to invoke `launch-session.sh --autologin mango` in `[initial_session]`, added a brief (~0.9s, configurable via `QUICKY_AUTOLOGIN_WARMUP`) safe-EDID `WLR_SCENE_DISABLE_DIRECT_SCANOUT=1` MangoWM DRM warmup in `greeter/launch-session.sh` before starting the full desktop session, and updated `scripts/install-greeter.sh`'s `10-quicky-plymouth.conf` drop-in (also refreshed on `--update-files`) to wait for Plymouth and `/dev/dri/card*` before starting `greetd`.
+- **Files:** `greeter/launch-session.sh`, `scripts/{sync-greeter-theme,install-greeter}.sh`, `CHANGELOG.md`.
+- **Status:** UNVERIFIED (live DP cold boot); verified via `bash -n` and sandboxed `install-greeter.sh` + `launch-session.sh --autologin` mock tests.
+
 ### 2026-12-15 — Claude: installer no longer replaces power-profiles-daemon with TLP (crash fix)
 - **Summary:**
   - Since `1432956` (2026-12-10) `install.sh` stopped and force-removed `power-profiles-daemon` (`pacman -Rdd`) on laptops and installed `tlp` + `tlp-pd`. On the maintainer's ASUS TUF A15 (NVIDIA hybrid) that caused hard reboots within minutes of boot; booting a pre-TLP snapshot and removing TLP fixed it. Every `quicky update` would have reinstalled TLP.

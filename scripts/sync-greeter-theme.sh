@@ -112,7 +112,7 @@ PY
     printf '[terminal]\nvt = 1\n\n'
     if [[ "$auto_on" == "1" ]] && (( valid_user )); then
       printf '[initial_session]\n'
-      printf 'command = "/usr/share/quicky-greeter/launch-session.sh mango"\n'
+      printf 'command = "/usr/share/quicky-greeter/launch-session.sh --autologin mango"\n'
       printf 'user = "%s"\n\n' "$def_user"
     fi
     printf '[default_session]\n'
