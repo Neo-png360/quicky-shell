@@ -14,6 +14,11 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-17 — Antigravity: Add `busctl` D-Bus fallback for `power-profiles-daemon`
+- **Summary:** On minimal Arch installs without `python` or `python-gobject`, `powerprofilesctl` (a Python script) fails even while `power-profiles-daemon.service` is running. Added a `busctl --system` (from already-required `systemd`) fallback to `services/PowerProfileService.qml` talking directly to `org.freedesktop.UPower.PowerProfiles` (`ActiveProfile`, `Profiles`, `PerformanceDegraded`), so power profiles work out of the box without extra packages.
+- **Files:** `services/PowerProfileService.qml`, `ARCHITECTURE.md`, `CHANGELOG.md`.
+- **Status:** UNVERIFIED (live PPD); verified extracted `sh -c` snippet in `sh` and `bash` against a failing `powerprofilesctl` + mock `busctl`.
+
 ### 2026-12-17 — Antigravity: Add global UI scale (`uiScale`) for all shell elements
 - **Summary:**
   - Added persisted `uiScale` setting (default `1.0`, clamped `0.5..2.0`) in `services/ConfigDefaults.js` and `services/ConfigService.qml`, plus a **Global scale** slider (`60%`–`180%`, `0.05×` steps, applied on release so the settings window does not jump under the pointer) at the top of **Settings → Size** (`menus/settings/DimensionsTab.qml`).

@@ -12,6 +12,7 @@ IslandContainer {
     property real _wheelAcc: 0
 
     shown: PowerProfileService.available
+    Component.onCompleted: if (!PowerProfileService.available) PowerProfileService.refresh()
 
     PillBadge {
         id: btn
