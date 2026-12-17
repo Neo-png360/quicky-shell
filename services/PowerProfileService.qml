@@ -19,6 +19,23 @@ Singleton {
         "balanced": "Balanced",
         "performance": "Performance"
     })
+    readonly property var labels: ({
+        "power-saver": "Power Efficient",
+        "balanced": "Balanced",
+        "performance": "Performance"
+    })
+    readonly property var descriptions: ({
+        "power-saver": "Lower power draw for longer battery life.",
+        "balanced": "Default mix of efficiency and responsiveness.",
+        "performance": "Maximum speed with higher power usage."
+    })
+    readonly property var icons: ({
+        "power-saver": "power-saver",
+        "balanced": "power-balanced",
+        "performance": "power-performance"
+    })
+    readonly property string label: labels[profile] ?? (shortLabels[profile] ?? "")
+    readonly property string icon: icons[profile] ?? "power-balanced"
 
     readonly property var _order: ["power-saver", "balanced", "performance"]
     property var _profiles: []

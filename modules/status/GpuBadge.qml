@@ -1,6 +1,6 @@
 import QtQuick
 
-// NVIDIA GPU usage % via nvidia-smi; "off" while the dGPU sleeps, "N/A" without nvidia-smi (see StatBadge).
+// GPU usage % via AMD amdgpu sysfs or NVIDIA nvidia-smi; "off" while sleeping, "N/A" when unavailable.
 StatBadge {
     kind: "gpu"
 }

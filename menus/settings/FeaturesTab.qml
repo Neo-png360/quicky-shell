@@ -15,7 +15,7 @@ ColumnLayout {
     readonly property var monitorBadges: [
         { id: "cpu", label: "CPU usage", description: "" },
         { id: "ram", label: "RAM usage", description: "" },
-        { id: "gpu", label: "GPU usage (NVIDIA)", description: "nvidia-smi; shows \"off\" while the GPU sleeps. Polling can keep the dGPU awake once it is in use." }
+        { id: "gpu", label: "GPU usage", description: "NVIDIA (nvidia-smi) & AMD iGPU/dGPU (amdgpu sysfs); shows \"off\" while sleeping without waking a dGPU." }
     ]
     readonly property var badges: [
         { id: "clipboard", label: "Clipboard history", description: "Bar icon; Super+V opens centered when hidden." },
@@ -37,11 +37,15 @@ ColumnLayout {
         { id: "spotify", label: "Spotify controls", description: "" },
         { id: "monitor", label: "System monitor island", description: "Separate island for CPU / RAM / GPU badges." },
         { id: "status", label: "Status badges island", description: "Hosts clock, volume, network, Bluetooth and laptop badges." },
+        { id: "powerProfile", label: "Power profile island", description: "" },
         { id: "notifications", label: "Notification history", description: "Bar bell button with notification history and Do Not Disturb (right-click toggles DND)." }
     ]
     readonly property string bluetoothNote: !BluetoothService.available
         ? "No adapter found — needs bluez and a running bluetooth.service."
         : "Adapter found · " + (BluetoothService.enabled ? "on" : "off") + ". Right-click the badge to toggle power."
+    readonly property string powerProfileNote: !PowerProfileService.available
+        ? "No backend found — needs tlp-pd or power-profiles-daemon (auto-hides when unavailable)."
+        : "Switch Power Efficient / Balanced / Performance (" + PowerProfileService.backend + "). Right-click or scroll to cycle."
 
     spacing: Theme.menuSpacing
 
@@ -174,7 +178,7 @@ ColumnLayout {
             delegate: SwitchRow {
                 required property var modelData
                 label: modelData.label
-                description: modelData.description
+                description: modelData.id === "powerProfile" ? tab.powerProfileNote : modelData.description
                 checked: tab.hasIsland(modelData.id)
                 onToggled: c => tab.setIsland(modelData.id, c)
             }

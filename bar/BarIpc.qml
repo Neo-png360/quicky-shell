@@ -14,7 +14,7 @@ import "../services"
 //   bind=SUPER,Tab,spawn,quicky ipc call bar nextWorkspace
 //   bind=SUPER+SHIFT,Tab,spawn,quicky ipc call bar prevWorkspace
 // Menu names: start settings launcher spotify clipboard layout volume brightness network bluetooth
-// battery monitor (or cpu/ram/gpu) calendar notifications powerOverlay.
+// battery monitor (or cpu/ram/gpu) calendar powerProfile notifications powerOverlay.
 // NOTE: menus are overlay layer surfaces that request exclusive keyboard focus; a compositor
 // may refuse focus that wasn't triggered by a click, so a menu opened from a keybind could
 // close immediately on some setups.
@@ -106,6 +106,49 @@ IpcHandler {
     function brightnessDown(): void {
         BrightnessService.changeBrightness(-0.05);
         OsdService.show("brightness", focusedScreen());
+    }
+
+    function kbdBacklightUp(): void {
+        KeyboardBacklightService.changeLevel(0.2);
+        OsdService.show("kbd-backlight", focusedScreen());
+    }
+
+    function kbdBacklightDown(): void {
+        KeyboardBacklightService.changeLevel(-0.2);
+        OsdService.show("kbd-backlight", focusedScreen());
+    }
+
+    function toggleKbdBacklight(): void {
+        KeyboardBacklightService.toggle();
+        OsdService.show("kbd-backlight", focusedScreen());
+    }
+
+    function toggleAutoRotate(): void {
+        RotationService.toggle();
+    }
+
+    // name: normal | 90 | 180 | 270 | left-up | right-up | bottom-up
+    function setOrientation(name: string): void {
+        RotationService.setOrientation(name);
+    }
+
+    function toggleKeyboard(): void {
+        KeyboardService.toggle(focusedScreen());
+    }
+
+    function showKeyboard(): void {
+        KeyboardService.show(focusedScreen(), false);
+    }
+
+    function hideKeyboard(): void {
+        KeyboardService.hide();
+    }
+
+    // state: on | off | toggle (called by MangoWM switchbind tablet_on / tablet_off)
+    function setTabletMode(state: string): void {
+        const s = String(state ?? "").trim().toLowerCase();
+        if (s === "toggle") TouchService.toggleTabletMode();
+        else TouchService.setTabletMode(s === "on" || s === "1" || s === "true");
     }
 
     function clearNotifications(): void {

@@ -30,6 +30,7 @@ import "osd"
 import "notifications"
 import "widgets"
 import "dock"
+import "keyboard"
 
 // Entry point: one floating-island bar per connected monitor.
 ShellRoot {
@@ -43,6 +44,8 @@ ShellRoot {
         void WeatherService.configured;
         void GreeterSyncService.syncKey;
         void UsbService.hasUsb;
+        void TouchService.probed;
+        void RotationService.enabled;
     }
 
     Variants {
@@ -65,6 +68,14 @@ ShellRoot {
         onActiveChanged: if (!active) PopupService.scheduleGc()
 
         DockLayer {}
+    }
+
+    // Virtual on-screen keyboard (WlrLayer.Overlay, keyboardFocus: None; unloaded while hidden).
+    LazyLoader {
+        active: KeyboardService.visible
+        onActiveChanged: if (!active) PopupService.scheduleGc()
+
+        KeyboardLayer {}
     }
 
     // Notification popups (loaded only while notifications are visible; frees PanelWindow at rest).

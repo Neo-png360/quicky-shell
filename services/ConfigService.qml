@@ -155,6 +155,12 @@ Singleton {
             property var dockApps: Defaults.clone(Defaults.values.dockApps)
             property int dockIconSize: Defaults.values.dockIconSize
             property var keyboardLayouts: Defaults.clone(Defaults.values.keyboardLayouts)
+            property bool autoRotate: Defaults.values.autoRotate
+            property string rotationOutput: Defaults.values.rotationOutput
+            property bool touchEnabled: Defaults.values.touchEnabled
+            property bool touchMouseEmulation: Defaults.values.touchMouseEmulation
+            property string touchMonitor: Defaults.values.touchMonitor
+            property bool oskAutoShow: Defaults.values.oskAutoShow
             property bool liveAudio: Defaults.values.liveAudio
             property string audioBackend: Defaults.values.audioBackend
             property bool liveNetwork: Defaults.values.liveNetwork

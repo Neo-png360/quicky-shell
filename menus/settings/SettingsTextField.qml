@@ -70,16 +70,25 @@ ColumnLayout {
                     root.committed(input.text);
                 root.revert();
             }
-            // Leaving the field with invalid text discards it.
             onActiveFocusChanged: {
-                if (!activeFocus && !acceptableInput)
-                    root.revert();
+                if (activeFocus) {
+                    KeyboardService.registerInput(input);
+                    KeyboardService.requestShow("", false);
+                } else {
+                    KeyboardService.unregisterInput(input);
+                    if (!acceptableInput) root.revert();
+                }
             }
+            Component.onDestruction: KeyboardService.unregisterInput(input)
             // Escape discards the edit and still reaches the menu (which closes).
             Keys.onEscapePressed: event => {
                 root.revert();
                 event.accepted = false;
             }
+        }
+        TapHandler {
+            acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
+            onTapped: { input.forceActiveFocus(); KeyboardService.requestShow("", true); }
         }
 
         StyledText {

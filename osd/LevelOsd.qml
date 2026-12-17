@@ -15,9 +15,12 @@ PanelWindow {
 
     readonly property bool wanted: OsdService.active && OsdService.screenName === osd.screenName
     readonly property string kind: OsdService.kind !== "" ? OsdService.kind : _lastKind
-    readonly property real level: kind === "brightness" ? BrightnessService.brightness : AudioService.volume
+    readonly property real level: kind === "brightness" ? BrightnessService.brightness
+                                : kind === "kbd-backlight" ? KeyboardBacklightService.level
+                                : AudioService.volume
     readonly property bool muted: kind === "volume" && AudioService.muted
     readonly property string glyph: kind === "brightness" ? "brightness"
+                                  : kind === "kbd-backlight" ? "kbd-backlight"
                                   : muted || level <= 0 ? "speaker-mute"
                                   : level < 0.35 ? "speaker-low" : "speaker"
     property string _lastKind: "volume"

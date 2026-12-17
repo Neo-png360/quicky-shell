@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// CPU / RAM usage & CPU temp from /proc and sysfs (FileView), NVIDIA GPU from `nvidia-smi`.
+// CPU / RAM usage & CPU temp from /proc and sysfs (FileView); GPU via scripts/gpu-stats.sh (NVIDIA + AMD).
 Singleton {
     id: root
 
@@ -173,13 +173,7 @@ Singleton {
 
     Process {
         id: gpuProc
-        command: ["sh", "-c",
-            "susp=0; act=0; for f in /sys/bus/pci/drivers/nvidia/*/power/runtime_status; do " +
-            "[ -r \"$f\" ] || continue; read -r s < \"$f\" 2>/dev/null || continue; " +
-            "[ \"$s\" = suspended ] && susp=1; [ \"$s\" = active ] && act=1; done; " +
-            "[ \"$susp\" = 1 ] && [ \"$act\" = 0 ] && { echo SUSPENDED; exit 0; }; " +
-            "command -v nvidia-smi >/dev/null 2>&1 || { echo MISSING; exit 0; }; " +
-            "exec nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,name --format=csv,noheader,nounits"]
+        command: ["bash", Quickshell.shellPath("scripts/gpu-stats.sh")]
         environment: ({ LC_ALL: "C" })
         stdout: StdioCollector { onStreamFinished: root._parseGpu(this.text) }
         onExited: exitCode => { if (exitCode !== 0) root._noteGpuFail(exitCode === 127); }

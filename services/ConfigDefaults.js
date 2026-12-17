@@ -3,7 +3,7 @@
 // Single source of truth for persisted setting defaults.
 
 var values = {
-    schemaVersion: 7,
+    schemaVersion: 8,
 
     // ── Dimensions ─────────────────────────────────────────────
     uiScale: 1.0,
@@ -57,7 +57,7 @@ var values = {
     // ── Bar content ────────────────────────────────────────────
     layoutLeft: ["settings", "tags", "tray"],
     layoutCenter: ["launcher", "window", "spotify"],
-    layoutRight: ["monitor", "status", "notifications"],
+    layoutRight: ["monitor", "status", "powerProfile", "notifications"],
     monitorItems: ["cpu", "ram", "gpu"],
     statusItems: ["clipboard", "layout", "volume", "network", "clock"],
     connectIslandItems: false,
@@ -96,6 +96,14 @@ var values = {
         { label: "RO", xkb: "Romanian" },
         { label: "RU", xkb: "Russian" }
     ],
+
+    // ── Tablet / 2-in-1 / Touch ────────────────────────────────
+    autoRotate: false,
+    rotationOutput: "",
+    touchEnabled: true,
+    touchMouseEmulation: true,
+    touchMonitor: "",
+    oskAutoShow: true,
 
     // ── Backends ───────────────────────────────────────────────
     liveAudio: true,
@@ -242,6 +250,17 @@ function migrate(adapter) {
     if (ver < 7) {
         var curCustom = toPlain(adapter.customThemes || []);
         adapter.customThemes = Array.isArray(curCustom) ? curCustom : [];
+    }
+
+    // 7) v8: Add powerProfile island before notifications once on upgrade (auto-hides without PPD/TLP).
+    if (ver < 8) {
+        if (!hasIsland(adapter, "powerProfile")) {
+            var r = toPlain(adapter.layoutRight || []);
+            var nAt = r.indexOf("notifications");
+            if (nAt >= 0) r.splice(nAt, 0, "powerProfile");
+            else r.push("powerProfile");
+            adapter.layoutRight = r;
+        }
         adapter.schemaVersion = values.schemaVersion;
     }
 

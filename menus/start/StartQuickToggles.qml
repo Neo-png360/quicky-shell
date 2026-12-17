@@ -3,10 +3,11 @@ import QtQuick.Layouts
 import "../../services"
 import "../../components"
 
-// Compact quick-toggle row for StartHomePage: Wi-Fi toggle (or Ethernet status) & Bluetooth toggle.
-RowLayout {
+// Compact 2x2 quick-toggle grid for StartHomePage: Wi-Fi/Ethernet, Bluetooth, Auto-Rotate & Keyboard.
+GridLayout {
     id: root
 
+    property string screenName: ""
     signal openNetwork()
 
     component QuickTile: Rectangle {
@@ -70,7 +71,9 @@ RowLayout {
     }
 
     Layout.fillWidth: true
-    spacing: Theme.menuSpacing
+    columns: 2
+    columnSpacing: Theme.menuSpacing
+    rowSpacing: Theme.menuSpacing
 
     QuickTile {
         enabled: NetworkService.wiredConnected || !NetworkService.busy
@@ -102,5 +105,23 @@ RowLayout {
                 : "On"
         on: BluetoothService.available && !BluetoothService.blocked && BluetoothService.enabled
         onClicked: BluetoothService.toggle()
+    }
+
+    QuickTile {
+        enabled: RotationService.available || RotationService.enabled
+        icon: RotationService.enabled ? "rotate" : "rotate-lock"
+        label: "Auto-Rotate"
+        detail: RotationService.statusText
+        on: RotationService.enabled
+        onClicked: RotationService.toggle()
+    }
+
+    QuickTile {
+        icon: "keyboard"
+        label: "Keyboard"
+        detail: KeyboardService.visible ? "On"
+              : KeyboardService.backend === "none" ? "No wtype" : "Off"
+        on: KeyboardService.visible
+        onClicked: KeyboardService.toggle(root.screenName)
     }
 }

@@ -32,3 +32,7 @@ singleton WidgetService 1.0 WidgetService.qml
 singleton DockService 1.0 DockService.qml
 singleton CursorService 1.0 CursorService.qml
 singleton UsbService 1.0 UsbService.qml
+singleton TouchService 1.0 TouchService.qml
+singleton RotationService 1.0 RotationService.qml
+singleton KeyboardBacklightService 1.0 KeyboardBacklightService.qml
+singleton KeyboardService 1.0 KeyboardService.qml

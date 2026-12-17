@@ -20,6 +20,7 @@ menus/                     DropdownPopup-rooted panels; menus/settings/, menus/s
                            menus/clipboard/, menus/calendar/, menus/spotify/, menus/volume/,
                            menus/notifications/, menus/tray/
 dock/                      Bottom App Dock (DockLayer, DockWindow, DockItem)
+keyboard/                  Built-in virtual on-screen keyboard (KeyboardLayer, KeyboardWindow, KeyboardKey, KeyboardLayouts.js)
 osd/                       click-through overlay layer windows (LevelOsd: volume/brightness meter)
 notifications/             notification popup window + cards (NotificationService)
 widgets/                   draggable desktop / background widgets on WlrLayer.Bottom (WidgetService)
@@ -135,9 +136,12 @@ Bar island `modules/NotificationButton.qml` (id `notifications`) opens `menus/No
 `model items count hasItems` · `labelFor(item) subtitleFor(item) needsAttention(item) contains(item)`.
 Island `modules/TrayGroup.qml` (id `tray`), tiles `modules/tray/TrayItemTile.qml`, shared lazy `menus/TrayMenu.qml`.
 
-### SystemStatsService — /proc + sysfs (`FileView`) + `nvidia-smi`
-`cpu cpuThreads cpuTemp ram ramUsedGiB ramTotalGiB gpuAvailable gpuSleeping gpuMemUsedMiB gpuMemTotalMiB gpuTemp gpuName interval`
-· `acquire(kind) release(kind)` (`cpu|ram|gpu|all`). Island `modules/MonitorGroup.qml` (id `monitor`), badges `CpuBadge RamBadge GpuBadge`, menu `menus/SystemStatsMenu.qml`.
+### SystemStatsService — /proc + sysfs (FileView) + `scripts/gpu-stats.sh` (AMD `amdgpu` & NVIDIA `nvidia-smi`)
+`cpu` (0..100) `cpuThreads cpuTemp` (°C via 1-shot sysfs `hwmon`/`thermal_zone` discovery + in-process `FileView`) `ram` (0..100) `ramUsedGiB ramTotalGiB gpuAvailable gpuSleeping gpuMemUsedMiB gpuMemTotalMiB gpuTemp gpuName interval`
+· `acquire(kind) release(kind)` (`cpu|ram|gpu|all`); it polls only while acquired, every `statsInterval` ms.
+GPU: `scripts/gpu-stats.sh` checks `/sys/bus/pci/drivers/nvidia/*/power/runtime_status` first (skipping `nvidia-smi` while suspended or unbound) and detects AMD iGPUs/dGPUs (`0x1002` / `amdgpu`) directly from `/sys/class/drm/card*/device` (`gpu_busy_percent`, VRAM/GTT memory, `hwmon` edge/junction temp, cached `lspci` name), preferring awake discrete GPUs and falling back to an awake AMD iGPU on hybrid laptops while NVIDIA sleeps.
+Badges: `modules/status/StatBadge.qml` (base, `kind`) → `CpuBadge RamBadge GpuBadge` (ids `cpu ram gpu`),
+menu `menus/SystemStatsMenu.qml` (menu name `monitor`, aliases `cpu ram gpu`).
 
 ### BluetoothService — BlueZ over DBus (`Quickshell.Bluetooth`) + `scripts/bt-helper.sh`
 `available enabled blocked discovering busyAddress adapter devices connectedDevices connected connectedName`
@@ -151,11 +155,15 @@ Always stops HCI inquiry discovery before pairing or connecting, runs `scripts/b
 `live actions:[{id,label,icon,confirm}]` (ids `lock suspend logout reboot shutdown`) · `run(id) commandFor(id)`. Exposed via `menus/PowerOverlay.qml` (`Super+P` or Start Menu power button).
 
 ### PowerProfileService — TLP (`tlpctl` / `tlp-pd`) with `powerprofilesctl` fallback
-`available profile profiles degraded backend shortLabels` · `setMenuOpen(open) set(id) cycle() refresh()`.
+`available` (false → UI hidden; CLI/daemon missing) `profile profiles:[ids low→high] degraded backend:("TLP"|"PPD"|"") shortLabels labels descriptions icons label icon`
+· `setMenuOpen(open) set(id) cycle() refresh()`. Ids: `power-saver balanced performance` (`labels`: `"Power Efficient"`, `"Balanced"`, `"Performance"`). Prefers `tlpctl list/set` (`tlp-pd`),
+falling back to `powerprofilesctl`; polls every 15 s only while `BatteryMenu` or `PowerProfileMenu` is open, `set` is
+optimistic and re-reads 700 ms later. Island `modules/PowerProfileIsland.qml` (id `powerProfile`, placed before `notifications` in `layoutRight`, auto-hides when unavailable; right-click or scroll cycles), menu `menus/PowerProfileMenu.qml` (menu name `powerProfile`). IPC: `quicky ipc call bar setPowerProfile <id>` / `cyclePowerProfile` / `toggleMenu powerProfile`.
 
 ### CursorService — XCursor discovery & MangoWM pointer sync (`scripts/sync-cursor.sh`)
 `themes` (`[{ id, label }]`) `loading currentTheme cursorSize middleClickScroll syncKey` · `ensureLoaded() refresh() setTheme(id) setSize(px) setMiddleClickScroll(on)`.
 Writes `~/.config/mango/cfg/quicky-cursor.conf` (`cursor_theme`, `cursor_size`, plus `disable_middle_paste=1`, `mouse_scroll_method=4`, `mouse_scroll_button=274` when `middleClickScroll` is enabled), syncs `~/.icons/default/index.theme`, GTK 3/4 `settings.ini`, and `gsettings`, and reloads MangoWM. UI lives in `menus/start/StartCursorSection.qml` (between `Theme` and `Widgets` in `StartThemePage.qml`).
+
 
 ### Additional Helper Singletons
 - `CavaService`: refcounted (`acquire()` / `release()`) live audio visualizer stream (`scripts/cava-stream.sh`).
@@ -171,8 +179,15 @@ Writes `~/.config/mango/cfg/quicky-cursor.conf` (`cursor_theme`, `cursor_size`, 
 - `WidgetService` (+ `services/WidgetLayout.js`): normalized `[0..1]` per-screen coordinates and scales.
 
 ### DockService & Bottom App Dock (`dock/`)
-- `DockService`: persisted `dockMode` (`"off" | "start" | "always"`), `dockApps`, `dockIconSize`.
+- `DockService`: persisted `dockMode` (`"off" | "start" | "always"`), `dockApps`, `dockIconSize`; `shownOnScreen(screenName)` returns `false` while `KeyboardService` is visible on that screen.
 - `dock/{DockLayer,DockWindow,DockItem}.qml` + `menus/start/StartDockPage.qml`.
+
+### Tablet-Laptop / 2-in-1 Services & Virtual Keyboard (`keyboard/`)
+- `TouchService` (+ `scripts/detect-touch.sh`, `scripts/sync-mango-tablet.sh`): rootless detection of touchscreens (`/sys/class/input` bitmasks + `mmsg get all-devices`), IIO accelerometers, convertible DMI chassis (`30–32`), internal panel (`eDP-*`/`LVDS-*`/`DSI-*`), and helper binaries (`monitor-sensor`, `wlr-randr`, `wtype`, `ydotool`). When a touchscreen or convertible is present, atomically syncs `touch_enable`, `touch_enable_mouse_emulation`, `device_rule=type:touch,monitor:<output>`, and `switchbind=tablet_on/tablet_off` into `~/.config/mango/cfg/quicky-tablet.conf`. Exposes `probed hasTouchscreen touchDevices primaryDevice hasAccelerometer isConvertible tabletMode internalOutput targetOutput enabled mouseEmulation synced statusText` · `refresh() setTabletMode(on) toggleTabletMode() setTouchEnabled(on) setMouseEmulation(on) setTargetOutput(name) syncMango()`.
+- `RotationService`: accelerometer auto-rotation via `monitor-sensor --accel` (`iio-sensor-proxy`) and `wlr-randr --output <out> --transform <normal|90|180|270>` (watcher runs strictly while `enabled` is true; 250 ms debounce; backoff on exit). Exposes `enabled orientation outputName sensorAvailable randrAvailable available manualAvailable statusText` · `normalizeOrientation(raw) setEnabled(on) toggle() setOrientation(raw) reset()`.
+- `KeyboardBacklightService`: keyboard LED backlight control via `brightnessctl` (`leds` class, `*kbd_backlight*`) and sysfs `FileView`. Handles both stepped (`max <= 10`, e.g. 0–3) and continuous backlights; allows `0` (off). Exposes `available level(0..1) rawValue maxBrightness device stepped` · `setRaw(n) setLevel(v) changeLevel(delta) toggle() refresh()`. Also rendered in `menus/start/StartBrightnessSliders.qml`, `menus/BrightnessMenu.qml`, and `osd/LevelOsd.qml` (`kind === "kbd-backlight"`).
+- `KeyboardService` & `keyboard/{KeyboardLayer,KeyboardWindow,KeyboardKey,KeyboardLayouts.js}`: built-in themed virtual on-screen keyboard lazily mounted in `shell.qml` only while `visible`. Renders on `WlrLayer.Overlay` with `WlrKeyboardFocus.None` so tapping keys never steals focus from the active app or `DropdownPopup`; adapts between landscape (5-row laptop layout with number row, modifiers, arrows) and portrait (compact layout), plus a symbols/F-keys layer, press-and-hold auto-repeat, and double-tap Shift → CapsLock. Injects keys via `wtype` (preferred, using MangoWM's `wlr_virtual_keyboard_manager_v1`), `ydotool type` fallback, or direct insertion into a registered Quicky `TextInput` (`SearchField`, `SettingsTextField`, `ThemeSaveBox`) when neither tool is installed. Opens manually (Start Menu `Keyboard` tile / IPC) or automatically when tapping a shell text input with touch/stylus (or in tablet mode, governed by `oskAutoShow`).
+- IPC (`bar/BarIpc.qml`): `kbdBacklightUp`, `kbdBacklightDown`, `toggleKbdBacklight`, `toggleAutoRotate`, `setOrientation <name>`, `toggleKeyboard`, `showKeyboard`, `hideKeyboard`, `setTabletMode <on|off|toggle>`.
 
 ---
 
@@ -183,6 +198,7 @@ Writes `~/.config/mango/cfg/quicky-cursor.conf` (`cursor_theme`, `cursor_size`, 
 - `DropdownPopup` — full-screen transparent overlay `PanelWindow` (`panelWidth`, `topOffset`, `align`, `centerX`, `centered`, `dropFromTop`, `dim`, `handlesTab`, `footer`, `showFooter`). `StartMenu` sets `dropFromTop: true` so it slides down from the top bar.
 - `ScreenClickCatcher` — lightweight overlay `PanelWindow` on non-active monitors that calls `PopupService.close()` on click when a popup is open on another screen.
 - `LazyMenu`, `StyledText`, `MenuButton`, `MenuCard`, `MenuBanner`, `CircleIconButton`, `ThemedSlider` / `SliderRow`, `ThemedSwitch` / `SwitchRow`, `SectionHeader`, `SectionBar`, `TabStrip`, `FrostSheen`, `menus/volume/AudioStreamSection`.
+- Menu names in use: `start settings launcher spotify clipboard layout volume brightness network bluetooth battery monitor calendar powerProfile notifications powerOverlay tray`.
 
 ## Module contract
 ```qml
@@ -203,4 +219,4 @@ IslandContainer {
 ```
 
 ## Icon names (must exist in every pack; keep `Theme.iconNames` in sync)
-`settings apps search spotify prev play pause next speaker speaker-low speaker-mute mic mic-mute brightness wifi wifi-low wifi-off ethernet bluetooth bluetooth-off battery-full battery-half battery-low battery-charging cpu ram gpu clipboard keyboard calendar power lock reboot logout suspend chevron-left chevron-right check refresh close bell dashboard dock monitor paintbrush cursor weather-sun weather-moon weather-partly weather-cloud weather-fog weather-rain weather-snow weather-storm`
+`settings apps search spotify prev play pause next speaker speaker-low speaker-mute mic mic-mute brightness wifi wifi-low wifi-off ethernet bluetooth bluetooth-off battery-full battery-half battery-low battery-charging cpu ram gpu clipboard keyboard kbd-backlight rotate rotate-lock calendar power power-saver power-balanced power-performance lock reboot logout suspend chevron-left chevron-right check refresh close bell dashboard dock monitor paintbrush cursor weather-sun weather-moon weather-partly weather-cloud weather-fog weather-rain weather-snow weather-storm`

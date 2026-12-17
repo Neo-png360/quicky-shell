@@ -100,12 +100,25 @@ ColumnLayout {
                     font.weight: Theme.fontWeight
                     onTextChanged: if (ThemePresets.lastError !== "") ThemePresets.clearError()
                     onAccepted: root.commit()
+                    onActiveFocusChanged: {
+                        if (activeFocus) {
+                            KeyboardService.registerInput(nameInput);
+                            KeyboardService.requestShow("", false);
+                        } else {
+                            KeyboardService.unregisterInput(nameInput);
+                        }
+                    }
+                    Component.onDestruction: KeyboardService.unregisterInput(nameInput)
                     Keys.onEscapePressed: event => {
                         root.expanded = false;
                         nameInput.text = "";
                         ThemePresets.clearError();
                         event.accepted = true;
                     }
+                }
+                TapHandler {
+                    acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
+                    onTapped: { nameInput.forceActiveFocus(); KeyboardService.requestShow("", true); }
                 }
 
                 StyledText {

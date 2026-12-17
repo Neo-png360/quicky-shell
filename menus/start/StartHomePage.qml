@@ -118,8 +118,9 @@ ColumnLayout {
         screenName: root.screenName
     }
 
-    // ── Row 3: Compact Wi-Fi/Ethernet + Bluetooth toggles ───────
+    // ── Row 3: Compact 2x2 quick-toggle grid ────────────────────
     StartQuickToggles {
+        screenName: root.screenName
         onOpenNetwork: root.openTab("wifi")
     }
 
@@ -187,6 +188,9 @@ ColumnLayout {
         }
     }
 
-    // ── Row 5: Bottom CPU / RAM / GPU stat cards ────────────────
+    // ── Row 5: Side-by-side Brightness & Keyboard Backlight ─────
+    StartBrightnessSliders {}
+
+    // ── Row 6: Bottom CPU / RAM / GPU stat cards ────────────────
     StartStatsRow { active: root.active }
 }

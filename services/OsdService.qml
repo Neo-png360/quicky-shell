@@ -10,7 +10,7 @@ Singleton {
     id: root
 
     readonly property bool active: _kind !== ""
-    readonly property string kind: _kind                   // "" | "volume" | "brightness"
+    readonly property string kind: _kind                   // "" | "volume" | "brightness" | "kbd-backlight"
     readonly property string screenName: _screen
     readonly property int hideAfter: 1500
 

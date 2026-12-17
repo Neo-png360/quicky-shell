@@ -150,4 +150,6 @@ ColumnLayout {
     }
 
     ConfigShareCard {}
+
+    TabletSection {}
 }

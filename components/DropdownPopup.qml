@@ -34,8 +34,10 @@ PanelWindow {
     readonly property string menuId: menuName !== "" ? PopupService.makeId(menuName, screenName) : ""
     readonly property bool isOpen: PopupService.isOpen(menuId)
     readonly property real barBottom: Theme.barOuterHeight
-    readonly property bool _dockCutout: popup.isOpen && !popup.dim && popup.screenName !== ""
-                                        && DockService.shownOnScreen(popup.screenName)
+    readonly property bool _kbdCutout: popup.isOpen && popup.screenName !== "" && KeyboardService.shownOnScreen(popup.screenName) && KeyboardService.panelHeight > 0
+    readonly property bool _dockCutout: popup.isOpen && !popup.dim && !popup._kbdCutout && popup.screenName !== "" && DockService.shownOnScreen(popup.screenName)
+    readonly property var _bot: popup._kbdCutout ? ({ w: KeyboardService.panelWidth, h: KeyboardService.panelHeight, m: KeyboardService.bottomMargin })
+        : popup._dockCutout ? ({ w: DockService.pillWidth, h: DockService.pillHeight, m: DockService.bottomMargin }) : null
 
     function toggle() { if (menuId !== "") PopupService.toggle(menuId); }
     function open() { if (menuId !== "") PopupService.open(menuId); }
@@ -71,10 +73,10 @@ PanelWindow {
     mask: Region {
         item: popup.isOpen ? catcher : null
         Region {
-            x: popup._dockCutout ? Math.round((popup.width - DockService.pillWidth) / 2) - 4 : 0
-            y: popup._dockCutout ? Math.max(0, Math.round(popup.height - DockService.bottomMargin - DockService.pillHeight) - 4) : 0
-            width: popup._dockCutout ? DockService.pillWidth + 8 : 0
-            height: popup._dockCutout ? DockService.pillHeight + 8 : 0
+            x: popup._bot ? Math.round((popup.width - popup._bot.w) / 2) - 4 : 0
+            y: popup._bot ? Math.max(0, Math.round(popup.height - popup._bot.m - popup._bot.h) - 4) : 0
+            width: popup._bot ? popup._bot.w + 8 : 0
+            height: popup._bot ? popup._bot.h + 8 : 0
             intersection: Intersection.Subtract
         }
     }
@@ -131,7 +133,7 @@ PanelWindow {
 
         readonly property int footerPad: Math.round(Theme.menuPadding * 0.7)
         readonly property real naturalHeight: column.implicitHeight + Theme.menuPadding * 2
-        readonly property real bottomPad: popup._dockCutout ? DockService.reservedBottom : Theme.menuGap * 2
+        readonly property real bottomPad: popup._kbdCutout ? KeyboardService.reservedBottom : popup._dockCutout ? DockService.reservedBottom : Theme.menuGap * 2
         readonly property real footerNatural: popup.showFooter && footerCol.implicitHeight > 0
             ? footerCol.implicitHeight + footerPad * 2 : 0
         readonly property real availH: popup.height > 0 ? Math.max(0, popup.height - y - bottomPad) : naturalHeight + footerNatural + Theme.menuSpacing

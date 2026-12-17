@@ -88,8 +88,10 @@ Item {
     MouseArea {
         id: mouse
         anchors.fill: parent
+        anchors.topMargin: TouchService.hasTouchscreen ? -4 : 0
+        anchors.bottomMargin: TouchService.hasTouchscreen ? -4 : 0
         enabled: root.enabled
-        hoverEnabled: true
+        hoverEnabled: !TouchService.tabletMode
         cursorShape: Qt.PointingHandCursor
         preventStealing: true
 

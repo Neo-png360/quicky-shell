@@ -241,9 +241,12 @@ DEPS=(
   "alt|-|pulseaudio-bluetooth|Bluetooth audio module on native PulseAudio"
   "net_nm|nmcli|networkmanager|Wi-Fi + Ethernet daemon (auto-selected when no Wi-Fi daemon is active)"
   "net_iwd|iwctl|iwd|Wi-Fi daemon alongside systemd-networkd / dhcpcd"
-  "lap|powerprofilesctl|power-profiles-daemon|laptop power profiles (Power Saver / Balanced / Performance)"
-  "lap|brightnessctl|brightnessctl|screen brightness badge/menu (laptops)"
+  "lap|powerprofilesctl|power-profiles-daemon|laptop power profiles (Power Efficient / Balanced / Performance)"
+  "lap|brightnessctl|brightnessctl|screen & keyboard backlight control (laptops)"
   "lap|upower|upower|laptop battery badge (UPower daemon over DBus)"
+  "lap|monitor-sensor|iio-sensor-proxy|screen auto-rotation on 2-in-1 laptops / tablets (accelerometer)"
+  "lap|wlr-randr|wlr-randr|apply screen rotation transforms on MangoWM (2-in-1 auto-rotate)"
+  "lap|wtype|wtype|virtual on-screen keyboard typing backend on Wayland (2-in-1 / touch)"
   "nv|nvidia-smi|nvidia-utils|GPU usage badge (NVIDIA)"
   "opt|wl-paste|wl-clipboard|RAM-only clipboard manager + screenshot copy (text + images)"
   "opt|notify-send|libnotify|screenshot notifications + \"Send a test notification\" button"
@@ -1365,7 +1368,7 @@ if existed and ver < 4:
         data["schemaVersion"] = 4
         changed = True
 elif not existed:
-    data["schemaVersion"] = 7
+    data["schemaVersion"] = 8
     data["liveNetwork"] = True
     if is_laptop:
         data["statusItems"] = ["clipboard", "layout", "volume", "brightness", "network", "battery", "clock"]

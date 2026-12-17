@@ -18,6 +18,7 @@ Singleton {
         "spotify": "SpotifyWidget.qml",
         "monitor": "MonitorGroup.qml",
         "status": "SystemStatusGroup.qml",
+        "powerProfile": "PowerProfileIsland.qml",
         "notifications": "NotificationButton.qml"
     })
 

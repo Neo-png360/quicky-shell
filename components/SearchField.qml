@@ -36,6 +36,10 @@ Rectangle {
         cursorShape: Qt.IBeamCursor
         onPressed: event => { input.forceActiveFocus(); event.accepted = false; }
     }
+    TapHandler {
+        acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
+        onTapped: { input.forceActiveFocus(); KeyboardService.requestShow("", true); }
+    }
 
     ThemedIcon {
         id: glyph
@@ -65,6 +69,11 @@ Rectangle {
         font.pixelSize: Theme.menuFontSize
         font.weight: Theme.fontWeight
 
+        onActiveFocusChanged: {
+            if (activeFocus) KeyboardService.registerInput(input);
+            else KeyboardService.unregisterInput(input);
+        }
+        Component.onDestruction: KeyboardService.unregisterInput(input)
         Keys.onUpPressed: root.moveUp()
         Keys.onDownPressed: root.moveDown()
         Keys.onReturnPressed: root.accepted()

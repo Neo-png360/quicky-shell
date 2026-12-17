@@ -9,10 +9,12 @@ DropdownPopup {
 
     panelWidth: Math.round(300 * Theme.fontScale)
 
-    Component.onCompleted: if (root.isOpen) BrightnessService.refresh()
+    Component.onCompleted: if (root.isOpen) { BrightnessService.refresh(); KeyboardBacklightService.refresh(); }
     onIsOpenChanged: {
-        if (isOpen)
+        if (isOpen) {
             BrightnessService.refresh();
+            KeyboardBacklightService.refresh();
+        }
     }
 
     // ── 1. Top Brightness Banner (Badge fill) ───────────────────
@@ -49,6 +51,33 @@ DropdownPopup {
             dim: true
             wrapMode: Text.WordWrap
             font.pixelSize: Theme.menuFontSizeSmall
+        }
+    }
+
+    // ── 3. Keyboard Backlight Card (shown when LED exists) ──────
+    MenuCard {
+        visible: KeyboardBacklightService.available
+        spacing: Math.round(Theme.menuSpacing * 0.85)
+
+        SectionHeader { text: "Keyboard" }
+
+        SliderRow {
+            Layout.fillWidth: true
+            label: "Backlight"
+            from: 0
+            to: KeyboardBacklightService.stepped ? KeyboardBacklightService.maxBrightness : 100
+            stepSize: 1
+            wheelEnabled: true
+            value: KeyboardBacklightService.stepped
+                ? KeyboardBacklightService.rawValue
+                : KeyboardBacklightService.level * 100
+            formatter: v => Math.round(v) === 0 ? "Off"
+                : Math.round((KeyboardBacklightService.stepped
+                    ? v / Math.max(1, KeyboardBacklightService.maxBrightness) : v / 100) * 100) + "%"
+            onMoved: v => {
+                if (KeyboardBacklightService.stepped) KeyboardBacklightService.setRaw(v);
+                else KeyboardBacklightService.setLevel(v / 100);
+            }
         }
     }
 }

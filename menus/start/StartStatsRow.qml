@@ -101,9 +101,10 @@ RowLayout {
              : SystemStatsService.gpuSleeping ? "off"
              : Math.round(SystemStatsService.gpu) + "%"
         detail: !root.active ? "—"
-              : !SystemStatsService.gpuAvailable ? "No NVIDIA"
+              : !SystemStatsService.gpuAvailable ? "No GPU"
               : SystemStatsService.gpuSleeping ? "Sleeping"
-              : SystemStatsService.gpuTemp + " °C"
+              : SystemStatsService.gpuTemp > 0 ? SystemStatsService.gpuTemp + " °C"
+              : SystemStatsService.gpuMemTotalMiB > 0 ? SystemStatsService.gpuMemUsedMiB + " MiB" : "—"
         fraction: root.active && SystemStatsService.gpuAvailable && !SystemStatsService.gpuSleeping
                 ? SystemStatsService.gpu / 100 : 0
     }

@@ -140,11 +140,13 @@ DropdownPopup {
                  : SystemStatsService.gpuSleeping ? "off"
                  : Math.round(SystemStatsService.gpu) + "%"
             detail: !root.visible ? ""
-                  : !SystemStatsService.gpuAvailable ? "nvidia-smi not found (install nvidia-utils)"
-                  : SystemStatsService.gpuSleeping ? "NVIDIA GPU is powered down — not polled, saves battery"
+                  : !SystemStatsService.gpuAvailable ? "No supported GPU found (AMD amdgpu or NVIDIA nvidia-utils)"
+                  : SystemStatsService.gpuSleeping ? "GPU is powered down — not polled, saves battery"
                   : [SystemStatsService.gpuName,
-                     SystemStatsService.gpuMemUsedMiB + " / " + SystemStatsService.gpuMemTotalMiB + " MiB",
-                     SystemStatsService.gpuTemp + " °C"].filter(s => s !== "").join(" · ")
+                     SystemStatsService.gpuMemTotalMiB > 0
+                         ? SystemStatsService.gpuMemUsedMiB + " / " + SystemStatsService.gpuMemTotalMiB + " MiB" : "",
+                     SystemStatsService.gpuTemp > 0 ? SystemStatsService.gpuTemp + " °C" : ""]
+                    .filter(s => s !== "").join(" · ")
             fraction: root.visible ? SystemStatsService.gpu / 100 : 0
         }
     }

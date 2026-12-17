@@ -71,6 +71,10 @@ DropdownPopup {
             root._statsHolding = statsOn;
             if (statsOn) SystemStatsService.acquire("all"); else SystemStatsService.release("all");
         }
+        if (open && root.activeTab === "home") {
+            BrightnessService.refresh();
+            KeyboardBacklightService.refresh();
+        }
         if (open && root.activeTab === "theme") ThemePresets.reload();
         if (open && root.activeTab !== "home") root.focusPanel();
     }
