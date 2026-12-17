@@ -154,16 +154,11 @@ Always stops HCI inquiry discovery before pairing or connecting, runs `scripts/b
 ### PowerService — dry-run unless `livePower`
 `live actions:[{id,label,icon,confirm}]` (ids `lock suspend logout reboot shutdown`) · `run(id) commandFor(id)`. Exposed via `menus/PowerOverlay.qml` (`Super+P` or Start Menu power button).
 
-<<<<<<< HEAD
-### PowerProfileService — TLP (`tlpctl` / `tlp-pd`) with `powerprofilesctl` fallback
+### PowerProfileService — TLP (`tlpctl` / `tlp-pd`) with `powerprofilesctl` & `busctl` fallback
 `available` (false → UI hidden; CLI/daemon missing) `profile profiles:[ids low→high] degraded backend:("TLP"|"PPD"|"") shortLabels labels descriptions icons label icon`
 · `setMenuOpen(open) set(id) cycle() refresh()`. Ids: `power-saver balanced performance` (`labels`: `"Power Efficient"`, `"Balanced"`, `"Performance"`). Prefers `tlpctl list/set` (`tlp-pd`),
-falling back to `powerprofilesctl`; polls every 15 s only while `BatteryMenu` or `PowerProfileMenu` is open, `set` is
+falling back to `powerprofilesctl` and then `busctl` (systemd D-Bus, works without Python); polls every 15 s only while `BatteryMenu` or `PowerProfileMenu` is open, `set` is
 optimistic and re-reads 700 ms later. Island `modules/PowerProfileIsland.qml` (id `powerProfile`, placed before `notifications` in `layoutRight`, auto-hides when unavailable; right-click or scroll cycles), menu `menus/PowerProfileMenu.qml` (menu name `powerProfile`). IPC: `quicky ipc call bar setPowerProfile <id>` / `cyclePowerProfile` / `toggleMenu powerProfile`.
-=======
-### PowerProfileService — TLP (`tlpctl` / `tlp-pd`) with `powerprofilesctl` & `busctl` fallback
-`available profile profiles degraded backend shortLabels` · `setMenuOpen(open) set(id) cycle() refresh()`.
->>>>>>> 979efd7 (fix(power): add busctl D-Bus fallback for power-profiles-daemon)
 
 ### CursorService — XCursor discovery & MangoWM pointer sync (`scripts/sync-cursor.sh`)
 `themes` (`[{ id, label }]`) `loading currentTheme cursorSize middleClickScroll syncKey` · `ensureLoaded() refresh() setTheme(id) setSize(px) setMiddleClickScroll(on)`.
