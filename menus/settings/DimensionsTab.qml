@@ -14,6 +14,31 @@ ColumnLayout {
 
     MenuCard {
         SectionHeader {
+            text: "Scale"
+        }
+
+        SliderRow {
+            label: "Global scale"
+            from: 0.6
+            to: 1.8
+            stepSize: 0.05
+            formatter: v => Math.round(v * 100) + "% (" + v.toFixed(2) + "×)"
+            value: tab.o.uiScale
+            // Apply on release so the settings window does not resize under the pointer/finger.
+            onReleased: v => ConfigService.set("uiScale", Math.round(v * 100) / 100)
+        }
+
+        StyledText {
+            dim: true
+            text: "Scales the bar, menus, icons, dock, OSD, notifications, and widgets together."
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.menuFontSizeSmall
+            Layout.fillWidth: true
+        }
+    }
+
+    MenuCard {
+        SectionHeader {
             text: "Bar"
         }
 

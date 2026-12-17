@@ -6,6 +6,7 @@ var values = {
     schemaVersion: 7,
 
     // ── Dimensions ─────────────────────────────────────────────
+    uiScale: 1.0,
     barHeight: 34,
     barMargin: 4,
     islandSpacing: 6,

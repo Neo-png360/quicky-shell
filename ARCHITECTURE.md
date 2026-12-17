@@ -52,8 +52,8 @@ From `modules/status/` and `menus/settings/` use `"../../services"` etc.
 > generation for that folder: **every new service must be added to `services/qmldir`.**
 
 ### Theme (derived tokens — visual code reads only this)
-Geometry: `barHeight edgeMargin islandSpacing islandPadding islandRadius barItemRadius badgeHeight badgeRadius tagRoundness(0..1) badgeSpacing badgePadding iconSize borderWidth thinBorderWidth connectIslandItems`.
-(`islandRadius` and `menuRadius` support `0 px` for true square corners; `barItemRadius` styles top-bar pills independently of inner popup `badgeRadius`.)
+Geometry: `scale(0.5..2.0, from uiScale) barHeight edgeMargin islandSpacing islandPadding islandRadius barItemRadius badgeHeight badgeRadius tagRoundness(0..1) badgeSpacing badgePadding iconSize borderWidth thinBorderWidth connectIslandItems`.
+(`scale` multiplies all bar, menu, radius, gap, dock, OSD, notification, and widget dimensions together via `barHeight` and `fontScale = _rawFontScale * scale`, while keeping `fontSize` bound to `badgeHeight * _rawFontScale` to avoid double-scaling. `islandRadius` and `menuRadius` support `0 px` for true square corners; `barItemRadius` styles top-bar pills independently of inner popup `badgeRadius`.)
 Type: `fontFamily fontScale fontWeight fontSize menuFontSize menuFontSizeSmall menuFontSizeLarge menuFontSizeHuge`,
 `requestedFont` (= `fontFamily` setting) and `fontUsable`. A font is used only if `FontService.usable()` lists it and a
 `FontMetrics` probe finds sane sizes (line height, cap height, letter width at 100 px); otherwise `fontFamily` is the default font.

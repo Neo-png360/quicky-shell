@@ -11,23 +11,29 @@ Singleton {
 
     readonly property var o: ConfigService.options
 
-    // ── Bar geometry (scales with barHeight) ────────────────────
-    readonly property int barHeight: Math.max(30, Math.min(42, o.barHeight))
-    readonly property int edgeMargin: Math.max(0, Math.min(18, o.barMargin))
+    readonly property real scale: {
+        const s = Number(o.uiScale);
+        return Math.max(0.5, Math.min(2.0, isFinite(s) && s > 0 ? s : 1.0));
+    }
+
+    // ── Bar geometry (scales with scale × barHeight) ────────────
+    readonly property int barHeight: Math.round(Math.max(30, Math.min(42, o.barHeight)) * scale)
+    readonly property int edgeMargin: Math.round(Math.max(0, Math.min(18, o.barMargin)) * scale)
     readonly property int barOuterHeight: barHeight + edgeMargin * 2
-    readonly property int islandSpacing: Math.max(0, o.islandSpacing)
+    readonly property int islandSpacing: Math.round(Math.max(0, o.islandSpacing) * scale)
     readonly property int sliderThickness: Math.max(6, Math.min(24, o.sliderThickness))
-    readonly property int islandPadding: Math.max(3, Math.round(barHeight * 0.11))
+    readonly property int islandPadding: Math.max(2, Math.round(barHeight * 0.11))
     readonly property int badgeHeight: barHeight - 2 * islandPadding
     readonly property int badgeRadiusMax: 15
-    readonly property int barItemRadius: Math.max(0, Math.min(o.barItemRadius, badgeRadiusMax, Math.floor(badgeHeight / 2)))
-    readonly property int badgeRadius: Math.max(0, Math.min(o.badgeRadius, badgeRadiusMax, Math.floor(badgeHeight / 2)))
-    readonly property int islandRadius: Math.max(0, Math.min(o.islandRadius, Math.floor(barHeight / 2)))
+    readonly property int _badgeRadiusMaxPx: Math.max(1, Math.round(badgeRadiusMax * scale))
+    readonly property int barItemRadius: Math.max(0, Math.min(Math.round(o.barItemRadius * scale), _badgeRadiusMaxPx, Math.floor(badgeHeight / 2)))
+    readonly property int badgeRadius: Math.max(0, Math.min(Math.round(o.badgeRadius * scale), _badgeRadiusMaxPx, Math.floor(badgeHeight / 2)))
+    readonly property int islandRadius: Math.max(0, Math.min(Math.round(o.islandRadius * scale), Math.floor(barHeight / 2)))
     readonly property real tagRoundness: Math.max(0, Math.min(100, o.tagRoundness)) / 100
-    readonly property int badgeSpacing: Math.max(3, Math.round(barHeight * 0.08))
-    readonly property int badgePadding: Math.max(4, Math.round(badgeHeight * 0.28))
+    readonly property int badgeSpacing: Math.max(2, Math.round(barHeight * 0.08))
+    readonly property int badgePadding: Math.max(3, Math.round(badgeHeight * 0.28))
     readonly property int iconSize: Math.round(badgeHeight * 0.66)
-    readonly property int borderWidth: Math.max(0, o.borderWidth)
+    readonly property int borderWidth: o.borderWidth > 0 ? Math.max(1, Math.round(o.borderWidth * scale)) : 0
     readonly property int thinBorderWidth: Math.min(1, borderWidth)
 
     // ── Typography ──────────────────────────────────────────────
@@ -58,9 +64,10 @@ Singleton {
         font.pixelSize: root._isDefaultFont ? 12 : 100
     }
 
-    readonly property real fontScale: Math.max(0.5, o.fontScale)
+    readonly property real _rawFontScale: Math.max(0.5, Number(o.fontScale) || 1.0)
+    readonly property real fontScale: _rawFontScale * scale
     readonly property int fontWeight: Font.Bold
-    readonly property int fontSize: Math.max(8, Math.round(badgeHeight * 0.5 * fontScale))
+    readonly property int fontSize: Math.max(8, Math.round(badgeHeight * 0.5 * _rawFontScale))
     readonly property int menuFontSize: Math.round(13 * fontScale)
     readonly property int menuFontSizeSmall: Math.round(11 * fontScale)
     readonly property int menuFontSizeLarge: Math.round(16 * fontScale)
@@ -70,15 +77,15 @@ Singleton {
     readonly property int windowPadding: Math.max(4, Math.min(28, o.windowPadding))
     readonly property int menuPadding: Math.round(windowPadding * fontScale)
     readonly property int menuSpacing: Math.round(Math.max(2, windowPadding * (10 / 14)) * fontScale)
-    readonly property int menuRadius: Math.max(0, Math.min(40, o.islandRadius))
+    readonly property int menuRadius: Math.round(Math.max(0, Math.min(40, o.islandRadius)) * scale)
     readonly property int menuRowHeight: Math.round(34 * fontScale)
     readonly property int menuIconSize: Math.round(18 * fontScale)
     readonly property int menuWidth: Math.round(300 * fontScale)
-    readonly property int menuGap: 6
+    readonly property int menuGap: Math.max(2, Math.round(6 * scale))
 
     // ── Notifications ───────────────────────────────────────────
     readonly property int notifWidth: Math.round(Math.max(240, Math.min(640, o.notifWidth)) * fontScale)
-    readonly property int notifRadius: Math.max(0, Math.min(30, o.notifRadius))
+    readonly property int notifRadius: Math.round(Math.max(0, Math.min(30, o.notifRadius)) * scale)
     readonly property int notifMinHeight: Math.round(72 * fontScale)
 
     // ── Colors ──────────────────────────────────────────────────

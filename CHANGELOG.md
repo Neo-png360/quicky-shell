@@ -14,6 +14,15 @@ Whenever you make a change to this repository, prepend a new entry under **Unrel
 
 ## Unreleased
 
+### 2026-12-17 — Antigravity: Add global UI scale (`uiScale`) for all shell elements
+- **Summary:**
+  - Added persisted `uiScale` setting (default `1.0`, clamped `0.5..2.0`) in `services/ConfigDefaults.js` and `services/ConfigService.qml`, plus a **Global scale** slider (`60%`–`180%`, `0.05×` steps, applied on release so the settings window does not jump under the pointer) at the top of **Settings → Size** (`menus/settings/DimensionsTab.qml`).
+  - Exposed `Theme.scale` in `services/Theme.qml` and applied it across all bar geometry (`barHeight`, `edgeMargin`, `islandSpacing`, radii, `borderWidth`), menu/notification radii & gaps, and `Theme.fontScale` (`_rawFontScale * scale`) so the bar, menus, icons, sliders, dock, OSD, notifications, and widgets scale proportionally together — while keeping `Theme.fontSize` bound to `badgeHeight * _rawFontScale` (and `Theme.sliderThickness` unscaled) to prevent double-scaling.
+  - Added `quicky ipc call bar setScale <0.5..2.0>` in `bar/BarIpc.qml` and documented it in `scripts/help.sh`, `README.md`, and `ARCHITECTURE.md`.
+- **Files:** `services/{ConfigDefaults.js,ConfigService.qml,Theme.qml}`, `menus/settings/DimensionsTab.qml`, `bar/BarIpc.qml`, `scripts/help.sh`, `README.md`, `ARCHITECTURE.md`, `CHANGELOG.md`.
+- **Status:** UNVERIFIED (live MangoWM/Quickshell); verified via static audit (`< 200`-line QML check, balanced delimiters, config parity), `bash -n`, and Node scale-math unit tests.
+- **Config / Migration notes:** Adds optional `uiScale` (default `1.0`); no schema migration required.
+
 ### 2026-12-16 — Antigravity: Fix main screen "Input Not Supported" on greetd auto-login cold boot
 - **Summary:**
   - When `[initial_session]` auto-login skips the greeter, jumping straight from kernel VT1 fbcon into desktop MangoWM's high-refresh DisplayPort `monitor_rule` triggered the monitor scaler's "Input Not Supported" lock (whereas booting through the greeter's safe-EDID MangoWM first worked cleanly).

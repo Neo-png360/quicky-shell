@@ -142,6 +142,7 @@ cmd_row "volumeUp / volumeDown"  "Adjust volume by ±5% with on-screen OSD"
 cmd_row "toggleMute"             "Mute / unmute audio output with OSD"
 cmd_row "brightnessUp / Down"    "Adjust laptop backlight by ±5% with OSD"
 cmd_row "applyPreset <name>"     "Switch active color theme preset immediately"
+cmd_row "setScale <0.5..2.0>"    "Set global UI scale factor (bar, menus, dock, widgets)"
 cmd_row "clearNotifications"     "Clear notification history (also: clearClipboard)"
 
 # ── Section 3: Default MangoWM Keybinds ─────────────────────────

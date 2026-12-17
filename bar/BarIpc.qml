@@ -59,6 +59,13 @@ IpcHandler {
         ConfigService.applyPreset(name);
     }
 
+    // value: global UI scale factor (0.5..2.0, default 1.0)
+    function setScale(value: real): void {
+        const s = Number(value);
+        if (!isFinite(s)) return;
+        ConfigService.set("uiScale", Math.round(Math.max(0.5, Math.min(2.0, s)) * 100) / 100);
+    }
+
     // name: power-saver | balanced | performance
     function setPowerProfile(name: string): void {
         PowerProfileService.set(name);

@@ -105,7 +105,7 @@ To run straight from a git checkout while developing: `qs -p /path/to/quicky-she
   Power profiles: `setPowerProfile power-saver|balanced|performance`, `cyclePowerProfile`.
   Widgets: `toggleWidgets`, `toggleWidgetsLock`, `resetWidgets`.
   Menu names: `start settings launcher spotify clipboard layout volume brightness network bluetooth battery monitor calendar notifications powerOverlay` (plus legacy aliases `cpu`, `ram`, `gpu` → `monitor`).
-  Other IPC actions: `toggleBluetooth`, `clearNotifications`, `clearClipboard`, `applyPreset <name>`, `resetSettings`.
+  Other IPC actions: `toggleBluetooth`, `clearNotifications`, `clearClipboard`, `applyPreset <name>`, `setScale <0.5..2.0>`, `resetSettings`.
   Media keys with the on-screen meter:
   ```
   bind=NONE,XF86AudioRaiseVolume,spawn,quicky ipc call bar volumeUp
