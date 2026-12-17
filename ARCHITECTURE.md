@@ -150,7 +150,7 @@ Always stops HCI inquiry discovery before pairing or connecting, runs `scripts/b
 ### PowerService — dry-run unless `livePower`
 `live actions:[{id,label,icon,confirm}]` (ids `lock suspend logout reboot shutdown`) · `run(id) commandFor(id)`. Exposed via `menus/PowerOverlay.qml` (`Super+P` or Start Menu power button).
 
-### PowerProfileService — TLP (`tlpctl` / `tlp-pd`) with `powerprofilesctl` fallback
+### PowerProfileService — TLP (`tlpctl` / `tlp-pd`) with `powerprofilesctl` & `busctl` fallback
 `available profile profiles degraded backend shortLabels` · `setMenuOpen(open) set(id) cycle() refresh()`.
 
 ### CursorService — XCursor discovery & MangoWM pointer sync (`scripts/sync-cursor.sh`)

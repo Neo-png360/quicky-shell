@@ -13,7 +13,7 @@ Singleton {
     readonly property var profiles: _profiles
     readonly property string degraded: _degraded
     readonly property string backend: _ctl === "tlpctl" ? "TLP"
-                                    : _ctl === "powerprofilesctl" ? "PPD" : ""
+                                    : (_ctl === "powerprofilesctl" || _ctl === "busctl") ? "PPD" : ""
     readonly property var shortLabels: ({
         "power-saver": "Saver",
         "balanced": "Balanced",
@@ -39,7 +39,17 @@ Singleton {
         if (root._ctl === "" || root._profiles.indexOf(id) < 0 || id === root._profile)
             return;
         root._profile = id;
-        Quickshell.execDetached([root._ctl, "set", id]);
+        if (root._ctl === "busctl") {
+            Quickshell.execDetached([
+                "busctl", "--system", "set-property",
+                "org.freedesktop.UPower.PowerProfiles",
+                "/org/freedesktop/UPower/PowerProfiles",
+                "org.freedesktop.UPower.PowerProfiles",
+                "ActiveProfile", "s", id
+            ]);
+        } else {
+            Quickshell.execDetached([root._ctl, "set", id]);
+        }
         settle.restart();
     }
 
@@ -116,7 +126,17 @@ Singleton {
             "  printf 'BACKEND=tlpctl\\n%s\\n' \"$out\"; " +
             "elif command -v powerprofilesctl >/dev/null 2>&1 && out=$(powerprofilesctl list 2>/dev/null); then " +
             "  printf 'BACKEND=powerprofilesctl\\n%s\\n' \"$out\"; " +
-            "elif ! command -v tlpctl >/dev/null 2>&1 && ! command -v powerprofilesctl >/dev/null 2>&1; then " +
+            "elif command -v busctl >/dev/null 2>&1 && act=$(busctl --system get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null); then " +
+            "  act=${act#s \\\"}; act=${act%\\\"}; " +
+            "  profs=$(busctl --system get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles Profiles 2>/dev/null || true); " +
+            "  deg=$(busctl --system get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles PerformanceDegraded 2>/dev/null || true); " +
+            "  deg=${deg#s \\\"}; deg=${deg%\\\"}; " +
+            "  printf 'BACKEND=busctl\\n'; " +
+            "  for p in power-saver balanced performance; do case \"$profs\" in *\"\\\"$p\\\"\"*) " +
+            "    if [ \"$p\" = \"$act\" ]; then printf '* %s:\\n' \"$p\"; else printf '  %s:\\n' \"$p\"; fi; " +
+            "    if [ \"$p\" = performance ] && [ -n \"$deg\" ]; then printf '    Degraded: %s\\n' \"$deg\"; fi; " +
+            "  ;; esac; done; " +
+            "elif ! command -v tlpctl >/dev/null 2>&1 && ! command -v powerprofilesctl >/dev/null 2>&1 && ! command -v busctl >/dev/null 2>&1; then " +
             "  echo MISSING; " +
             "else exit 1; fi"]
         environment: ({ LC_ALL: "C" })
